@@ -166,6 +166,12 @@ Rather than simply storing information, Cluestone should help players tell the s
 
 ---
 
+# Obsidian Plugin Prototype
+
+The first working version of Cluestone is an [Obsidian plugin](https://github.com/aettic/cluestone-obsidian). What it taught us is recorded in [docs/obsidian-plugin/lessons.md](docs/obsidian-plugin/lessons.md), and the places where it differs from this design are listed for decision in [docs/obsidian-plugin/open-questions.md](docs/obsidian-plugin/open-questions.md).
+
+---
+
 # Reference Material
 
 ## Magic: The Gathering's Comprehensive Rules

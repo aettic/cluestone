@@ -104,6 +104,50 @@ A specific printed version of a card, identified by a Scryfall `id` and typicall
 
 Card data temporarily stored by Cluestone so deck lists and images can remain usable and load quickly without repeatedly requesting the same information from Scryfall.
 
+### Finish
+
+The physical treatment of a card printing: nonfoil, foil, or etched. A deck entry records which finish the player uses, because a printing may be available in several.
+
+### Card Status
+
+A label describing the physical card a player has for a deck entry, such as owned, proxy, missing, ordered, contender, or possible cut. Players can define custom statuses. Statuses do not describe what the card does.
+
+### Card Role
+
+A label describing what a card does in a deck, such as ramp, draw, removal, board wipe, recursion, or protection. Default roles come from Scryfall Tagger's community tags and can be removed or supplemented per card in each deck.
+
+### Game Changer
+
+A card on the official Commander Game Changers list, as reported by Scryfall. Shown alongside card statuses and relevant to bracket level.
+
+### Deck Status
+
+Where a deck stands in the player's library: work in progress, ready, or archived. Archived decks are hidden by default.
+
+### Theorycrafted Deck
+
+A deck that exists as a list but has not been physically built.
+
+### Maybeboard
+
+A side list of candidate cards kept with a deck. Maybeboard cards do not count toward the deck's size, legality or statistics, and keep their notes, statuses and roles when moved into or out of the deck.
+
+### Token List
+
+A side list of the tokens and game aids (such as the Monarch) a deck can create, kept so they are easy to find at the table. Token lists do not count toward the deck's size or statistics.
+
+### Opponent Deck
+
+A deck the player plays against, recorded with just enough detail to identify it at the table, such as owner, name, commander, bracket, and art. Equivalent to a lightweight deck owned by another person.
+
+### Playtest
+
+A solo practice session ("goldfishing") with one deck, used to test opening hands and early turns. Playtests are kept separately from games and never contribute to performance statistics.
+
+### Game Journal
+
+The player's written reflection on a game, recorded when the game ends: how it went, what they learned, and whether the deck needs changes.
+
 ### Tag
 
 A user-assigned label used to organize or describe decks or deck entries, such as owned, wanted, proxy, ramp, or removal. Tags are descriptive and do not change game rules.
