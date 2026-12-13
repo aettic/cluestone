@@ -1,6 +1,6 @@
 # App Build Plan (Draft)
 
-**Status:** Draft. The app framework (React Native with Expo, ADR-001) was confirmed on 2026-12-12. The sync and account choices below are still recommendations awaiting confirmation, and the scope depends on the [open questions](obsidian-plugin/open-questions.md).
+**Status:** Draft. The app framework (React Native with Expo, ADR-001) was confirmed on 2026-12-12. Sync through Supabase with PowerSync, with accounts needed only for sync, was confirmed on 2026-12-13. The scope depends on the [open questions](obsidian-plugin/open-questions.md).
 **Targets:** iPhone and iPad (App Store), and a web app. Android later.
 
 ## Recommended foundations
@@ -10,7 +10,7 @@
 | App framework | React Native with Expo and TypeScript, Expo Router for navigation. **Confirmed**, keeping [ADR-001](decisions/adr_2026-08-17_stack.md). | One codebase for iOS, iPadOS and web. The plugin's TypeScript domain code ports directly. |
 | Local storage | SQLite on device (expo-sqlite), with a typed schema and migrations. | Local first: everything works offline, as in the plugin. |
 | Sync and backend | Supabase (Postgres, auth, storage) with PowerSync syncing to on-device SQLite. Sync is optional. | Offline-first sync without writing a sync engine. The web app reads the same data. |
-| Accounts | No account needed for local use. Sign in with Apple or email only to turn on sync. Other players at the table are guest profiles. | Matches "Local First" and keeps the first-run experience fast. Apple requires Sign in with Apple if other social sign-ins are offered. |
+| Accounts | No account needed for local use. Sign in with Apple or email only to turn on sync. Other players at the table are guest profiles. **Confirmed.** | Matches "Local First" and keeps the first-run experience fast. Apple requires Sign in with Apple if other social sign-ins are offered. |
 | Card data | Scryfall, through a small server-side cache or proxy once there are many users; card cache stored locally on each device. | Respects Scryfall's rate limits and keeps decks working offline. |
 | Distribution | EAS Build and Submit to TestFlight and the App Store; web hosted on a static host (for example Vercel, Netlify or Cloudflare Pages). | Standard Expo path. |
 | Quality | TypeScript strict, ESLint, unit tests for the domain package (stats, tracker, import), Playwright smoke tests on web, CI on GitHub Actions. | The plugin's review checks caught real bugs. |
@@ -52,6 +52,5 @@ Each milestone ends with something usable on a real device through TestFlight an
 
 ## Open choices
 
-* Exact backend (Supabase with PowerSync is the recommendation; Apple CloudKit would not cover the web app).
 * Whether a game can be shared live across several devices at the same table, or is always run from one device.
 * How much of playtest mode to bring over, and when.
