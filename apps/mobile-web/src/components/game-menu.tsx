@@ -1,21 +1,20 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { type ComponentProps, type ComponentRef, useRef, useState } from 'react';
-import { type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Dices, Flag, type LucideIcon, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import type { Point } from '@/components/turn-button';
 import { usePalette } from '@/theme/use-palette';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** The center button's options, clockwise from the top. Same order as the plugin. */
 export const gameMenuOptions = [
-  { action: 'random', label: 'Random', icon: 'dice-outline' },
-  { action: 'settings', label: 'Settings', icon: 'settings-outline' },
-  { action: 'players', label: 'Players', icon: 'people-outline' },
-  { action: 'extra', label: 'Extra turn', icon: 'add' },
-  { action: 'rewind', label: 'Rewind', icon: 'arrow-undo-outline' },
-  { action: 'reset', label: 'Reset', icon: 'refresh-outline' },
-  { action: 'end', label: 'End game', icon: 'flag-outline' },
-] as const satisfies readonly { action: string; label: string; icon: IconName }[];
+  { action: 'random', label: 'Random', Icon: Dices },
+  { action: 'settings', label: 'Settings', Icon: Settings },
+  { action: 'players', label: 'Players', Icon: Users },
+  { action: 'extra', label: 'Extra turn', Icon: Plus },
+  { action: 'rewind', label: 'Rewind', Icon: Undo2 },
+  { action: 'reset', label: 'Reset', Icon: RotateCcw },
+  { action: 'end', label: 'End game', Icon: Flag },
+] as const satisfies readonly { action: string; label: string; Icon: LucideIcon }[];
 
 export type GameMenuAction = (typeof gameMenuOptions)[number]['action'];
 
@@ -34,16 +33,21 @@ export function sectorAt(dx: number, dy: number, outerRadius: number, innerRadiu
 }
 
 /**
- * The radial game menu that opens when the center button is held. The whole
- * wedge of an option is its tap area. The center button closes the menu, as
+ * The radial game menu that opens when the center button is held. It spreads
+ * out from the button: its center sits on the button's center, and its close
+ * button covers the turn button exactly. The whole wedge of an option is its
+ * tap area. The center button closes the menu, as
  * does tapping outside it.
  */
 export function GameMenu({
+  center,
   centerSize,
   disabled,
   onChoose,
   onClose,
 }: {
+  /** Where the turn button's center is, in window coordinates. */
+  center: Point;
   centerSize: number;
   disabled: Partial<Record<GameMenuAction, boolean>>;
   onChoose: (action: GameMenuAction) => void;
@@ -51,7 +55,13 @@ export function GameMenu({
 }) {
   const colors = usePalette();
   const window = useWindowDimensions();
-  const size = Math.min(window.width * 0.94, window.height * 0.76, 560);
+  // As big as fits around the button, so no wedge is cut off by the window edge.
+  const room = Math.min(center.x, window.width - center.x, center.y, window.height - center.y) - 8;
+  const size = Math.max(centerSize * 2.6, Math.min(window.width * 0.94, window.height * 0.76, 560, room * 2));
+  const [spread] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.spring(spread, { toValue: 1, useNativeDriver: false, speed: 22, bounciness: 4 }).start();
+  }, [spread]);
   const disc = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
   const [lit, setLit] = useState<number>();
@@ -66,87 +76,110 @@ export function GameMenu({
   };
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
+    <Modal transparent onRequestClose={onClose}>
       <Pressable accessibilityLabel="Close game options" style={styles.overlay} onPress={onClose}>
-        <Pressable
-          ref={disc}
-          role="dialog"
-          aria-modal
-          aria-label="Game options"
-          testID="game-menu"
-          onLayout={() =>
-            disc.current?.measureInWindow((x, y, width, height) => {
-              origin.current = { x: x + width / 2, y: y + height / 2 };
-            })
-          }
-          onPressIn={(event) => setLit(locate(event))}
-          onPressOut={() => setLit(undefined)}
-          onPress={(event) => choose(locate(event))}
-          style={[styles.disc, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {gameMenuOptions.map((option, index) => (
-            <View
-              key={`line-${option.action}`}
-              style={[StyleSheet.absoluteFill, styles.passThrough, { transform: [{ rotate: `${index * sectorAngle + sectorAngle / 2}deg` }] }]}>
-              <View style={[styles.line, { backgroundColor: colors.border }]} />
-            </View>
-          ))}
-          {gameMenuOptions.map(({ action, label, icon }, index) => {
-            const radians = (index * sectorAngle * Math.PI) / 180;
-            const off = disabled[action] === true;
-            const box = size * 0.26;
-            return (
-              <Pressable
-                key={action}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ disabled: off }}
-                onPressIn={() => setLit(index)}
-                onPressOut={() => setLit(undefined)}
-                onPress={() => choose(index)}
-                style={[
-                  styles.caption,
-                  {
-                    width: box,
-                    height: box,
-                    borderRadius: box / 2,
-                    left: size / 2 + size * 0.35 * Math.sin(radians) - box / 2,
-                    top: size / 2 - size * 0.35 * Math.cos(radians) - box / 2,
-                  },
-                  lit === index && !off && { backgroundColor: colors.surfaceRaised },
-                ]}>
-                <Ionicons name={icon} size={Math.max(20, Math.min(40, size * 0.075))} color={off ? colors.textMuted : colors.text} />
-                <Text style={[styles.label, { color: off ? colors.textMuted : colors.text, fontSize: Math.max(11, Math.min(15, size * 0.03)) }]}>
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
+        <Animated.View
+          style={[
+            styles.anchor,
+            {
+              left: center.x - size / 2,
+              top: center.y - size / 2,
+              opacity: spread.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+              transform: [{ scale: spread.interpolate({ inputRange: [0, 1], outputRange: [centerSize / size, 1] }) }],
+            },
+          ]}>
           <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Close game options"
-            onPress={onClose}
-            style={({ pressed }) => [
-              styles.close,
-              {
-                width: centerSize,
-                height: centerSize,
-                borderRadius: centerSize / 2,
-                left: (size - centerSize) / 2,
-                top: (size - centerSize) / 2,
-                backgroundColor: colors.background,
-              },
-              pressed && styles.pressed,
+            ref={disc}
+            role="dialog"
+            aria-modal
+            aria-label="Game options"
+            testID="game-menu"
+            onLayout={() =>
+              disc.current?.measureInWindow((x, y, width, height) => {
+                origin.current = { x: x + width / 2, y: y + height / 2 };
+              })
+            }
+            onPressIn={(event) => setLit(locate(event))}
+            onPressOut={() => setLit(undefined)}
+            onPress={(event) => choose(locate(event))}
+            style={[
+              styles.disc,
+              { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
-            <Ionicons name="close" size={centerSize * 0.42} color={colors.text} />
+            {gameMenuOptions.map((option, index) => (
+              <View
+                key={`line-${option.action}`}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.passThrough,
+                  { transform: [{ rotate: `${index * sectorAngle + sectorAngle / 2}deg` }] },
+                ]}>
+                <View style={[styles.line, { backgroundColor: colors.border }]} />
+              </View>
+            ))}
+            {gameMenuOptions.map(({ action, label, Icon }, index) => {
+              const radians = (index * sectorAngle * Math.PI) / 180;
+              const off = disabled[action] === true;
+              const box = size * 0.26;
+              return (
+                <Pressable
+                  key={action}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ disabled: off }}
+                  onPressIn={() => setLit(index)}
+                  onPressOut={() => setLit(undefined)}
+                  onPress={() => choose(index)}
+                  style={[
+                    styles.caption,
+                    {
+                      width: box,
+                      height: box,
+                      borderRadius: box / 2,
+                      left: size / 2 + size * 0.35 * Math.sin(radians) - box / 2,
+                      top: size / 2 - size * 0.35 * Math.cos(radians) - box / 2,
+                    },
+                    lit === index && !off && { backgroundColor: colors.surfaceRaised },
+                  ]}>
+                  <Icon size={Math.max(20, Math.min(40, size * 0.075))} color={off ? colors.textMuted : colors.text} />
+                  <Text
+                    style={[
+                      styles.label,
+                      { color: off ? colors.textMuted : colors.text, fontSize: Math.max(11, Math.min(15, size * 0.03)) },
+                    ]}>
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close game options"
+              onPress={onClose}
+              style={({ pressed }) => [
+                styles.close,
+                {
+                  width: centerSize,
+                  height: centerSize,
+                  borderRadius: centerSize / 2,
+                  left: (size - centerSize) / 2,
+                  top: (size - centerSize) / 2,
+                  backgroundColor: colors.background,
+                },
+                pressed && styles.pressed,
+              ]}>
+              <X size={centerSize * 0.42} strokeWidth={2.25} color={colors.text} />
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </Animated.View>
       </Pressable>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.55)', cursor: 'auto' },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', cursor: 'auto' },
+  anchor: { position: 'absolute' },
   disc: { position: 'relative', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, userSelect: 'none' },
   passThrough: { pointerEvents: 'none' },
   line: { position: 'absolute', left: '50%', top: 0, width: 1, height: '50%' },

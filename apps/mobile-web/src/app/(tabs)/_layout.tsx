@@ -1,33 +1,23 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Tabs } from 'expo-router/js-tabs';
-import type { ComponentProps } from 'react';
-import type { ColorValue } from 'react-native';
 
-import { usePalette } from '@/theme/use-palette';
-
-type IconName = ComponentProps<typeof Ionicons>['name'];
-
-function icon(name: IconName) {
-  function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <Ionicons name={name} color={color as string} size={size} />;
-  }
-  return TabIcon;
-}
+import { Toolbar } from '@/components/toolbar';
+import { ToolbarInsetProvider } from '@/components/toolbar-inset';
+import { TrackerSettingsProvider } from '@/components/tracker-settings';
+import { TrackerStatusProvider } from '@/components/tracker-status';
 
 export default function TabsLayout() {
-  const colors = usePalette();
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.accent,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-      }}>
-      <Tabs.Screen name="index" options={{ title: 'Tracker', tabBarIcon: icon('heart-outline') }} />
-      <Tabs.Screen name="decks" options={{ title: 'Decks', tabBarIcon: icon('albums-outline') }} />
-      <Tabs.Screen name="games" options={{ title: 'Games', tabBarIcon: icon('trophy-outline') }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings', tabBarIcon: icon('settings-outline') }} />
-    </Tabs>
+    <ToolbarInsetProvider>
+      <TrackerSettingsProvider>
+        <TrackerStatusProvider>
+          <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
+            <Tabs.Screen name="index" options={{ title: 'Tracker' }} />
+            <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
+            <Tabs.Screen name="games" options={{ title: 'Games' }} />
+            <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+          </Tabs>
+        </TrackerStatusProvider>
+      </TrackerSettingsProvider>
+    </ToolbarInsetProvider>
   );
 }

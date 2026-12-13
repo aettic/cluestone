@@ -12,20 +12,20 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   const colors = usePalette();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" accessibilityRole="button" style={styles.backdrop} onPress={onClose}>
-        {/* Stop taps inside the panel from reaching the backdrop. */}
-        <Pressable
+      <View style={styles.backdrop}>
+        {/* The backdrop is a sibling of the panel, not its parent, so the panel's buttons aren't nested in a button. */}
+        <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <View
           aria-modal
           role="dialog"
           aria-label={title}
-          onPress={() => undefined}
           style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>
           {children}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }

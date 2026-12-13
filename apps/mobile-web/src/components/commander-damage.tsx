@@ -1,0 +1,224 @@
+import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
+import { X } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { LifeTapZones } from '@/components/life-tap-zones';
+import type { SeatMetrics } from '@/components/seat-metrics';
+import { seatColorValues } from '@/theme/colors';
+
+/** One opponent commander whose damage to a seat is being edited. */
+export interface DamageSource {
+  source: number;
+  slot: CommanderSlot;
+}
+
+function sourceName(game: TrackerGame, { source, slot }: DamageSource): string {
+  return game.partner[source] ? `Seat ${source + 1} commander ${slot + 1}` : `Seat ${source + 1}`;
+}
+
+/** Partner commanders' names until decks are linked. */
+const slotLabels = ['Commander 1', 'Commander 2'] as const;
+
+/**
+ * The seat's name (or the damage screen's title), centered a quarter of the
+ * way down from the top of the seat. Anything in `above` sits just over it.
+ */
+export function SeatLabel({ text, metrics, above }: { text: string; metrics: SeatMetrics; above?: React.ReactNode }) {
+  const lineHeight = Math.round(metrics.labelSize * 1.3);
+  return (
+    <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 }]}>
+      {above && <View style={styles.aboveLabel}>{above}</View>}
+      <Text numberOfLines={1} style={[styles.label, { fontSize: metrics.labelSize, lineHeight }]}>
+        {text}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * The commander damage a seat has taken: one indicator for each opponent, in
+ * that opponent's color, centered a quarter of the way up from the bottom of
+ * the seat. It is a circle, or for an opponent with Partner on, a pill showing
+ * both commanders' damage (commander 1 on the left). Tap it to edit that damage.
+ */
+export function CommanderDamageRow({
+  game,
+  seat,
+  metrics,
+  onOpen,
+}: {
+  game: TrackerGame;
+  seat: number;
+  metrics: SeatMetrics;
+  onOpen: (damage: DamageSource) => void;
+}) {
+  const sources = turnOrder(game.seatCount).filter((source) => source !== seat);
+  const { circleSize, circleFontSize, circleGap } = metrics;
+  return (
+    <View style={[styles.row, { marginBottom: -circleSize / 2, gap: circleGap }]}>
+      {sources.map((source) => {
+        const partner = game.partner[source] === true;
+        const values = (partner ? [0, 1] : [0]).map((slot) => game.commanderDamage[seat]?.[source]?.[slot] ?? 0);
+        return (
+          <Pressable
+            key={source}
+            accessibilityRole="button"
+            accessibilityLabel={`Seat ${seat + 1} damage from Seat ${source + 1}`}
+            accessibilityValue={{ text: values.join(' and ') }}
+            accessibilityHint="Opens commander damage"
+            onPress={() => onOpen({ source, slot: 0 })}
+            style={({ pressed }) => [
+              styles.indicator,
+              { minWidth: circleSize, height: circleSize, borderRadius: circleSize / 2 },
+              partner && styles.pill,
+              { backgroundColor: seatColorValues[game.colors[source]!] },
+              values.some((value) => value >= commanderDamageLimit) && styles.lethal,
+              pressed && styles.pressed,
+            ]}>
+            {values.map((value, slot) => (
+              <View key={slot} style={styles.pillPart}>
+                {slot === 1 && <View style={styles.divider} />}
+                <Text style={[styles.value, { fontSize: circleFontSize, minWidth: circleSize * 0.68 }, value === 0 && styles.zero]}>
+                  {value}
+                </Text>
+              </View>
+            ))}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Fills a seat while one opponent's commander damage is edited: the seat takes
+ * on that opponent's color, the big number is the damage, and the halves work
+ * like life (tap for 1, hold for 10). The title and number sit exactly where the
+ * seat's name and life do. For an opponent with Partner on, a switch above the
+ * title picks which of their commanders the damage is from. The X where the
+ * indicators were closes it.
+ */
+export function CommanderDamageEditor({
+  game,
+  seat,
+  damage,
+  metrics,
+  onChange,
+  onSelect,
+  onClose,
+}: {
+  game: TrackerGame;
+  seat: number;
+  damage: DamageSource;
+  metrics: SeatMetrics;
+  onChange: (delta: number) => void;
+  onSelect: (damage: DamageSource) => void;
+  onClose: () => void;
+}) {
+  const value = game.commanderDamage[seat]?.[damage.source]?.[damage.slot] ?? 0;
+  const partner = game.partner[damage.source] === true;
+  const name = sourceName(game, damage);
+  const switcher = partner && (
+    <View accessibilityRole="tablist" style={styles.switcher}>
+      {slotLabels.map((label, slot) => {
+        const selected = damage.slot === slot;
+        return (
+          <Pressable
+            key={label}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            accessibilityLabel={label}
+            onPress={() => onSelect({ source: damage.source, slot: slot as CommanderSlot })}
+            style={[styles.choice, selected && styles.choiceSelected]}>
+            <Text style={[styles.choiceText, { fontSize: metrics.labelSize - 1 }, selected && styles.choiceTextSelected]}>{label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
+      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+      <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} />
+      <View style={[StyleSheet.absoluteFill, styles.center]}>
+        <Text
+          style={[styles.number, { fontSize: metrics.lifeSize }]}
+          accessibilityLabel={`Seat ${seat + 1} commander damage from ${name}`}>
+          {value}
+        </Text>
+      </View>
+      <SeatLabel text={`Seat ${damage.source + 1} commander damage`} metrics={metrics} above={switcher || undefined} />
+      <View style={[styles.row, { marginBottom: -metrics.circleSize / 2 }]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close commander damage"
+          onPress={onClose}
+          style={({ pressed }) => [
+            styles.close,
+            {
+              width: metrics.closeSize,
+              height: metrics.closeSize,
+              borderRadius: metrics.closeSize / 2,
+              marginVertical: (metrics.circleSize - metrics.closeSize) / 2,
+            },
+            pressed && styles.pressed,
+          ]}>
+          <X size={metrics.closeSize * 0.5} strokeWidth={2.5} color="#fff" />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Centered a quarter of the way up from the bottom of the seat.
+  row: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: '25%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    pointerEvents: 'box-none',
+  },
+  // Centered a quarter of the way down from the top of the seat.
+  labelSlot: { position: 'absolute', top: '25%', left: 0, right: 0, alignItems: 'center', pointerEvents: 'box-none' },
+  aboveLabel: { position: 'absolute', bottom: '100%', left: 0, right: 0, marginBottom: 8, alignItems: 'center' },
+  label: { color: '#fff', fontWeight: '600', textAlign: 'center', paddingHorizontal: 8, pointerEvents: 'none' },
+  center: { alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },
+  indicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.6)',
+    userSelect: 'none',
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  // A pill is as tall as a circle and as wide as its two numbers.
+  pill: { paddingHorizontal: 4 },
+  pillPart: { flexDirection: 'row', alignItems: 'center', height: '100%' },
+  divider: { width: 1.5, height: '55%', backgroundColor: 'rgba(255,255,255,0.55)' },
+  value: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center', paddingHorizontal: 4 },
+  lethal: { borderColor: '#fff', borderWidth: 3 },
+  pressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
+  zero: { opacity: 0.75 },
+  shade: { backgroundColor: 'rgba(15,18,28,0.6)', pointerEvents: 'none' },
+  switcher: { flexDirection: 'row', padding: 3, gap: 3, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.35)' },
+  choice: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, justifyContent: 'center', userSelect: 'none' },
+  choiceSelected: { backgroundColor: 'rgba(255,255,255,0.9)' },
+  choiceText: { color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
+  choiceTextSelected: { color: '#1c1c1e' },
+  number: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'] },
+  close: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.6)',
+  },
+});

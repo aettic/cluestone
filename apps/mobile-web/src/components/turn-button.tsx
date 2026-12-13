@@ -1,14 +1,25 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, StyleSheet } from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { usePalette } from '@/theme/use-palette';
+
+/** A point in window coordinates. */
+export interface Point {
+  x: number;
+  y: number;
+}
 
 /** How long to hold the center button before the game menu opens. Same as the plugin. */
 export const holdForMenuMs = 480;
 
+/** How long the press glow takes to fade in and out. */
+const glowInMs = 120;
+const glowOutMs = 320;
+
 /**
  * The tracker's center button, reachable from every seat. A tap passes the
- * turn; press and hold opens the game menu. Screen readers get "Game options"
+ * turn; press and hold opens the game menu. It brightens while pressed. Screen readers get "Game options"
  * as an extra action.
  */
 export function TurnButton({
@@ -20,11 +31,20 @@ export function TurnButton({
   size: number;
   disabled?: boolean;
   onAdvance: () => void;
-  onOpenMenu: () => void;
+  /** Gets the button's center, so the menu can open around it. */
+  onOpenMenu: (center: Point) => void;
 }) {
   const colors = usePalette();
+  const button = useRef<ComponentRef<typeof View>>(null);
+  const [glow] = useState(() => new Animated.Value(0));
+  const [glowOpacity] = useState(() => glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.18] }));
+  const fade = (toValue: number, duration: number) => Animated.timing(glow, { toValue, duration, useNativeDriver: false }).start();
+  const border = Math.max(4, size * 0.05);
+  const openMenu = () =>
+    button.current?.measureInWindow((x, y, width, height) => onOpenMenu({ x: x + width / 2, y: y + height / 2 }));
   return (
     <Pressable
+      ref={button}
       testID="turn-button"
       accessibilityRole="button"
       accessibilityLabel="Next turn"
@@ -32,12 +52,14 @@ export function TurnButton({
       accessibilityState={{ disabled }}
       accessibilityActions={[{ name: 'longpress', label: 'Game options' }]}
       onAccessibilityAction={(event) => {
-        if (event.nativeEvent.actionName === 'longpress') onOpenMenu();
+        if (event.nativeEvent.actionName === 'longpress') openMenu();
       }}
+      onPressIn={() => fade(1, glowInMs)}
+      onPressOut={() => fade(0, glowOutMs)}
       onPress={disabled ? undefined : onAdvance}
-      onLongPress={onOpenMenu}
+      onLongPress={openMenu}
       delayLongPress={holdForMenuMs}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         {
           width: size,
@@ -45,11 +67,17 @@ export function TurnButton({
           borderRadius: size / 2,
           backgroundColor: colors.surface,
           borderColor: colors.background,
-          borderWidth: Math.max(4, size * 0.05),
+          borderWidth: border,
         },
-        pressed && styles.pressed,
       ]}>
-      <Ionicons name="arrow-forward" size={size * 0.42} color={disabled ? colors.textMuted : colors.text} />
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          styles.glow,
+          { borderRadius: size / 2 - border, opacity: glowOpacity },
+        ]}
+      />
+      <ArrowRight size={size * 0.42} strokeWidth={2.25} color={disabled ? colors.textMuted : colors.text} />
     </Pressable>
   );
 }
@@ -65,5 +93,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 6,
   },
-  pressed: { transform: [{ scale: 0.94 }], opacity: 0.9 },
+  glow: { backgroundColor: '#fff', pointerEvents: 'none' },
 });

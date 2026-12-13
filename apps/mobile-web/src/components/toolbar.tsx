@@ -1,0 +1,121 @@
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { HeartPulse, House, Layers, type LucideIcon, Settings, Users } from 'lucide-react-native';
+import { BlurView } from 'expo-blur';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+
+import { useSetToolbarInset } from '@/components/toolbar-inset';
+import { useTrackerStatus } from '@/components/tracker-status';
+import { radius, spacing, withAlpha } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
+const buttons: { route?: string; label: string; Icon: LucideIcon }[] = [
+  { label: 'Home', Icon: House },
+  { route: 'decks', label: 'Decks', Icon: Layers },
+  { route: 'games', label: 'Games', Icon: Users },
+  { route: 'index', label: 'Tracker', Icon: HeartPulse },
+  { route: 'settings', label: 'Settings', Icon: Settings },
+];
+
+/** Button size for a window: 44 on big screens, down to 34 on a phone in landscape. */
+function buttonSizeFor(width: number, height: number): number {
+  return Math.round(Math.min(44, Math.max(34, Math.min(width, height) * 0.075)));
+}
+
+/**
+ * The app's toolbar along the top: round icon buttons on the left, the active
+ * one tinted, and the tracker's round, turn and active player on the right.
+ *
+ * It floats over the page and blurs whatever scrolls under it, like the
+ * plugin's. The bar is a dark see-through tint over the blur, so the icons
+ * stay readable over busy art. (On Android it is the tint alone: Expo's blur
+ * there needs the page wrapped in a blur target, which can come later.)
+ */
+export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
+  const colors = usePalette();
+  const [status] = useTrackerStatus();
+  const focused = state.routes[state.index]?.name;
+  const setInset = useSetToolbarInset();
+  // The device's safe area: the status bar, clock and battery, and camera cutouts.
+  const insets = useSafeAreaInsets();
+  const window = useWindowDimensions();
+  const buttonSize = buttonSizeFor(window.width, window.height);
+  const compact = buttonSize < 44;
+  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  // The tracker is full screen: the bar goes right to the top instead of below the
+  // status bar. Where the system still draws its clock and battery over the top
+  // right (Expo Go can't hide them on iPhone Duo; a development build can), the
+  // status text keeps clear of that corner. The sizes come from Duo screenshots.
+  const fullScreen = focused === 'index';
+  const systemCorner = fullScreen && insets.top > 0 ? (window.width > window.height ? 64 : 136) : 0;
+
+  return (
+    <View
+      onLayout={(event) => setInset(event.nativeEvent.layout.height)}
+      style={[
+        styles.outer,
+        {
+          paddingTop: (fullScreen ? 0 : insets.top) + spacing.sm,
+        },
+      ]}>
+      <BlurView
+        accessibilityRole="toolbar"
+        tint={scheme}
+        intensity={60}
+        style={[styles.bar, { borderColor: withAlpha(colors.border, 0.6) }]}>
+        {/* Darkens the blur so the icons and text stay readable over busy art. */}
+        <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.45) }]} />
+        <View style={styles.buttons}>
+          {buttons.map(({ route, label, Icon }) => {
+            const target = route ? state.routes.find((r) => r.name === route) : undefined;
+            const active = route !== undefined && route === focused;
+            return (
+              <Pressable
+                key={label}
+                accessibilityRole="tab"
+                accessibilityLabel={label}
+                accessibilityState={{ selected: active }}
+                onPress={target ? () => navigateToTab(target.key) : undefined}
+                style={({ pressed }) => [
+                  styles.button,
+                  { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },
+                  { backgroundColor: withAlpha(colors.surfaceRaised, 0.55) },
+                  pressed && styles.pressed,
+                ]}>
+                <Icon size={Math.round(buttonSize * 0.5)} strokeWidth={2} color={active ? colors.tint : colors.textMuted} />
+              </Pressable>
+            );
+          })}
+        </View>
+        {status !== undefined && (
+          <Text
+            testID="toolbar-status"
+            numberOfLines={1}
+            style={[styles.status, { color: colors.text, fontSize: compact ? 15 : 17, paddingRight: compact ? 8 : 12, marginRight: systemCorner }]}>
+            {status}
+          </Text>
+        )}
+      </BlurView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  outer: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.sm,
+    overflow: 'hidden',
+  },
+  buttons: { flexDirection: 'row', gap: spacing.sm },
+  button: { alignItems: 'center', justifyContent: 'center' },
+  passThrough: { pointerEvents: 'none' },
+  pressed: { opacity: 0.7 },
+  // The bar's padding plus this matches the space above and below the text.
+  status: { flex: 1, textAlign: 'right', fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
+});

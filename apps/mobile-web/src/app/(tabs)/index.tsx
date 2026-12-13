@@ -2,6 +2,7 @@ import {
   type SeatCount,
   type TrackerGame,
   advanceTurn,
+  changeCommanderDamage,
   changeLife,
   endGame,
   endingOffer,
@@ -9,30 +10,28 @@ import {
   newGame,
   rewindTo,
   setActiveSeat,
+  setPartner,
   setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
-import { useState } from 'react';
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
-import { Body, Card, Screen } from '@/components/screen';
-import {
-  EndGameDialog,
-  PlayersDialog,
-  RandomDialog,
-  ResetDialog,
-  RewindDialog,
-  SettingsDialog,
-  type TrackerSettings,
-} from '@/components/tracker-dialogs';
-import { TurnButton } from '@/components/turn-button';
+import { Body, Card } from '@/components/screen';
+import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { useTrackerSettings } from '@/components/tracker-settings';
+import { useTrackerStatus } from '@/components/tracker-status';
+import { type Point, TurnButton } from '@/components/turn-button';
 import { radius, seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
-
-const centerSize = 88;
 
 function describeEnding(game: TrackerGame): string {
   switch (game.status) {
@@ -48,77 +47,141 @@ function describeEnding(game: TrackerGame): string {
 }
 
 /**
- * A preview of the tracker running in the app. The center button passes the
- * turn on a tap and opens the game menu when held. The full tracker (layouts
+ * A preview of the tracker running in the app, filling the window below the
+ * toolbar, which shows the round, turn and active player. The center button
+ * passes the turn on a tap and opens the game menu when held. The full tracker (layouts
  * for 2 to 6 seats, commander damage …) is Milestone 2.
  */
 export default function TrackerScreen() {
-  const [settings, setSettings] = useState<TrackerSettings>({ startingLife: 40, syncCommanderDamage: true });
+  const [settings, setSettings] = useTrackerSettings();
   const [game, setGame] = useState<TrackerGame>(() => newGame({ seatCount: 4 }));
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAt, setMenuAt] = useState<Point>();
   const [dialog, setDialog] = useState<GameMenuAction>();
+  /** The commander damage each seat is editing, if any. */
+  const [editing, setEditing] = useState<Partial<Record<number, DamageSource>>>({});
+  const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
   const colors = usePalette();
+  const [, setStatus] = useTrackerStatus();
+  const inset = useToolbarInset();
+  const focused = useIsFocused();
+  // Everything on the board scales with its size, so small screens fit.
+  const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
 
   const playing = game.status === 'in_progress';
   const order = turnOrder(game.seatCount);
   const far = Math.floor(game.seatCount / 2);
   const rows = [order.slice(0, far), order.slice(far).reverse()];
+  const columns = Math.max(...rows.map((row) => row.length));
+  const metrics = seatMetrics(
+    (boardSize.width - spacing.sm * (columns - 1)) / columns,
+    (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length,
+  );
+  const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
   const close = () => setDialog(undefined);
   const startNewGame = (seatCount: SeatCount = game.seatCount) => {
-    setGame(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }));
+    // The same table keeps its Partner toggles; a different number of players starts fresh.
+    const partner = seatCount === game.seatCount ? game.partner : undefined;
+    setGame(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }));
     close();
   };
 
   const choose = (action: GameMenuAction) => {
-    setMenuOpen(false);
+    setMenuAt(undefined);
     if (action === 'extra') setGame((current) => advanceTurn(current, { extra: true }));
     else setDialog(action);
   };
 
+  const status = playing ? `Round ${game.round}, Turn ${game.turn} · Seat ${game.activeSeat + 1}` : describeEnding(game);
+  useEffect(() => setStatus(status), [status, setStatus]);
+
+  // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
   return (
-    <Screen title="Tracker">
-      <Card>
-        <Body>
-          {playing ? `Turn ${game.turn} · Round ${game.round} · Seat ${game.activeSeat + 1} is playing` : describeEnding(game)}
-        </Body>
-        {playing && offer && (
-          <>
-            <Body muted>
-              {offer.winnerSeat === undefined ? 'No players are left in.' : `Only Seat ${offer.winnerSeat + 1} is left in.`} End the game?
-            </Body>
+    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: inset }]}>
+      {/*
+        Full screen while the tracker is open, like a game: the status bar is hidden.
+        On iPhone Duo the status bar sits in a vertical bar beside the app, which
+        `hidden` alone doesn't affect; turning the vertical bar off moves it back to
+        the top, where `hidden` applies.
+      */}
+      {focused && <StatusBar hidden verticalBarBehaviorIOS="disabled" />}
+      {(offer || !playing) && (
+        <Card>
+          {playing && offer && (
+            <>
+              <Body muted>
+                {offer.winnerSeat === undefined ? 'No players are left in.' : `Only Seat ${offer.winnerSeat + 1} is left in.`} End the game?
+              </Body>
+              <DialogActions>
+                <DialogButton label="End game" onPress={() => setDialog('end')} />
+              </DialogActions>
+            </>
+          )}
+          {!playing && (
             <DialogActions>
-              <DialogButton label="End game" onPress={() => setDialog('end')} />
+              <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
             </DialogActions>
-          </>
-        )}
-        {!playing && (
-          <DialogActions>
-            <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
-          </DialogActions>
-        )}
-        <Body muted>Tap the center button to pass the turn. Hold it for game options.</Body>
-      </Card>
-      <View style={styles.board}>
+          )}
+        </Card>
+      )}
+      <View
+        style={styles.board}
+        onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
-            {row.map((seat) => (
-              <View
-                key={seat}
-                testID={`seat-${seat + 1}`}
-                style={[
-                  styles.seat,
-                  { backgroundColor: seatColorValues[game.colors[seat]!] },
-                  isSeatOut(game, seat) && styles.out,
-                  playing && game.activeSeat === seat && { borderColor: colors.accent },
-                ]}>
-                <LifeTapZones label={`Seat ${seat + 1}`} onChange={(delta) => setGame((current) => changeLife(current, seat, delta))} />
-                <Text style={styles.seatLabel}>Seat {seat + 1}</Text>
-                <Text style={styles.life} accessibilityLabel={`Seat ${seat + 1} life`}>
-                  {game.life[seat]}
-                </Text>
-              </View>
-            ))}
+            {row.map((seat) => {
+              const damage = editing[seat];
+              // A partner's damage can't be edited once that seat's Partner toggle is off.
+              const open = damage && (damage.slot === 0 || game.partner[damage.source]) ? damage : undefined;
+              return (
+                <View
+                  key={seat}
+                  testID={`seat-${seat + 1}`}
+                  style={[
+                    styles.seat,
+                    { backgroundColor: seatColorValues[game.colors[seat]!] },
+                    isSeatOut(game, seat) && styles.out,
+                    playing && game.activeSeat === seat && { borderColor: colors.accent },
+                  ]}>
+                  {open ? (
+                    <CommanderDamageEditor
+                      game={game}
+                      seat={seat}
+                      damage={open}
+                      metrics={metrics}
+                      // The sync setting lives in Settings (tab or menu); apply it as damage changes.
+                      onChange={(delta) =>
+                        setGame((current) =>
+                          changeCommanderDamage(
+                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            seat,
+                            open.source,
+                            open.slot,
+                            delta,
+                          ),
+                        )
+                      }
+                      onSelect={(next) => edit(seat, next)}
+                      onClose={() => edit(seat, undefined)}
+                    />
+                  ) : (
+                    <>
+                      <LifeTapZones
+                        label={`Seat ${seat + 1}`}
+                        iconSize={metrics.iconSize}
+                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                      />
+                      {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
+                      <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
+                        {game.life[seat]}
+                      </Text>
+                      <SeatLabel text={`Seat ${seat + 1}`} metrics={metrics} />
+                      <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
+                    </>
+                  )}
+                </View>
+              );
+            })}
           </View>
         ))}
         <View style={styles.center}>
@@ -126,34 +189,27 @@ export default function TrackerScreen() {
             size={centerSize}
             disabled={!playing}
             onAdvance={() => setGame((current) => advanceTurn(current))}
-            onOpenMenu={() => setMenuOpen(true)}
+            onOpenMenu={setMenuAt}
           />
         </View>
       </View>
 
-      {menuOpen && (
+      {menuAt && (
         <GameMenu
+          center={menuAt}
           centerSize={centerSize}
           disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing }}
           onChoose={choose}
-          onClose={() => setMenuOpen(false)}
+          onClose={() => setMenuAt(undefined)}
         />
       )}
       {dialog === 'random' && <RandomDialog game={game} onClose={close} />}
-      {dialog === 'settings' && (
-        <SettingsDialog
-          settings={settings}
-          onChange={(next) => {
-            setSettings(next);
-            setGame((current) => setSyncCommanderDamage(current, next.syncCommanderDamage));
-          }}
-          onClose={close}
-        />
-      )}
+      {dialog === 'settings' && <SettingsDialog settings={settings} onChange={setSettings} onClose={close} />}
       {dialog === 'players' && (
         <PlayersDialog
           game={game}
           onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
+          onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
           onNewGame={startNewGame}
           onClose={close}
         />
@@ -180,29 +236,26 @@ export default function TrackerScreen() {
           onClose={close}
         />
       )}
-    </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  board: { position: 'relative', gap: spacing.sm },
-  row: { flexDirection: 'row', gap: spacing.sm },
+  screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
+  board: { flex: 1, position: 'relative', gap: spacing.sm },
+  row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
   seat: {
     flex: 1,
     position: 'relative',
     overflow: 'hidden',
-    minHeight: 180,
     justifyContent: 'center',
     borderRadius: radius.lg,
-    padding: spacing.md,
     alignItems: 'center',
-    gap: spacing.sm,
     borderWidth: 3,
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
   // Taps pass through the text to the tap zones underneath.
-  seatLabel: { color: '#fff', fontWeight: '600', pointerEvents: 'none' },
-  life: { color: '#fff', fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
+  life: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
 });
