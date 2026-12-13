@@ -52,6 +52,7 @@ game
   starting_life: INTEGER (default 40)
   sync_commander_damage: BOOLEAN (default true)
   starting_seat: INTEGER
+  live_state: JSON (values changed since the current turn's snapshot, so a game survives the app closing)
 
 game_seat
   game_id: REQUIRED UUID

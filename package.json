@@ -1,0 +1,26 @@
+{
+  "name": "cluestone",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cluestone: a Commander deck and game tracker for iPhone, iPad and the web.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "web": "npm run web --workspace apps/mobile-web",
+    "start": "npm run start --workspace apps/mobile-web",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "build:web": "npm run build:web --workspace apps/mobile-web",
+    "e2e": "npm run e2e --workspace apps/mobile-web"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}

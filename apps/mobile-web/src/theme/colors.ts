@@ -1,0 +1,50 @@
+import type { SeatColor } from '@cluestone/domain';
+
+/**
+ * Cluestone's colors. The look follows images/home-mockup.png: stone greys
+ * with white type, so the dark palette is the main one.
+ */
+export interface Palette {
+  background: string;
+  surface: string;
+  surfaceRaised: string;
+  border: string;
+  text: string;
+  textMuted: string;
+  accent: string;
+}
+
+export const palette: Record<'dark' | 'light', Palette> = {
+  dark: {
+    background: '#2b2b2c',
+    surface: '#3a3a3c',
+    surfaceRaised: '#4a4a4d',
+    border: '#5a5a5e',
+    text: '#f5f5f5',
+    textMuted: '#b5b5ba',
+    accent: '#ffffff',
+  },
+  light: {
+    background: '#ececee',
+    surface: '#ffffff',
+    surfaceRaised: '#f6f6f7',
+    border: '#d2d2d6',
+    text: '#1c1c1e',
+    textMuted: '#5f5f66',
+    accent: '#1c1c1e',
+  },
+};
+
+/** The fixed seat palette from the tracker rules. */
+export const seatColorValues: Record<SeatColor, string> = {
+  red: '#b3362f',
+  orange: '#c46a1f',
+  yellow: '#b8962a',
+  green: '#3f8a4a',
+  blue: '#2f6fb3',
+  purple: '#7146a6',
+};
+
+export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
+export const radius = { sm: 8, md: 14, lg: 20 } as const;
+export const maxContentWidth = 900;

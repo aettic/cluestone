@@ -1,0 +1,21 @@
+{
+  "name": "@cluestone/domain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cluestone's rules in plain TypeScript: the life tracker, deck statistics, legality and card roles.",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
