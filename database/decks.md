@@ -1,23 +1,54 @@
 A Deck refers to the deck of cards a player is competing with in the game.
 
-It can be identified as either a chosen nickname (such as "Amy's Green Deck"); or by a single Commander card object (such as "Ashaya, Soul of the Wild") which links to that card object in the database; or a complete deck list, using the commander's name as the deck's name. All decks must have at least a name.
+A full deck belongs to a Profile and has a card list that changes over time through **deck revisions**. Revisions are part of the first release: every game links to the revision that was played, so later edits never change the history of past games.
 
-A Deck belongs to a Player.
+Decks belonging to friends who are not using their own account are **opponent decks**: a name, commander, bracket and artwork, with no card list. Cluestone does not store full deck lists on behalf of other players; a full list always belongs to the account of the player who owns it. An opponent deck can later be linked to that player's real deck.
 
-Will probably need one table to store historical versions of the decks, and one table for the most current version.
-
-```
-deck_id: REQUIRED UUID
-player_id: REQUIRED UUID
-name: REQUIRED STRING (64 character limit)
-featured_image: STRING (URL to Scryfall image or Scryfall card uuid)
-bracket_level: INTEGER (1 - 5)
-cards_list: REPEATED STRING / STRING[] (reference_ids in an array)
-commander: STRING (reference_id for card)
-notes: STRING[] (References to Notes objects)
-wins: INTEGER
-losses: INTEGER
-version: INTEGER
-update_timestamp: TIMESTAMP
+Wins and losses are not stored on the deck. They are calculated from games (see `docs/stats.md`).
 
 ```
+deck
+  deck_id: REQUIRED UUID
+  profile_id: REQUIRED UUID (owner)
+  name: REQUIRED STRING (64 character limit)
+  status: wip | ready | archived
+  theorycrafted: BOOLEAN
+  bracket_level: INTEGER (1 - 5)
+  artwork: printing_id or image reference
+  tags: STRING[]
+  overview, primer: TEXT
+  created_at, updated_at: TIMESTAMP
+
+deck_revision (immutable once a game has used it)
+  revision_id: REQUIRED UUID
+  deck_id: REQUIRED UUID
+  number: INTEGER (1, 2, 3 ...)
+  created_at: TIMESTAMP
+
+deck_entry
+  revision_id: REQUIRED UUID
+  printing_id: REQUIRED UUID (Scryfall printing id)
+  quantity: INTEGER
+  finish: nonfoil | foil | etched
+  section: main | maybeboard | tokens
+  commander: BOOLEAN
+
+deck_card_annotation (per deck and Oracle card, so it survives printing swaps and revisions)
+  deck_id: REQUIRED UUID
+  oracle_id: REQUIRED UUID
+  statuses: STRING[] (owned, proxy, missing, ordered, contender, possible-cut, or custom)
+  added_roles: STRING[]
+  removed_roles: STRING[]
+  note: TEXT
+
+opponent_deck
+  opponent_deck_id: REQUIRED UUID
+  guest_profile_id: REQUIRED UUID
+  name: REQUIRED STRING
+  commander: printing_id
+  bracket_level: INTEGER (1 - 5)
+  artwork: printing_id or image reference
+  linked_deck_id: UUID (a real deck on the owner's account, once linked)
+```
+
+A new revision is created only when the list changes after the current revision has been played in a game. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.

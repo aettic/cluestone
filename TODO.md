@@ -11,3 +11,4 @@
 
 ## Documentation
 - [ ] Finish Data modeling
+- [x] Settle the design vs plugin differences and write the decisions into the docs

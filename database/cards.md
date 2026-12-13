@@ -36,12 +36,31 @@ Most of this information is directly retrievable from Scryfall's "copy-pasteable
 
 ## Data Model
 
+The Obsidian plugin showed that decks need more than a Scryfall ID to work offline: the exact printing (art, finish, set symbol), the Oracle ID (to count copies across printings), and the fields used by stats and filters. These live in a shared card cache, refreshed from Scryfall, rather than being copied into each deck.
+
 ```
-card_id: REQUIRED UUID
-scryfall_id: REQUIRED STRING
-name: REQUIRED STRING
-set: REQUIRED STRING
-collector_number: REQUIRED STRING
+oracle_card
+  oracle_id: REQUIRED UUID (Scryfall oracle_id)
+  name: REQUIRED STRING
+  type_line, mana_cost, oracle_text: STRING
+  mana_value: NUMBER
+  colors, color_identity: STRING[]
+  commander_legality: legal | not_legal | banned | restricted
+  game_changer: BOOLEAN
+  updated_at: TIMESTAMP
+
+card_printing
+  printing_id: REQUIRED UUID (Scryfall id)
+  oracle_id: REQUIRED UUID
+  set: REQUIRED STRING
+  set_name: STRING
+  collector_number: REQUIRED STRING (may have leading zeros or letters)
+  language: REQUIRED STRING
+  finishes: STRING[] (nonfoil, foil, etched)
+  image_uris, art_crop: STRING
+  artist: STRING
+  promo_types: STRING[]
+  updated_at: TIMESTAMP
 ```
 
-Information that is needed for the cards to be displayed or accessed in the Deck list / Analysis sections will be pulled from Scryfall and cached based on the appropriate caching policy.
+Images are cached on the device separately: card faces refresh after 7 days and art crops after 30 days, and stale copies are still shown offline.

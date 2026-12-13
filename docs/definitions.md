@@ -36,7 +36,7 @@ A person playing Commander. In general product language this may refer to the hu
 
 ### Guest Profile
 
-A lightweight local profile used for someone who does not maintain a full Cluestone account or deck library. A guest can still be associated with games and simple deck identities, but these are limited compared to a typical user profile.
+A lightweight local profile for someone who does not have a Cluestone account, usually a friend at the player's table. A guest has a name and can have opponent decks, so they can be seated in a couple of taps. A guest does not own game records; if they later create an account, their opponent decks can be linked to real decks they own.
 
 ### Game Participant
 
@@ -44,19 +44,19 @@ One player's presence in one specific game. A game participant has a seat, game-
 
 ### Starting Player
 
-The game participant who takes the first turn in the first round. They are selected either manually or by using the Random Starting Player option.
+The game participant who takes the first turn in the first round. Chosen at random by default; players can change it manually.
 
 ### Active Player
 
-The game participant whose turn is currently being tracked.
+The game participant whose turn is currently being tracked. Players can make any participant the active player at any time without changing the turn or round count.
 
 ### Eliminated Player
 
-A participant who has lost, conceded, or otherwise left the game. The participant remains visible in the game record and tracker, but their position is skipped in future turn progression, and their tracker zone is visually adjusted (greyed out) to indicate that they have been eliminated.
+A participant who is out of the game. Cluestone treats a participant as out automatically when their life is 0 or less, or when they have received 21 or more commander damage from a single commander. Their tracker zone is greyed out and their turns are skipped, but they remain visible and in the game record. If a correction brings their values back, they are back in. There is no separate "eliminate" action, and the order in which players go out is not recorded.
 
 ### Winner
 
-The single participant who wins a completed game, either by being the last non-eliminated player or through an alternate win condition.
+The single participant who wins a completed game. When one or no participants remain in, Cluestone offers to end the game with that winner; players confirm, so a game can continue when an effect keeps a player in. Players can also end the game and choose the winner directly, for example for an alternate win condition. Every other participant lost; there is no second or third place.
 
 ## Decks and Cards
 
@@ -66,7 +66,7 @@ The continuing identity of a Commander deck across time. A deck belongs to a pro
 
 ### Lightweight Deck
 
-A deck represented only by the information needed to identify it during play, such as a nickname and optional commander. It does not require a complete deck list. This is used for tracking purposes similarly to a guest profile.
+See **Opponent Deck**.
 
 ### Deck List
 
@@ -104,13 +104,57 @@ A specific printed version of a card, identified by a Scryfall `id` and typicall
 
 Card data temporarily stored by Cluestone so deck lists and images can remain usable and load quickly without repeatedly requesting the same information from Scryfall.
 
+### Finish
+
+The physical treatment of a card printing: nonfoil, foil, or etched. A deck entry records which finish the player uses, because a printing may be available in several.
+
+### Card Status
+
+A label describing the physical card a player has for a deck entry. The built-in statuses are owned, proxy, missing, ordered, contender, and possible cut, and players can create custom ones. Statuses do not describe what the card does.
+
+### Card Role
+
+A label describing what a card does in a deck, such as ramp, draw, removal, board wipe, recursion, or protection. Default roles come from Scryfall Tagger's community tags and can be removed or supplemented per card in each deck. Players can create custom roles.
+
+### Game Changer
+
+A card on the official Commander Game Changers list, as reported by Scryfall. Shown alongside card statuses and relevant to bracket level.
+
+### Deck Status
+
+Where a deck stands in the player's library: work in progress, ready, or archived. Archived decks are hidden by default.
+
+### Theorycrafted Deck
+
+A deck that exists as a list but has not been physically built.
+
+### Maybeboard
+
+A side list of candidate cards kept with a deck. Maybeboard cards do not count toward the deck's size, legality or statistics, and keep their notes, statuses and roles when moved into or out of the deck.
+
+### Token List
+
+A side list of the tokens and game aids (such as the Monarch) a deck can create, kept so they are easy to find at the table. Token lists do not count toward the deck's size or statistics.
+
+### Opponent Deck
+
+A lightweight deck belonging to a friend or other player, recorded with just enough detail to seat them quickly: the owner's name, deck name, commander, bracket, and artwork. It has no card list. Full deck lists always belong to the account of the player who owns them; an opponent deck can be linked to such a deck if its owner has an account.
+
+### Playtest
+
+A solo practice session ("goldfishing") with one deck, used to test opening hands and early turns. Playtests are kept separately from games and never contribute to performance statistics. Planned for after the first release.
+
+### Game Journal
+
+The player's written reflection on a game, recorded when the game ends: how it went, what they learned, and whether the deck needs changes.
+
 ### Tag
 
-A user-assigned label used to organize or describe decks or deck entries, such as owned, wanted, proxy, ramp, or removal. Tags are descriptive and do not change game rules.
+A user-assigned label on a deck, used to organize or describe it, such as Artifacts or Tokens. Cards in a deck are labeled with **Card Statuses** and **Card Roles** instead, which are separate because they answer different questions.
 
 ### Note
 
-User-entered text that records an observation about a deck, card within a deck, deck revision, or game. The subject and historical scope of a note should always be identifiable.
+User-entered text that records an observation about a deck, card within a deck, deck revision, or game. For now, each card in a deck has a single free-text note, as in the Obsidian plugin; dating notes so they can appear on the Analysis timeline will be revisited later.
 
 ### Bracket Level
 
@@ -120,7 +164,7 @@ A stated estimate or classification of a deck's expected play environment or pow
 
 ### Game
 
-A single Commander match involving two or more game participants. It begins after participants and decks are selected and ends as completed, drawn, or abandoned.
+A single Commander match involving two or more game participants. It begins after participants and decks are selected and ends as completed, drawn, or abandoned. There is one shared record per game, owned by every participant who has a Cluestone account linked to their seat. Participants tracked only through a guest profile or opponent deck do not own it.
 
 ### Game State
 
@@ -152,7 +196,7 @@ A participant's current life. Life may fall below zero because the tracker recor
 
 ### Counter
 
-A numeric player-state value tracked in addition to life, such as poison counters, experience counters, and energy counters. This is distinct from a counter placed on a permanent in the game, which Cluestone does not currently track.
+A numeric player-state value tracked in addition to life, such as poison counters, experience counters, and energy counters. This is distinct from a counter placed on a permanent in the game, which Cluestone does not currently track. The first release tracks only life and commander damage; counters, and other trackable values beyond the ones listed here, come later.
 
 ### Poison Counter
 
@@ -176,7 +220,7 @@ A tracker setting, enabled by default, that applies commander-damage adjustments
 
 ### Elimination
 
-The transition of a participant from active in the game to having lost, conceded, or otherwise left it. Eliminations are entered one participant at a time.
+A participant going out of the game. Cluestone detects it from life (0 or less) and commander damage (21 or more from one commander); see **Eliminated Player**.
 
 ### Concession
 
@@ -192,11 +236,11 @@ A game that ended with exactly one winner. Completed games contribute to applica
 
 ### Drawn Game
 
-A game that ended without a winner and was intentionally recorded as a draw. Drawn games are retained in history but excluded from performance statistics for now.
+A game that ended without a winner and was intentionally recorded as a draw. Drawn games count toward games played but are excluded from win rate and other performance statistics.
 
 ### Abandoned Game
 
-A game that stopped without a result and will not be resumed. Abandoned games are retained in history but excluded from performance statistics for now.
+A game that stopped without a result and will not be resumed. Abandoned games count toward games played but are excluded from win rate and other performance statistics. Games recorded as "Unfinished" in the Obsidian plugin import as abandoned.
 
 ### Paused Game
 

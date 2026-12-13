@@ -91,9 +91,9 @@ Players should be able to use Cluestone without depending on an internet connect
 Cluestone should feel at home on every supported platform. Rather than simply resizing a single interface, the application should respect the conventions and strengths of:
 
 * Web
-* Android
 * iPhone
 * iPad
+* Android (planned for later)
 
 ## Iterative Improvement
 
@@ -139,7 +139,7 @@ Cluestone is not intended to be:
 
 * A replacement for playing Magic in person.
 * A comprehensive rules engine.
-* A digital tabletop.
+* A multiplayer digital tabletop. (A solo playtest mode is planned for after the first release.)
 * A marketplace.
 * A social media platform.
 * A general-purpose Magic application supporting every format.
@@ -163,6 +163,12 @@ Cluestone succeeds when players can:
 Cluestone aims to become the primary companion application that Commander players open before shuffling their deck, keep nearby during every game, and return to afterward to understand how their decks continue to evolve.
 
 Rather than simply storing information, Cluestone should help players tell the story of every Commander deck they build.
+
+---
+
+# Obsidian Plugin Prototype
+
+The first working version of Cluestone is an [Obsidian plugin](https://github.com/aettic/cluestone-obsidian). What it taught us is recorded in [docs/obsidian-plugin/lessons.md](docs/obsidian-plugin/lessons.md), and the plan for the real app is in [docs/app-build-plan.md](docs/app-build-plan.md).
 
 ---
 
