@@ -51,4 +51,4 @@ opponent_deck
   linked_deck_id: UUID (a real deck on the owner's account, once linked)
 ```
 
-A new revision is created automatically when a deck's list changes after it has been used in a game. Edits between games update the latest revision.
+A new revision is created only when the list changes after the current revision has been played in a game. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.

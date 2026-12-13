@@ -1,6 +1,6 @@
 # Statistics
 
-This is the reference for how Cluestone computes every number it shows. It starts from the rules the [Obsidian plugin](https://github.com/aettic/cluestone-obsidian) uses today (v1.0.4), so the app can reproduce them exactly and any change is deliberate. Items marked **Policy** are choices to confirm before the app is built.
+This is the reference for how Cluestone computes every number it shows. It starts from the rules the [Obsidian plugin](https://github.com/aettic/cluestone-obsidian) uses today (v1.0.4), so the app can reproduce them exactly and any change is deliberate. Where the app deliberately differs from the plugin, the rule says so.
 
 ## Deck statistics
 
@@ -20,13 +20,15 @@ This is the reference for how Cluestone computes every number it shows. It start
 
 * `sum(quantity × mana value) / sum(quantity)` over non-land cards with a known mana value, shown to two decimals.
 * Not shown when there are no such cards.
-* **Policy:** commanders are included in the average. Some players expect the 99 only.
+* Commanders are included, here and in the mana curve and other deck statistics. (Decided 2026-12-13.)
 
 ### Mana pips (color requirements)
 
 * For each `{…}` symbol in a mana cost, every color letter in it (W, U, B, R, G, C) counts once per copy. So `{W/U}` adds one white and one blue pip; generic numbers and X add nothing.
 * Each color's share is its pips divided by all pips.
-* **Policy:** filtering by a color currently also matches any card with a cost but no colored symbols (for example `{3}`). Decide whether colorless cards should match only a colorless filter.
+* Filtering is done from the mana color bars and their labels. Colorless (`{C}`) is a pip like any color; generic costs such as `{3}` are not colorless pips.
+* A card whose cost includes explicit colorless mana (`{C}`, as on many Eldrazi or Invisible Rainbows-style costs) appears only with no filter or when the filter includes colorless. (Decided 2026-12-13; a change from the plugin, which shows those cards under every color.)
+* Cards with only generic mana (for example `{3}`) still match any color filter, as in the plugin. Filtering may be revisited later.
 
 ### Card roles
 

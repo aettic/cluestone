@@ -20,7 +20,9 @@ The broader **Rewind** action lets players review earlier turns or rounds and re
 
 ### Commander Damage and Life
 
-Commander damage begins at 0 and is tracked separately for each opposing commander source. A player loses after receiving 21 commander damage from any one commander source, regardless of their life total.
+Commander damage begins at 0 and is tracked separately for each opposing commander card, so partner commanders are two separate sources.
+
+A seat's options include a **Partner** toggle. When it is on, the seat shows each commander's artwork, and the commander damage control for that player opens one panel with a separate tracker for each commander. A player loses after receiving 21 commander damage from any one commander source, regardless of their life total.
 
 Commander damage is synchronized with life by default. While synchronization is enabled, increasing commander damage reduces life by the same amount, and correcting commander damage applies the corresponding correction to life. Players can disable synchronization in the game settings and manage the two values independently.
 
@@ -57,10 +59,11 @@ game_seat
   profile_id: REQUIRED UUID
   deck_revision_id: UUID (a full deck) or opponent_deck_id: UUID
   color: red | orange | yellow | green | blue | purple
+  partner: BOOLEAN (two commanders, tracked separately)
   journal: TEXT (how it went, what was learned, changes needed)
 
 game_snapshot (one per turn boundary, used for Previous Turn, Rewind and replay)
   game_id, turn, round, active_seat
   life: INTEGER[]
-  commander_damage: INTEGER[][] (receiving seat x source seat)
+  commander_damage: { receiving_seat, source_seat, commander (1 or 2), amount }[]
 ```
