@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -23,7 +23,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>
-          {children}
+          {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
+          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+            {children}
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -92,8 +95,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,
     gap: spacing.md,
+    maxHeight: '100%',
     cursor: 'auto',
   },
+  body: { flexGrow: 0, flexShrink: 1 },
+  bodyContent: { gap: spacing.md },
   title: { fontSize: 20, fontWeight: '700' },
   text: { fontSize: 16, lineHeight: 22 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
