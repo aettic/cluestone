@@ -120,7 +120,7 @@ Based on the plugin, the app's schema would need roughly these tables. This is a
 * `deck_revision` (immutable) and `deck_entry` (revision, printing, quantity, finish, section, commander)
 * `deck_card_annotation` (statuses, role edits, per deck and Oracle card, so they survive printing swaps and revisions)
 * `note` (subject, date, optional game, text)
-* `game` (date, started/ended times, outcome, winner seat, settings) and `game_seat` (seat, profile, deck, deck revision, color, elimination turn)
+* `game` (date, started/ended times, outcome, winner seat, settings) and `game_seat` (seat, profile, deck, deck revision, color)
 * `game_snapshot` (turn, round, active seat, life, counters, commander damage)
 * `playtest_session` (later)
 * `custom_status`, `custom_role`, preferences

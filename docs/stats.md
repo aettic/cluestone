@@ -65,7 +65,7 @@ This is the reference for how Cluestone computes every number it shows. It start
 * **Win rate** = `wins / (wins + losses)`, rounded to a whole percent. Draws and unfinished games are excluded, matching the design's rule that drawn and abandoned games do not affect performance statistics.
 * With no wins or losses, no win rate is shown.
 * Playtest sessions never count.
-* **Policy:** in multiplayer, a "loss" means "did not win". Decide whether analysis should also show placement (order of elimination), which needs elimination tracking (open question 4).
+* In multiplayer, a "loss" means "did not win". A game has one winner and everyone else lost; there is no second or third place, and elimination order is not tracked. (Decided 2026-12-13.)
 
 ### Opponent records
 
