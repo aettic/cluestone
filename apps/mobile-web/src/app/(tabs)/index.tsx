@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card, Screen } from '@/components/screen';
 import { radius, seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -44,14 +45,11 @@ export default function TrackerScreen() {
                 isSeatOut(game, seat) && styles.out,
                 game.activeSeat === seat && { borderColor: colors.accent },
               ]}>
+              <LifeTapZones label={`Seat ${seat + 1}`} onChange={(delta) => setGame((current) => changeLife(current, seat, delta))} />
               <Text style={styles.seatLabel}>Seat {seat + 1}</Text>
               <Text style={styles.life} accessibilityLabel={`Seat ${seat + 1} life`}>
                 {game.life[seat]}
               </Text>
-              <View style={styles.buttons}>
-                <SeatButton label="−" onPress={() => setGame((current) => changeLife(current, seat, -1))} name={`Seat ${seat + 1} lose 1 life`} />
-                <SeatButton label="+" onPress={() => setGame((current) => changeLife(current, seat, 1))} name={`Seat ${seat + 1} gain 1 life`} />
-              </View>
             </View>
           ))}
         </View>
@@ -62,14 +60,6 @@ export default function TrackerScreen() {
         <ActionButton label="New game" onPress={() => setGame(newGame({ seatCount: 4 }))} />
       </View>
     </Screen>
-  );
-}
-
-function SeatButton({ label, name, onPress }: { label: string; name: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={onPress} style={({ pressed }) => [styles.seatButton, pressed && styles.pressed]}>
-      <Text style={styles.seatButtonText}>{label}</Text>
-    </Pressable>
   );
 }
 
@@ -87,13 +77,23 @@ function ActionButton({ label, onPress }: { label: string; onPress: () => void }
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.md },
-  seat: { flex: 1, borderRadius: radius.lg, padding: spacing.md, alignItems: 'center', gap: spacing.sm, borderWidth: 3, borderColor: 'transparent' },
+  seat: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+    minHeight: 180,
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    padding: spacing.md,
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
   out: { opacity: 0.35 },
-  seatLabel: { color: '#fff', fontWeight: '600' },
-  life: { color: '#fff', fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  buttons: { flexDirection: 'row', gap: spacing.md },
-  seatButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: 'rgba(0,0,0,0.25)', alignItems: 'center', justifyContent: 'center' },
-  seatButtonText: { color: '#fff', fontSize: 28, fontWeight: '700' },
+  // Taps pass through the text to the tap zones underneath.
+  seatLabel: { color: '#fff', fontWeight: '600', pointerEvents: 'none' },
+  life: { color: '#fff', fontSize: 56, fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
   action: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
   pressed: { opacity: 0.7 },
 });
