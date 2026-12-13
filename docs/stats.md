@@ -70,7 +70,7 @@ This is the reference for how Cluestone computes every number it shows. It start
 ### Opponent records
 
 * An opponent deck's wins are inferred from your games: a game you lost counts as a win for the opponent deck in the winning seat.
-* **Policy:** this goes away if games become shared records (open question 6). Every deck's record, yours or an opponent's, would then come from the same games.
+* In the app, games are shared records, so every deck's record, yours or an opponent's, comes from the same games and this inference is no longer needed.
 
 ## Planned statistics not yet built
 

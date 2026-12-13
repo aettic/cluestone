@@ -1,6 +1,6 @@
 # Data Model as Built in the Obsidian Plugin
 
-This records what the [Obsidian plugin](https://github.com/aettic/cluestone-obsidian) actually stores (v1.0.4), and how each record maps to the model planned in this folder. It is a reference for building the app's schema and its importer. Decisions still pending are in [open questions](../docs/obsidian-plugin/open-questions.md).
+This records what the [Obsidian plugin](https://github.com/aettic/cluestone-obsidian) actually stores (v1.0.4), and how each record maps to the model planned in this folder. It is a reference for building the app's schema and its importer. The model planned for the app is in `decks.md`, `cards.md`, `game.md`, `player.md` and `notes.md`.
 
 ## Storage layout in the vault
 
@@ -41,7 +41,7 @@ The deck's name comes from its folder, and records point to each other by file p
 | overview, primer, notes | Markdown | Free text sections. |
 | maybeboard_categories, maybeboard_assignments | string[], map | Maybeboard grouping. |
 
-**Compared with `decks.md`:** the plan's `cards_list: string[]` had no quantity, finish or section, and `commander` was a single card. The plan's stored `wins`, `losses` and `version` counters do not exist; records are computed from games and there are no revisions yet (open question 3).
+**Compared with `decks.md`:** the original plan's `cards_list: string[]` had no quantity, finish or section, and `commander` was a single card. The plan's stored `wins`, `losses` and `version` counters do not exist; records are computed from games and there are no revisions yet (the app adds them).
 
 ### DeckCard (a card's membership in a deck)
 
@@ -62,7 +62,7 @@ This is the plan's "Deck Entry". Statuses, roles and notes belong to the card *i
 Required: `id` (Scryfall printing ID), `name`, `set`, `setName`, `number` (string; can have leading zeros or letters), `language`, `finishes`, `images`, `printsUrl`.
 Optional: `oracleId`, `type`, `manaCost`, `manaValue`, `colors`, `colorIdentity`, `cardText`, `powerToughness`, `artist`, `thumbnail`, `artCrop`, `gameChanger`, `commanderLegality`, `promoTypes`, `tokenIds`.
 
-**Compared with `cards.md`:** the plan stored `scryfall_id`, `name`, `set` and `collector_number` and fetched everything else. The plugin found it needs `oracleId` (copy limits across printings), mana value and cost, type and colors (stats and filters), and legality, stored locally so decks work offline. In the app this belongs in a card cache shared by all decks rather than copied into each deck.
+**Compared with `cards.md`:** the original plan stored `scryfall_id`, `name`, `set` and `collector_number` and fetched everything else. The plugin found it needs `oracleId` (copy limits across printings), mana value and cost, type and colors (stats and filters), and legality, stored locally so decks work offline. In the app this belongs in a card cache shared by all decks rather than copied into each deck.
 
 ### Custom card status
 
@@ -70,7 +70,7 @@ Optional: `oracleId`, `type`, `manaCost`, `manaValue`, `colors`, `colorIdentity`
 
 ### Opponent deck
 
-`owner`, `name`, `commander`, `bracket`, `artwork`, `colorIdentity`, commander `manaCost`, `manaValue`, `cardText`, `commanderPromoTypes`. Close to the plan's Lightweight Deck owned by a Guest Profile (open question 7).
+`owner`, `name`, `commander`, `bracket`, `artwork`, `colorIdentity`, commander `manaCost`, `manaValue`, `cardText`, `commanderPromoTypes`. Close to the plan's Lightweight Deck owned by a Guest Profile.
 
 ### Game
 
@@ -89,7 +89,7 @@ The plugin stores a game as a journal note in one deck's folder:
 
 The JSON history holds `ownSeat`, the seats (`player`, `deck`, `path`, final `life`), and the full tracker state below.
 
-**Compared with `game.md`:** the plan's game has participants with seats and an outcome shared by everyone. The plugin's game is seen from one deck. See open question 6.
+**Compared with `game.md`:** the original plan's game has participants with seats and an outcome shared by everyone. The plugin's game is seen from one deck. The app uses one shared game record.
 
 ### Tracker state (`LifeGame`)
 
@@ -102,7 +102,7 @@ The JSON history holds `ownSeat`, the seats (`player`, `deck`, `path`, final `li
 | colors | One of red, orange, yellow, green, blue, purple per seat. |
 | history | Map from turn number to a snapshot `{ round, player, life, damage }`, taken at each turn boundary. |
 
-Settings: `startingLife` (default 40), `syncCommanderDamage` (default false; see open question 2).
+Settings: `startingLife` (default 40), `syncCommanderDamage` (default false; the app defaults to true).
 
 Gaps against the plan: no elimination state, no poison/experience/energy counters, no per-commander tracking for partner pairs.
 

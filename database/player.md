@@ -1,12 +1,20 @@
-A Profile is a reusable person or device identityreferencedon the database which contains a list of decks, and a player's name.
+A Profile is a person in Cluestone.
 
-Guest Player
-A guest player can have a list of decks, but these decks are limited to the Commander or a nickname, and cannot contain a deck list. It can still track wins and losses for those decks.
+* **Your profile** is created on the device without an account. Signing in (only needed for sync) attaches it to an account.
+* A **guest profile** is a friend you play with. It has a name and any number of opponent decks, so the friend can be seated in a couple of taps. Guests do not own game records.
 
 ```
-player_id: UUID
-decks: STRING[] (list of deck_ids)
-username: STRING
-profile_icon: STRING (URL to stored image)
-update_timestamp: TIMESTAMP
+profile
+  profile_id: REQUIRED UUID
+  account_id: UUID (set when signed in; empty for local and guest profiles)
+  kind: self | guest
+  display_name: REQUIRED STRING
+  profile_icon: image reference
+  updated_at: TIMESTAMP
+
+custom_card_status
+  id, profile_id, label, icon, color (hex)
+
+custom_card_role
+  id, profile_id, label
 ```

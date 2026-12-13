@@ -1,6 +1,6 @@
 # App Build Plan
 
-**Status:** Proposed. Framework (React Native with Expo, ADR-001) confirmed 2026-12-12. Sync through Supabase with PowerSync, and accounts only for sync, confirmed 2026-12-13. Scope follows the decisions in [open questions](obsidian-plugin/open-questions.md), made 2026-12-13.
+**Status:** Proposed. Framework (React Native with Expo, ADR-001) confirmed 2026-12-12. Sync through Supabase with PowerSync, and accounts only for sync, confirmed 2026-12-13. Scope follows the product decisions made on 2026-12-13 from the [plugin lessons](obsidian-plugin/lessons.md), which are written into the definitions, user stories, wireframes and `database/` documents.
 **Targets:** iPhone and iPad (App Store), and a web app. Android someday.
 
 ## First release (MVP) scope

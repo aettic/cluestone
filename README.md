@@ -91,9 +91,9 @@ Players should be able to use Cluestone without depending on an internet connect
 Cluestone should feel at home on every supported platform. Rather than simply resizing a single interface, the application should respect the conventions and strengths of:
 
 * Web
-* Android
 * iPhone
 * iPad
+* Android (planned for later)
 
 ## Iterative Improvement
 
@@ -168,7 +168,7 @@ Rather than simply storing information, Cluestone should help players tell the s
 
 # Obsidian Plugin Prototype
 
-The first working version of Cluestone is an [Obsidian plugin](https://github.com/aettic/cluestone-obsidian). What it taught us is recorded in [docs/obsidian-plugin/lessons.md](docs/obsidian-plugin/lessons.md), and the places where it differs from this design are listed for decision in [docs/obsidian-plugin/open-questions.md](docs/obsidian-plugin/open-questions.md).
+The first working version of Cluestone is an [Obsidian plugin](https://github.com/aettic/cluestone-obsidian). What it taught us is recorded in [docs/obsidian-plugin/lessons.md](docs/obsidian-plugin/lessons.md), and the plan for the real app is in [docs/app-build-plan.md](docs/app-build-plan.md).
 
 ---
 

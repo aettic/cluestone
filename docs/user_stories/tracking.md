@@ -7,7 +7,7 @@ As a player, I want to track life totals throughout the course of a game, becaus
 
 As a player, I want to track which turn / round it is, so that I can check things like tempo, land drops, and lethality of a deck.
 
-As a player, I want to track additional player-states such as poison counters and commander damage, because like life totals, these things are integral to the game.
+As a player, I want to track commander damage, because like life totals, it is integral to the game.
 
 As a player, I want to be able to rewind through turns or rounds to see where things were at, and choose to recover the state from that point if necessary, so that I can more quickly fix mistakes with things like life totals.
 - Moving to the previous turn restores the previous active player and turn position.
@@ -35,22 +35,27 @@ As a player, I want a way to roll dice or flip a coin, because these randomizati
 As a player, I want my fellow players to be able to access their profiles and decks from my device, so that we can quickly pick up and go.
 
 As a player, I want a quick way to randomly select a player, for the purposes of choosing who goes first, or other in-game purposes.
+- The starting player is chosen at random by default and can be changed manually.
+
+As a player, I want to make any player the active player at any time, without changing the turn or round count, so that we can fix the tracker when it gets out of step with the table.
 
 As a player, I want to be able to pause, close, and recover a game in-progress in case we need to step away or close the app, so that we can quickly return to the action.
 
 As a player, I want the ability for life totals to go negative, so that I can track for game purposes.
 
-As a player, I want to be able to mark when a player has lost the game, so that we can know who is still playing. (When there is only one player left, they have won, and all others have lost)
-- Eliminations are entered one player at a time.
-- An eliminated player's turn slot is skipped for the remainder of the game.
-- An eliminated player remains visible and can continue viewing the game state.
-- An eliminated player is greyed out on the tracker to indicate they have lost.
+As a player, I want to see at a glance who is out of the game, without having to mark it, so that we can know who is still playing.
+- A player is shown as out (greyed out) when their life is 0 or less, or when they have received 21 or more damage from a single commander.
+- A player who is out has their turn skipped.
+- A player who is out remains visible and can continue viewing the game state.
+- If a correction brings their life or commander damage back, they are back in.
+- The order in which players go out is not recorded.
 
 As a player, I want to be able to mark when a player has won the game, irrespective of other players losing, because some cards let you win the game from non-standard means.
 
-As a player, I want to know when the game is over and who won, so that I can celebrate my victory or congratulate the victor. (Ideally this is automatic, based on whenever there is only one person remaining who hasn't lost the game)
-- A completed game has exactly one winner.
-- The final remaining non-eliminated player is declared the winner.
+As a player, I want to know when the game is over and who won, so that I can celebrate my victory or congratulate the victor.
+- A completed game has exactly one winner; everyone else lost.
+- When one or no players remain in, Cluestone offers to end the game with that winner, and players confirm (so play can continue if an effect keeps someone in).
+- Players can end the game from the menu at any time.
 - Players can declare a winner directly when an alternate win condition applies.
 - A game can instead be recorded as drawn or abandoned.
 - Drawn and abandoned games are excluded from performance statistics for now.
@@ -66,3 +71,9 @@ As a player, I want the option to hide or show the "plus" (+) and "minus" (-) bu
 ### Player
 
 As a player, I want the option to be able to track which player damage originated from, for analytical purposes.
+
+As a player, I want to track poison, experience and energy counters (and other values), because some decks depend on them. (After the first release.)
+
+As a player, I want to choose a custom color for my seat. (The first release uses a fixed palette.)
+
+As a player, I want to playtest a deck on my own (goldfish), drawing opening hands and playing out early turns, so that I can test it before bringing it to the table. (After the first release; playtests never count toward statistics.)

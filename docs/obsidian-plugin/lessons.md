@@ -6,7 +6,7 @@ Related documents:
 
 * [Data model as built](../../database/obsidian-plugin-model.md): the plugin's records and how they map to the planned model.
 * [Statistics as built](../stats.md): the exact rules the plugin uses for every number it shows.
-* [Open questions](open-questions.md): contradictions between the design and the plugin that still need a decision.
+* [App build plan](../app-build-plan.md): the decisions made from these lessons, and the plan for the real app. Where the design and the plugin disagreed, the decision has been written into the design documents themselves (definitions, user stories, wireframes and `database/`).
 
 ## What the plugin does today
 
@@ -31,7 +31,7 @@ These features were not in the design documents and were added because they prov
 * **Maybeboard and token lists** as side sections of a deck that never count toward the deck's size or statistics. A card keeps its notes, statuses and roles when it moves between the maybeboard and the deck.
 * **Commander legality warnings.** Banned, not legal, and over the copy limit are flagged, but nothing is blocked.
 * **Opponent decks.** A small record (owner, name, commander, bracket, art) for the decks you play against, so the tracker can name every seat without needing full deck lists.
-* **Playtest (goldfish) mode.** A full solo battlefield. See open question 1, because this sits uneasily with "not a digital tabletop".
+* **Playtest (goldfish) mode.** A full solo battlefield. Decided: playtesting stays in Cluestone, but after the first release.
 * **Game replay.** Saved games can be stepped through turn by turn after they end.
 * **Home dashboard.** The home page grew from the planned "Decks and Games rows" into navigation to Decks, Opponents, Playtest and Tracker, plus recent activity and a card spotlight.
 
@@ -44,7 +44,7 @@ These are planned features that the plugin does not have yet. Each one is a know
 * **Poison, experience and energy counters.** Only life and commander damage are tracked.
 * **Rewind to an arbitrary turn with a preview.** The plugin's Rewind steps back exactly one turn and discards the turn it leaves. Review of earlier turns exists only as replay after the game ends.
 * **Profiles and guest profiles.** The plugin has one implied owner (you). Other players exist only as an owner name on opponent decks, and as seat names in a game.
-* **Shared game record.** The design's game has participants, each with a seat and deck. The plugin writes a game into one deck's journal from that deck's point of view. Opponent wins are inferred by reading those journals back, which only works in one direction (see open question 6).
+* **Shared game record.** The design's game has participants, each with a seat and deck. The plugin writes a game into one deck's journal from that deck's point of view. Opponent wins are inferred by reading those journals back, which only works in one direction (decided: the app uses one shared game record).
 * **Structured card-level observations.** Per-card notes and free-text journals exist, but there is no structured "this card overperformed in this game" record that analysis could count.
 * **The Analysis timeline.** Deck statistics exist; the timeline of revisions, games, milestones and notes does not.
 * **Deck-level filters** such as by opponent, table size, starting player, or date range.

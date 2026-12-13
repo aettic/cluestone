@@ -4,11 +4,11 @@ A game is made up of multiple rounds.
 
 A round is made up of one turn per player by default.
 
-If a player loses, concedes, or otherwise leaves the game, their turn slot is skipped for the remainder of the game. The player can remain present at the table and can still view the game state.
+If a player is out (life of 0 or less, or 21 commander damage from one commander), their turn slot is skipped. The player stays visible at the table and can still view the game state.
 
-A player is a profile that includes their name, and their deck.
+Each seat has a profile (yours, an account-holding friend's, or a guest) and a deck (a full deck revision or an opponent deck).
 
-A deck can be as simple as a deck nickname, a chosen commander, or a full deck list (integrated in the app), as well as a background (which can be a card image or a selected color).
+There is one shared record per game. It is owned by every participant who has an account linked to their seat; guests do not own it.
 
 ## Tracker Behavior
 
@@ -26,4 +26,41 @@ Commander damage is synchronized with life by default. While synchronization is 
 
 ### Ending a Game
 
-Players enter eliminations one at a time. When only one non-eliminated player remains, that player is the winner. A player can also be declared the sole winner directly when a card effect or another valid game condition causes them to win.
+There is no separate eliminate action. A seat greys out and counts as out automatically when its life is 0 or less, or when it has received 21 or more damage from a single commander. If a correction brings those values back, the seat is back in. The order in which players go out is not recorded.
+
+When one or no seats remain in, Cluestone offers to end the game with that winner; players confirm, so play can continue when an effect keeps someone in. Players can also choose End game from the menu and pick the winner (for an alternate win), record a draw, or abandon the game. A game has one winner and everyone else lost.
+
+### Starting and Active Player
+
+The starting player is chosen at random by default and can be changed manually. Players can also make any seat the active player at any time without changing the turn or round count.
+
+### What the First Release Tracks
+
+Life and commander damage only. Poison, experience, energy and other values come later.
+
+## Data Model
+
+```
+game
+  game_id: REQUIRED UUID
+  played_on: REQUIRED DATE (local calendar date)
+  started_at, ended_at: TIMESTAMP (UTC)
+  status: in_progress | paused | completed | drawn | abandoned
+  winner_seat: INTEGER
+  starting_life: INTEGER (default 40)
+  sync_commander_damage: BOOLEAN (default true)
+  starting_seat: INTEGER
+
+game_seat
+  game_id: REQUIRED UUID
+  seat: REQUIRED INTEGER
+  profile_id: REQUIRED UUID
+  deck_revision_id: UUID (a full deck) or opponent_deck_id: UUID
+  color: red | orange | yellow | green | blue | purple
+  journal: TEXT (how it went, what was learned, changes needed)
+
+game_snapshot (one per turn boundary, used for Previous Turn, Rewind and replay)
+  game_id, turn, round, active_seat
+  life: INTEGER[]
+  commander_damage: INTEGER[][] (receiving seat x source seat)
+```

@@ -23,7 +23,13 @@ As a player, I want to see how my deck's performance changes from version to ver
 
 As a player, I want to be able to track whether cards are performing well or poorly in a deck, so I can more quickly identify appropriate potential cuts.
 
-As a player, I want the ability to mark cards with specific tags so I can see categorized cards at a glance (such as cards I own, cards I am going to get, cards I have proxied, etc.)
+As a player, I want to mark cards with a status so I can see at a glance which physical cards I have (owned, proxy, missing, ordered, contender, possible cut, or my own custom statuses).
+
+As a player, I want to see each card's roles (ramp, draw, removal, board wipe, recursion, protection, or my own custom roles), filled in from Scryfall's community tags by default and editable per deck, so I can check my deck's balance.
+
+As a player, I want each change to my deck list after a game to create a new revision automatically, so that past games stay linked to the list I actually played.
+
+As a player, I want to keep quick entries for my friends and their decks (name, commander, artwork), so that I can seat them at the tracker in a couple of taps without entering their full lists.
 
 ## Backlog / Feature Requests
 
