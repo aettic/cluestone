@@ -18,7 +18,8 @@ Source: [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpoli
 
 ### What this means for Cluestone
 
-* **Keep the app free.** Cluestone will not earn money: no price, no paid tier, no paywall, no ads. (Decided by Taylor, 2026-12-13.)
+* **Keep the app free.** No price, no paid tier, no paid features, no ads. Optional donations may be accepted, which the policy allows as long as nothing is locked behind them. (Decided by Taylor, 2026-12-13.)
+* **Donations on iOS.** Apple has its own rules for donations and tips inside an iOS app (App Review Guidelines, section 3.1). Check them before adding a donate button to the iOS app; a link on the website is the simplest option.
 * **Keep sign-in optional.** Requiring an account to use the app would conflict with "no email registration". Requiring sign-in only for sync, as planned, is consistent with the policy.
 * **Show the disclaimer.** Put the policy's disclaimer in the app's About screen, on the website footer, and in the App Store description.
 * **Name and icon.** Do not use "Magic: The Gathering", "MTG", the Magic logo, or the planeswalker symbol in the app's name, icon or screenshots' branding. Describing the app as "for Magic: The Gathering Commander players" in the description is normal practice for companion apps, but avoid anything that looks official.
