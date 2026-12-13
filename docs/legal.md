@@ -18,7 +18,7 @@ Source: [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpoli
 
 ### What this means for Cluestone
 
-* **Keep the app free.** No price, no paid tier, no features behind a paywall. Optional donations or a tip jar would be allowed. A non-intrusive ad would technically be allowed, but it fits poorly with "Fast During Play".
+* **Keep the app free.** Cluestone will not earn money: no price, no paid tier, no paywall, no ads. (Decided by Taylor, 2026-12-13.)
 * **Keep sign-in optional.** Requiring an account to use the app would conflict with "no email registration". Requiring sign-in only for sync, as planned, is consistent with the policy.
 * **Show the disclaimer.** Put the policy's disclaimer in the app's About screen, on the website footer, and in the App Store description.
 * **Name and icon.** Do not use "Magic: The Gathering", "MTG", the Magic logo, or the planeswalker symbol in the app's name, icon or screenshots' branding. Describing the app as "for Magic: The Gathering Commander players" in the description is normal practice for companion apps, but avoid anything that looks official.
@@ -28,7 +28,7 @@ Source: [Fan Content Policy](https://company.wizards.com/en/legal/fancontentpoli
 
 ### Remaining uncertainty
 
-The policy does not explicitly cover software, so no reading of it is certain. Many free deck-building and life-tracking apps operate on this basis without a separate agreement. For certainty, especially before adding any form of revenue, Wizards can be asked for written permission through the contact listed on the policy page.
+The policy does not explicitly cover software, so no reading of it is certain. Many free deck-building and life-tracking apps operate on this basis without a separate agreement. Because Cluestone is free and non-commercial, it sits well within the policy's intent. For full certainty, Wizards can be asked for written permission through the contact listed on the policy page.
 
 ## Scryfall
 
