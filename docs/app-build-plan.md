@@ -1,13 +1,13 @@
 # App Build Plan (Draft)
 
-**Status:** Draft. The stack, sync and account choices below are recommendations awaiting confirmation, and the scope depends on the [open questions](obsidian-plugin/open-questions.md).
+**Status:** Draft. The app framework (React Native with Expo, ADR-001) was confirmed on 2026-12-12. The sync and account choices below are still recommendations awaiting confirmation, and the scope depends on the [open questions](obsidian-plugin/open-questions.md).
 **Targets:** iPhone and iPad (App Store), and a web app. Android later.
 
 ## Recommended foundations
 
 | Area | Recommendation | Why |
 | --- | --- | --- |
-| App framework | React Native with Expo and TypeScript, Expo Router for navigation (keeps [ADR-001](decisions/adr_2026-08-17_stack.md)). | One codebase for iOS, iPadOS and web. The plugin's TypeScript domain code ports directly. |
+| App framework | React Native with Expo and TypeScript, Expo Router for navigation. **Confirmed**, keeping [ADR-001](decisions/adr_2026-08-17_stack.md). | One codebase for iOS, iPadOS and web. The plugin's TypeScript domain code ports directly. |
 | Local storage | SQLite on device (expo-sqlite), with a typed schema and migrations. | Local first: everything works offline, as in the plugin. |
 | Sync and backend | Supabase (Postgres, auth, storage) with PowerSync syncing to on-device SQLite. Sync is optional. | Offline-first sync without writing a sync engine. The web app reads the same data. |
 | Accounts | No account needed for local use. Sign in with Apple or email only to turn on sync. Other players at the table are guest profiles. | Matches "Local First" and keeps the first-run experience fast. Apple requires Sign in with Apple if other social sign-ins are offered. |
