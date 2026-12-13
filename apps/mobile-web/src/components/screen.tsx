@@ -10,16 +10,29 @@ import { usePalette } from '@/theme/use-palette';
  * A scrolling page with a title, centered and width-limited for iPad and web.
  * It scrolls under the floating toolbar, starting just below it.
  */
-export function Screen({ title, children }: { title: string; children: ReactNode }) {
+export function Screen({
+  title,
+  showTitle = true,
+  maxWidth = maxContentWidth,
+  children,
+}: {
+  title: string;
+  /** Off for pages whose content explains itself, like the deck gallery. */
+  showTitle?: boolean;
+  maxWidth?: number;
+  children: ReactNode;
+}) {
   const colors = usePalette();
   const inset = useToolbarInset();
   return (
     <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.md }]}>
-        <View style={styles.content}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
+        <View style={[styles.content, { maxWidth }]} aria-label={showTitle ? undefined : title}>
+          {showTitle && (
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+          )}
           {children}
         </View>
       </ScrollView>
@@ -41,7 +54,7 @@ export function Body({ children, muted }: { children: ReactNode; muted?: boolean
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
-  content: { width: '100%', maxWidth: maxContentWidth, gap: spacing.md },
+  content: { width: '100%', gap: spacing.md },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   body: { fontSize: 16, lineHeight: 22 },

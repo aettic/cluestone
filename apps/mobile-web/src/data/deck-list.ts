@@ -1,0 +1,174 @@
+import {
+  type CardAnnotation,
+  type DeckEntryRow,
+  listAnnotations,
+  saveAnnotation,
+  type EntryEdit,
+  currentRevision,
+  editDeckList,
+  getCards,
+  getDeck,
+  listEntries,
+  saveCards,
+  updateDeck,
+} from '@cluestone/db';
+import { type DeckSection, type Finish, type PrintedCard, roleId, statusIdFor } from '@cluestone/domain';
+import { randomUUID } from 'expo-crypto';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+import { scryfall } from '@/data/scryfall';
+
+export interface ListEntry extends DeckEntryRow {
+  /** The cached card, unless it hasn't been fetched from Scryfall yet. */
+  card?: PrintedCard;
+  /** The player's statuses and role edits for this card in this deck. */
+  annotation?: CardAnnotation;
+}
+
+const ids = { newId: randomUUID };
+
+/** A deck with its current revision's cards. Cards missing from the cache are fetched from Scryfall when online. */
+export async function loadDeckList(db: SQLiteDatabase, deckId: string) {
+  const deck = await getDeck(db, deckId);
+  if (!deck) return null;
+  const revision = await currentRevision(db, deckId);
+  const rows = revision ? await listEntries(db, revision.id) : [];
+  let cards = await getCards(
+    db,
+    rows.map((row) => row.printing_id),
+  );
+  const missing = rows.filter((row) => !cards.has(row.printing_id)).map((row) => ({ id: row.printing_id }));
+  if (missing.length) {
+    try {
+      const found = await scryfall.collection(missing);
+      await saveCards(db, found.cards);
+      cards = await getCards(
+        db,
+        rows.map((row) => row.printing_id),
+      );
+    } catch {
+      // Offline: the rows show without card details until the next try.
+    }
+  }
+  const annotations = await listAnnotations(db, deckId);
+  const entries: ListEntry[] = rows.map((row) => {
+    const card = cards.get(row.printing_id);
+    return { ...row, card, annotation: card ? annotations.get(card.oracleId) : undefined };
+  });
+  return { deck, revision, entries };
+}
+
+/** Keeps the deck's color identity in step with its commanders. A deck with no commander keeps its last identity. */
+async function refreshColorIdentity(db: SQLiteDatabase, deckId: string) {
+  const revision = await currentRevision(db, deckId);
+  if (!revision) return;
+  const commanders = (await listEntries(db, revision.id)).filter((row) => row.commander === 1 && row.section === 'main');
+  if (commanders.length === 0) return;
+  const cards = await getCards(
+    db,
+    commanders.map((row) => row.printing_id),
+  );
+  const colors = new Set(commanders.flatMap((row) => cards.get(row.printing_id)?.colorIdentity ?? []));
+  await updateDeck(db, deckId, { colorIdentity: ['W', 'U', 'B', 'R', 'G'].filter((color) => colors.has(color)) });
+}
+
+/** Changes a card's statuses or roles in a deck. */
+export function annotateCard(db: SQLiteDatabase, deckId: string, oracleId: string, changes: Partial<CardAnnotation>) {
+  return saveAnnotation(db, deckId, oracleId, changes, randomUUID);
+}
+
+export async function changeDeckList(db: SQLiteDatabase, deckId: string, edits: EntryEdit[]) {
+  await editDeckList(db, deckId, edits, ids);
+  await refreshColorIdentity(db, deckId);
+}
+
+/**
+ * Adds a card from Scryfall: one more copy if the same printing is already in
+ * that section, otherwise a new row. A commander always gets its own row.
+ */
+export async function addCard(
+  db: SQLiteDatabase,
+  deckId: string,
+  card: PrintedCard,
+  options: { section?: DeckSection; commander?: boolean } = {},
+) {
+  await saveCards(db, [card]);
+  const section = options.section ?? 'main';
+  const revision = await currentRevision(db, deckId);
+  const rows = revision ? await listEntries(db, revision.id) : [];
+  const existing = options.commander
+    ? undefined
+    : rows.find((row) => row.printing_id === card.id && row.section === section && row.commander === 0);
+  const finish = card.finishes.includes('nonfoil') ? 'nonfoil' : (card.finishes[0] ?? 'nonfoil');
+  await changeDeckList(db, deckId, [
+    existing
+      ? { kind: 'update', entryId: existing.id, changes: { quantity: existing.quantity + 1 } }
+      : { kind: 'add', printingId: card.id, finish, section, commander: options.commander },
+  ]);
+}
+
+/**
+ * Brings imported cards into the deck. Replacing clears the list first;
+ * adding puts copies onto matching rows (same printing, finish and place).
+ */
+/**
+ * Brings imported cards into the deck, added to what's there or replacing it.
+ * Categories and labels from the list are added to each card's roles and
+ * statuses; a category that isn't a role yet becomes a new custom role.
+ */
+export async function importCards(
+  db: SQLiteDatabase,
+  deckId: string,
+  cards: readonly {
+    card: PrintedCard;
+    quantity: number;
+    finish: Finish;
+    section: DeckSection;
+    commander: boolean;
+    roles?: readonly string[];
+    statuses?: readonly string[];
+  }[],
+  replace: boolean,
+) {
+  await saveCards(
+    db,
+    cards.map(({ card }) => card),
+  );
+  const revision = await currentRevision(db, deckId);
+  const rows = revision ? await listEntries(db, revision.id) : [];
+  const edits: EntryEdit[] = replace ? rows.map((row) => ({ kind: 'remove', entryId: row.id })) : [];
+  for (const { card, quantity, finish, section, commander } of cards) {
+    const existing = replace
+      ? undefined
+      : rows.find(
+          (row) => row.printing_id === card.id && row.finish === finish && row.section === section && row.commander === (commander ? 1 : 0),
+        );
+    edits.push(
+      existing
+        ? { kind: 'update', entryId: existing.id, changes: { quantity: existing.quantity + quantity } }
+        : { kind: 'add', printingId: card.id, quantity, finish, section, commander },
+    );
+  }
+  await changeDeckList(db, deckId, edits);
+
+  const labelled = new Map<string, { roles: string[]; statuses: string[] }>();
+  for (const { card, roles = [], statuses = [] } of cards) {
+    if (roles.length === 0 && statuses.length === 0) continue;
+    const labels = labelled.get(card.oracleId) ?? { roles: [], statuses: [] };
+    labels.roles.push(...roles);
+    labels.statuses.push(...statuses.map(statusIdFor));
+    labelled.set(card.oracleId, labels);
+  }
+  if (labelled.size === 0) return;
+  const annotations = await listAnnotations(db, deckId);
+  for (const [oracleId, { roles, statuses }] of labelled) {
+    const current = annotations.get(oracleId) ?? { statuses: [], addedRoles: [], removedRoles: [] };
+    const ids = new Set(roles.map(roleId));
+    await annotateCard(db, deckId, oracleId, {
+      statuses: [...current.statuses, ...statuses],
+      addedRoles: [...current.addedRoles, ...roles.filter((role) => !current.addedRoles.some((added) => roleId(added) === roleId(role)))],
+      // A role the list gives the card overrides an earlier choice to take that default role off.
+      removedRoles: current.removedRoles.filter((id) => !ids.has(id)),
+    });
+  }
+}

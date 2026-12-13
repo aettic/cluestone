@@ -1,6 +1,7 @@
 import { Tabs } from 'expo-router/js-tabs';
 
 import { Toolbar } from '@/components/toolbar';
+import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
@@ -8,6 +9,7 @@ import { TrackerStatusProvider } from '@/components/tracker-status';
 export default function TabsLayout() {
   return (
     <ToolbarInsetProvider>
+      <ToolbarActionsProvider>
       <TrackerSettingsProvider>
         <TrackerStatusProvider>
           <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
@@ -18,6 +20,7 @@ export default function TabsLayout() {
           </Tabs>
         </TrackerStatusProvider>
       </TrackerSettingsProvider>
+      </ToolbarActionsProvider>
     </ToolbarInsetProvider>
   );
 }

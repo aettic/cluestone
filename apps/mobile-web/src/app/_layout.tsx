@@ -2,10 +2,22 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { Suspense } from 'react';
-import { ActivityIndicator, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 
 import { databaseName, initDatabase } from '@/data/database';
 import { palette } from '@/theme/colors';
+
+// On the web, the text inside buttons, switches, tabs and links can't be
+// selected, so a click or drag on one doesn't highlight its label. Text fields
+// and plain text (card rules, notes) stay selectable.
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent = `[role="button"], [role="checkbox"], [role="switch"], [role="tab"], [role="link"], [role="menuitem"], button, a {
+    -webkit-user-select: none;
+    user-select: none;
+  }`;
+  document.head.appendChild(style);
+}
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'light' ? 'light' : 'dark';

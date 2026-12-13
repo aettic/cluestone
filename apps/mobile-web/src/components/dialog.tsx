@@ -8,7 +8,21 @@ import { usePalette } from '@/theme/use-palette';
  * A centered dialog over a dimmed backdrop. Tapping the backdrop or pressing
  * Escape (web) or Back (Android) closes it.
  */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({
+  title,
+  onClose,
+  children,
+  maxWidth = 440,
+  showTitle = true,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** Wider for the card dialog, which puts the card beside its details. */
+  maxWidth?: number;
+  /** Off when the content shows its own heading; the title still names the dialog for screen readers. */
+  showTitle?: boolean;
+}) {
   const colors = usePalette();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
@@ -19,10 +33,19 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
           aria-modal
           role="dialog"
           aria-label={title}
-          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
+          style={[
+            styles.panel,
+            {
+              maxWidth,
+              backgroundColor: colors.surface,
+              borderColor: colors.border,
+            },
+          ]}>
+          {showTitle && (
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+          )}
           {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
           <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
             {children}
@@ -90,7 +113,6 @@ const styles = StyleSheet.create({
   },
   panel: {
     width: '100%',
-    maxWidth: 440,
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.lg,

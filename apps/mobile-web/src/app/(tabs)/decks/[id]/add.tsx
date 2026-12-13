@@ -1,0 +1,313 @@
+import { type PrintedCard, canBeCommander } from '@cluestone/domain';
+import type { CardPage } from '@cluestone/scryfall';
+import { Image } from 'expo-image';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Check, ChevronLeft, Crown, Plus, Search } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Body } from '@/components/screen';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { addCard } from '@/data/deck-list';
+import { scryfall } from '@/data/scryfall';
+import { maxContentWidth, radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/**
+ * Card search for adding to a deck. Uses Scryfall's search, so plain names
+ * work ("sol ring") as do Scryfall's search terms ("t:legendary c:bg").
+ * Each result can be added to the deck, to the maybeboard, or as a commander.
+ * The Tokens tab searches tokens and emblems for the deck's token list.
+ */
+export default function AddCardsScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const colors = usePalette();
+  const inset = useToolbarInset();
+  const [text, setText] = useState('');
+  const [results, setResults] = useState<{ cards: PrintedCard[]; page?: CardPage; total?: number }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  /** How many of each card were added while on this screen, by printing id. */
+  const [added, setAdded] = useState<Record<string, { deck: number; maybe: number; commander: boolean }>>({});
+  const search = useRef(0);
+  const [kind, setKind] = useState<'cards' | 'tokens'>('cards');
+
+  const run = async () => {
+    const query = text.trim();
+    if (!query) return;
+    const request = ++search.current;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const page = kind === 'tokens' ? await scryfall.searchTokens(query) : await scryfall.search(query);
+      if (request === search.current) setResults({ cards: page.cards, page, total: page.total });
+    } catch (reason) {
+      if (request === search.current) setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      if (request === search.current) setBusy(false);
+    }
+  };
+
+  const more = async () => {
+    const next = results?.page?.next;
+    if (!next || busy) return;
+    setBusy(true);
+    try {
+      const page = await next();
+      setResults((current) => ({ cards: [...(current?.cards ?? []), ...page.cards], page, total: current?.total }));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const add = async (card: PrintedCard, kind: 'deck' | 'maybe' | 'commander' | 'token') => {
+    try {
+      await addCard(db, id, card, {
+        section: kind === 'maybe' ? 'maybeboard' : kind === 'token' ? 'tokens' : 'main',
+        commander: kind === 'commander',
+      });
+      setAdded((current) => {
+        const count = current[card.id] ?? { deck: 0, maybe: 0, commander: false };
+        return {
+          ...current,
+          [card.id]: {
+            deck: count.deck + (kind === 'deck' || kind === 'token' ? 1 : 0),
+            maybe: count.maybe + (kind === 'maybe' ? 1 : 0),
+            commander: count.commander || kind === 'commander',
+          },
+        };
+      });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={[styles.top, { paddingTop: inset + spacing.md }]}>
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Back to the deck" onPress={() => router.back()} hitSlop={8}>
+              <ChevronLeft size={26} color={colors.text} />
+            </Pressable>
+            <Text style={[styles.title, { color: colors.text }]}>Add cards</Text>
+          </View>
+          <View accessibilityRole="tablist" style={styles.kinds}>
+            {(['cards', 'tokens'] as const).map((option) => {
+              const selected = kind === option;
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setKind(option);
+                    setResults(undefined);
+                  }}
+                  style={[
+                    styles.kind,
+                    { borderColor: selected ? colors.tint : colors.border, backgroundColor: selected ? colors.tint : 'transparent' },
+                  ]}>
+                  <Text style={[styles.kindText, { color: selected ? '#fff' : colors.text }]}>
+                    {option === 'cards' ? 'Cards' : 'Tokens'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={[styles.searchBox, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+            <Search size={20} color={colors.textMuted} />
+            <TextInput
+              accessibilityLabel="Search Scryfall"
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={run}
+              returnKeyType="search"
+              autoFocus
+              autoCorrect={false}
+              autoCapitalize="none"
+              placeholder={kind === 'tokens' ? 'Token name, like Treasure or Zombie' : 'Card name or Scryfall search'}
+              placeholderTextColor={colors.textMuted}
+              style={[styles.searchInput, { color: colors.text }]}
+            />
+            {busy && <ActivityIndicator />}
+          </View>
+          {error && <Body muted>{error}</Body>}
+          {results && !error && (
+            <Text style={[styles.count, { color: colors.textMuted }]}>
+              {results.total === 0 ? `No ${kind} found.` : `${results.total ?? results.cards.length} ${kind}`}
+            </Text>
+          )}
+        </View>
+      </View>
+      <FlatList
+        data={results?.cards ?? []}
+        keyExtractor={(card) => card.id}
+        contentContainerStyle={styles.list}
+        onEndReached={more}
+        onEndReachedThreshold={0.5}
+        keyboardShouldPersistTaps="handled"
+        renderItem={({ item }) => (
+          <ResultRow card={item} token={kind === 'tokens'} added={added[item.id]} onAdd={(choice) => add(item, choice)} />
+        )}
+      />
+      <Text style={[styles.credit, { color: colors.textMuted }]}>Card data and images from Scryfall</Text>
+    </SafeAreaView>
+  );
+}
+
+function ResultRow({
+  card,
+  token,
+  added,
+  onAdd,
+}: {
+  card: PrintedCard;
+  token: boolean;
+  added?: { deck: number; maybe: number; commander: boolean };
+  onAdd: (kind: 'deck' | 'maybe' | 'commander' | 'token') => void;
+}) {
+  const colors = usePalette();
+  const image = card.images[0]?.small;
+  return (
+    <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {image ? (
+        <Image source={{ uri: image }} style={styles.thumb} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
+      )}
+      <View style={styles.rowText}>
+        <Text numberOfLines={1} style={[styles.name, { color: colors.text }]}>
+          {card.name}
+        </Text>
+        <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
+          {[card.manaCost, card.typeLine].filter(Boolean).join('  ·  ')}
+        </Text>
+        <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
+          {card.setName} · {card.set.toUpperCase()} {card.collectorNumber}
+          {card.commanderLegality === 'banned' ? '  ·  Banned in Commander' : ''}
+        </Text>
+      </View>
+      <View style={styles.actions}>
+        {token ? (
+          <ActionButton
+            label={added?.deck ? `Added ${added.deck}` : 'Add token'}
+            done={!!added?.deck}
+            Icon={added?.deck ? Check : Plus}
+            onPress={() => onAdd('token')}
+            accessibilityLabel={`Add ${card.name} to the token list`}
+          />
+        ) : (
+          <>
+            <ActionButton
+              label={added?.deck ? `Added ${added.deck}` : 'Add'}
+              done={!!added?.deck}
+              Icon={added?.deck ? Check : Plus}
+              onPress={() => onAdd('deck')}
+              accessibilityLabel={`Add ${card.name} to the deck`}
+            />
+            <ActionButton
+              label={added?.maybe ? `Maybe ${added.maybe}` : 'Maybe'}
+              done={!!added?.maybe}
+              onPress={() => onAdd('maybe')}
+              accessibilityLabel={`Add ${card.name} to the maybeboard`}
+            />
+            {canBeCommander(card) && (
+              <ActionButton
+                label="Commander"
+                done={added?.commander}
+                Icon={added?.commander ? Check : Crown}
+                onPress={() => onAdd('commander')}
+                accessibilityLabel={`Add ${card.name} as a commander`}
+              />
+            )}
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function ActionButton({
+  label,
+  Icon,
+  done,
+  onPress,
+  accessibilityLabel,
+}: {
+  label: string;
+  Icon?: typeof Plus;
+  done?: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+}) {
+  const colors = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.action,
+        { borderColor: done ? colors.tint : colors.border, backgroundColor: done ? colors.tint : colors.surfaceRaised },
+        pressed && styles.pressed,
+      ]}>
+      {Icon && <Icon size={14} color={done ? '#fff' : colors.text} />}
+      <Text style={[styles.actionText, { color: done ? '#fff' : colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  top: { alignItems: 'center', paddingHorizontal: spacing.md },
+  content: { width: '100%', maxWidth: maxContentWidth, gap: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { fontSize: 28, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  kinds: { flexDirection: 'row', gap: spacing.xs },
+  kind: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg, borderWidth: 1 },
+  kindText: { fontSize: 14, fontWeight: '600' },
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: 12,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  searchInput: { flex: 1, fontSize: 17, paddingVertical: 12 },
+  count: { fontSize: 14 },
+  list: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    padding: spacing.sm,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    flexWrap: 'wrap',
+  },
+  thumb: { width: 52, height: 72, borderRadius: 4, overflow: 'hidden' },
+  rowText: { flex: 1, minWidth: 160, gap: 2 },
+  name: { fontSize: 16, fontWeight: '700' },
+  meta: { fontSize: 13 },
+  actions: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
+  action: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  actionText: { fontSize: 14, fontWeight: '600' },
+  credit: { fontSize: 12, textAlign: 'center', padding: spacing.xs },
+  pressed: { opacity: 0.7 },
+});

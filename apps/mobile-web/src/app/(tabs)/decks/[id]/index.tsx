@@ -1,0 +1,521 @@
+import { type DeckChanges, type EntryEdit, deleteDeck, saveCards, updateDeck } from '@cluestone/db';
+import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import {
+  Archive,
+  ChevronLeft,
+  CircleCheck,
+  EllipsisVertical,
+  LayoutGrid,
+  List,
+  ListFilter,
+  Plus,
+  SquareDashedMousePointer,
+  SquareStack,
+  Wrench,
+} from 'lucide-react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { ManaPips, readColorIdentity } from '@/components/color-identity';
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Body, Card } from '@/components/screen';
+import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } from '@/components/deck/bulk-edit';
+import { CardDialog } from '@/components/deck/card-dialog';
+import { CardLabels } from '@/components/deck/card-labels';
+import { useCardPreview } from '@/components/deck/card-preview';
+import { type CardView, DeckCards, cardViews, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
+import {
+  type CardFilter,
+  DeckSettingsDialog,
+  FilterDialog,
+  MoreMenu,
+  isFiltering,
+  matchesFilter,
+  noFilter,
+} from '@/components/deck/deck-dialogs';
+import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
+import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
+import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { useCardRoleIndex } from '@/data/card-roles';
+import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList } from '@/data/deck-list';
+import { useQuery } from '@/data/use-query';
+import { spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'remove';
+
+const viewIcons = { grid: LayoutGrid, stacks: SquareStack, list: List };
+const statusIcons = { ready: CircleCheck, wip: Wrench, archived: Archive };
+const statusLabels = {
+  ready: 'Ready',
+  wip: 'Work in progress',
+  archived: 'Archived',
+};
+const sidebarWidth = 340;
+
+/**
+ * A deck's page, laid out like the plugin's: the toolbar carries Add card,
+ * Filter, the views (Grid, Stacks, List) and More (Deck settings, Log game,
+ * Import, Export). The cards fill the page as big images, grouped by type;
+ * the sidebar shows the commanders and the deck stats (on a phone, the
+ * commanders come first and the stats last). Tap a card to change it; hold
+ * Option or Alt over one to see it larger.
+ */
+export default function DeckScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const colors = usePalette();
+  const inset = useToolbarInset();
+  const { width } = useWindowDimensions();
+  const wide = width >= 1000;
+  const compact = width < 700;
+  const { data, error, reload } = useQuery(() => loadDeckList(db, id), id);
+  const entries = useMemo(() => data?.entries ?? [], [data]);
+  const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
+  const count = mainCount(deckCards);
+  const roleIndex = useCardRoleIndex();
+  const roleLabels = useMemo(() => roleDefinitions(deckCards), [deckCards]);
+  const customStatuses = useMemo(() => [...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))], [entries]);
+  const warnings = useMemo(() => {
+    const found = commanderWarnings(deckCards);
+    return new Map(entries.map((entry, index) => [entry.id, found.get(deckCards[index]!)]));
+  }, [entries, deckCards]);
+  const identity = useMemo(() => readColorIdentity(data?.deck?.color_identity ?? null), [data]);
+  const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
+
+  const [view, setView] = useState<CardView>('grid');
+  const [filter, setFilter] = useState<CardFilter>(noFilter);
+  const filtering = isFiltering(filter);
+  const shown = filtering ? entries.filter((entry, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
+  const [openEntry, setOpenEntry] = useState<string>();
+  const opened: ListEntry | undefined = entries.find((entry) => entry.id === openEntry);
+  const [editing, setEditing] = useState<Editing>();
+  const close = () => setEditing(undefined);
+  const { setHovered, preview } = useCardPreview();
+
+  // Choosing several cards to change at once. Selecting turns on with the
+  // toolbar button, a long press, a Command/Control/Shift-click or a drag.
+  const [selecting, setSelecting] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const selection = entries.filter((entry) => selectedIds.has(entry.id) && !(entry.commander === 1 && entry.section === 'main'));
+  const choosing = selecting || selection.length > 0;
+  const dragBase = useRef<ReadonlySet<string>>(new Set());
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelectedIds(new Set());
+  };
+  const toggleSelected = (entry: ListEntry) => {
+    const next = new Set(selectedIds);
+    if (next.has(entry.id)) next.delete(entry.id);
+    else next.add(entry.id);
+    setSelectedIds(next);
+  };
+  // Escape stops selecting (web), unless a dialog is open to close first.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !choosing || editing || openEntry) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setSelecting(false);
+      setSelectedIds(new Set());
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [choosing, editing, openEntry]);
+  const relabel = async (changes: LabelChange[]) => {
+    for (const change of changes) await annotateCard(db, id, change.oracleId, change.changes);
+    reload();
+  };
+  const allInMaybeboard = selection.length > 0 && selection.every((entry) => entry.section === 'maybeboard');
+  const moveSelection = () =>
+    void editList(
+      selection.map((entry) => ({
+        kind: 'update',
+        entryId: entry.id,
+        changes: allInMaybeboard ? { section: 'main' } : { section: 'maybeboard', commander: false },
+      })),
+    );
+
+  const actions: ToolbarAction[] = [
+    {
+      key: 'add',
+      label: 'Add card',
+      Icon: Plus,
+      primary: true,
+      onPress: () => router.push(`/decks/${id}/add`),
+    },
+    {
+      key: 'filter',
+      label: 'Filter cards',
+      Icon: ListFilter,
+      selected: filtering,
+      onPress: () => setEditing('filter'),
+    },
+    ...(compact
+      ? []
+      : cardViews.map((option) => ({
+          key: option.id,
+          label: `${option.label} view`,
+          Icon: viewIcons[option.id],
+          selected: view === option.id,
+          onPress: () => setView(option.id),
+        }))),
+    {
+      key: 'select',
+      label: choosing ? 'Stop selecting' : 'Select cards',
+      Icon: SquareDashedMousePointer,
+      selected: choosing,
+      onPress: () => (choosing ? stopSelecting() : setSelecting(true)),
+    },
+    {
+      key: 'more',
+      label: 'More',
+      Icon: EllipsisVertical,
+      onPress: () => setEditing('more'),
+    },
+  ];
+  useToolbarActions(actions, `${id} ${view} ${filtering} ${compact} ${choosing}`);
+
+  const editList = async (edits: EntryEdit[], printing?: PrintedCard) => {
+    if (printing) await saveCards(db, [printing]);
+    await changeDeckList(db, id, edits);
+    reload();
+  };
+  const change = async (changes: DeckChanges) => {
+    await updateDeck(db, id, changes);
+    reload();
+  };
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
+
+  const deck = data?.deck;
+  const status = deck?.status as keyof typeof statusIcons | undefined;
+  const StatusIcon = status ? statusIcons[status] : undefined;
+  // The page's own width less its padding, for sizing commanders on a phone.
+  const pageWidth = Math.min(width, 1800) - spacing.md * 2;
+
+  return (
+    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <View style={styles.row}>
+        <ScrollView
+          style={styles.fill}
+          contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
+          <View style={styles.content}>
+            <View style={styles.header}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to decks" onPress={back} style={styles.iconButton} hitSlop={8}>
+                <ChevronLeft size={26} color={colors.text} />
+              </Pressable>
+              {deck && (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${deck.name}. Deck settings`}
+                    onPress={() => setEditing('settings')}>
+                    <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
+                      {deck.name}
+                    </Text>
+                  </Pressable>
+                  {StatusIcon && status && (
+                    <Tooltip label={statusLabels[status]}>
+                      <StatusIcon size={20} color={colors.textMuted} />
+                    </Tooltip>
+                  )}
+                  <ManaPips identity={identity} />
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>{count} / 100 cards</Text>
+                  {!!deck.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text>}
+                  {filtering && (
+                    <Text style={[styles.meta, { color: colors.textMuted }]}>
+                      Showing{' '}
+                      {shown
+                        .filter((entry) => !(entry.commander === 1 && entry.section === 'main'))
+                        .reduce((total, entry) => total + entry.quantity, 0)}
+                    </Text>
+                  )}
+                  {filtering && (
+                    <Pressable accessibilityRole="button" onPress={() => setFilter(noFilter)} hitSlop={8}>
+                      <Text style={[styles.clear, { color: colors.tint }]}>Clear filters</Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+            </View>
+
+            {error && <Body muted>Couldn’t load this deck: {error}</Body>}
+            {data === null && <Body muted>This deck doesn’t exist anymore.</Body>}
+
+            {deck && (
+              <View style={styles.main}>
+                {!wide && (
+                  <CommanderPane
+                    commanders={commanders}
+                    width={Math.min(320, cardWidthFor(pageWidth))}
+                    onOpen={(entry) => setOpenEntry(entry.id)}
+                  />
+                )}
+                {entries.length === 0 ? (
+                  <Card>
+                    <Body>No cards yet.</Body>
+                    <Body muted>
+                      Tap Add card to search Scryfall for your commander and the rest of the deck, or Import in the ⋮ menu to paste a list.
+                    </Body>
+                  </Card>
+                ) : (
+                  <DeckCards
+                    view={view}
+                    entries={shown}
+                    onOpen={(entry) => setOpenEntry(entry.id)}
+                    onHover={setHovered}
+                    selected={selectedIds}
+                    selecting={choosing}
+                    onSelect={toggleSelected}
+                    onDragBegin={(additive) => {
+                      dragBase.current = additive ? selectedIds : new Set();
+                    }}
+                    onDragChange={(ids) => setSelectedIds(new Set([...dragBase.current, ...ids]))}
+                  />
+                )}
+                {!wide && (
+                  <DeckStats
+                    cards={deckCards}
+                    identity={identity}
+                    roleIndex={roleIndex}
+                    overview={deck.overview}
+                    filter={filter}
+                    onFilter={setFilter}
+                  />
+                )}
+              </View>
+            )}
+          </View>
+        </ScrollView>
+        {deck && wide && (
+          // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
+          <ScrollView
+            style={[styles.aside, { borderColor: colors.border }]}
+            contentContainerStyle={[styles.asideContent, { paddingTop: inset + spacing.sm }]}>
+            <CommanderPane commanders={commanders} width={sidebarWidth - spacing.lg * 2} onOpen={(entry) => setOpenEntry(entry.id)} />
+            <DeckStats
+              cards={deckCards}
+              identity={identity}
+              roleIndex={roleIndex}
+              overview={deck.overview}
+              filter={filter}
+              onFilter={setFilter}
+            />
+          </ScrollView>
+        )}
+      </View>
+      {preview}
+      {deck && choosing && (
+        <View pointerEvents="box-none" style={[styles.selectionBar, wide && { right: sidebarWidth }]}>
+          <SelectionBar
+            count={selection.length}
+            allInMaybeboard={allInMaybeboard}
+            onStatuses={() => setEditing('statuses')}
+            onRoles={() => setEditing('roles')}
+            onMove={moveSelection}
+            onRemove={() => setEditing('remove')}
+            onSelectAll={() =>
+              setSelectedIds(
+                new Set(shown.filter((entry) => !(entry.commander === 1 && entry.section === 'main')).map((entry) => entry.id)),
+              )
+            }
+            onDone={stopSelecting}
+          />
+        </View>
+      )}
+      {editing === 'statuses' && (
+        <BulkStatusesDialog
+          entries={selection}
+          customStatuses={customStatuses}
+          onChange={(changes) => void relabel(changes)}
+          onClose={close}
+        />
+      )}
+      {editing === 'roles' && (
+        <BulkRolesDialog
+          entries={selection}
+          roleIndex={roleIndex}
+          roleLabels={roleLabels}
+          onChange={(changes) => void relabel(changes)}
+          onClose={close}
+        />
+      )}
+      {editing === 'remove' && (
+        <Dialog title={`Remove ${selection.length} ${selection.length === 1 ? 'card' : 'cards'}?`} onClose={close}>
+          <DialogText>They come out of the deck. You can add them again later.</DialogText>
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={close} />
+            <DialogButton
+              label="Remove"
+              kind="warning"
+              onPress={() =>
+                void editList(selection.map((entry) => ({ kind: 'remove', entryId: entry.id }))).then(() => {
+                  close();
+                  stopSelecting();
+                })
+              }
+            />
+          </DialogActions>
+        </Dialog>
+      )}
+
+      {opened && (
+        <CardDialog
+          entry={opened}
+          warning={warnings.get(opened.id)}
+          labels={
+            opened.card
+              ? (show) => (
+                  <CardLabels
+                    show={show}
+                    name={opened.card!.name}
+                    annotation={
+                      opened.annotation ?? {
+                        statuses: [],
+                        addedRoles: [],
+                        removedRoles: [],
+                      }
+                    }
+                    roleIndex={roleIndex}
+                    roleLabels={roleLabels}
+                    customStatuses={customStatuses}
+                    onChange={async (changes) => {
+                      if (!opened.card) return;
+                      await annotateCard(db, id, opened.card.oracleId, changes);
+                      reload();
+                    }}
+                  />
+                )
+              : undefined
+          }
+          onEdit={editList}
+          onClose={() => setOpenEntry(undefined)}
+        />
+      )}
+      {editing === 'more' && (
+        <MoreMenu
+          views={
+            compact
+              ? cardViews.map((option) => ({
+                  label: option.label,
+                  selected: view === option.id,
+                  onPress: () => {
+                    setView(option.id);
+                    close();
+                  },
+                }))
+              : undefined
+          }
+          onChoose={setEditing}
+          onClose={close}
+        />
+      )}
+      {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
+      {deck && editing === 'settings' && (
+        <DeckSettingsDialog deck={deck} onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
+      )}
+      {deck && editing === 'import' && (
+        <ImportDialog
+          hasCards={entries.length > 0}
+          onImport={async (cards, replace) => {
+            await importCards(db, id, cards, replace);
+            reload();
+          }}
+          onClose={close}
+        />
+      )}
+      {deck && editing === 'export' && <ExportDialog entries={entries} onClose={close} />}
+      {deck && editing === 'delete' && (
+        <Dialog title={`Delete ${deck.name}?`} onClose={close}>
+          <DialogText>This removes the deck, its card list and all its revisions from this device. It can’t be undone.</DialogText>
+          <DialogText muted>To keep it out of the way instead, set its status to Archived in Deck settings.</DialogText>
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={close} />
+            <DialogButton
+              label="Delete"
+              kind="warning"
+              onPress={async () => {
+                await deleteDeck(db, id);
+                close();
+                back();
+              }}
+            />
+          </DialogActions>
+        </Dialog>
+      )}
+    </SafeAreaView>
+  );
+}
+
+/** Shows a small label under its child while the pointer is over it (web). */
+function Tooltip({ label, children }: { label: string; children: ReactNode }) {
+  const colors = usePalette();
+  const [shown, setShown] = useState(false);
+  return (
+    <Pressable
+      accessible
+      accessibilityLabel={label}
+      onHoverIn={() => setShown(true)}
+      onHoverOut={() => setShown(false)}
+      onPress={() => setShown(!shown)}
+      style={styles.tooltipAnchor}>
+      {children}
+      {shown && (
+        <View pointerEvents="none" style={[styles.tooltip, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+          <Text numberOfLines={1} style={[styles.tooltipText, { color: colors.text }]}>
+            {label}
+          </Text>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  // Floats over the bottom of the cards, centered in their column.
+  selectionBar: { position: 'absolute', left: 0, right: 0, bottom: spacing.lg, alignItems: 'center', paddingHorizontal: spacing.md },
+  scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
+  content: { width: '100%', maxWidth: 1800, gap: spacing.md },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    columnGap: spacing.lg,
+    rowGap: spacing.sm,
+  },
+  iconButton: { padding: 2 },
+  title: { fontSize: 26, fontWeight: '700' },
+  tooltipAnchor: { zIndex: 10 },
+  tooltip: {
+    position: 'absolute',
+    top: '100%',
+    left: '50%',
+    marginTop: 6,
+    transform: [{ translateX: '-50%' }],
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
+  },
+  tooltipText: { fontSize: 13, fontWeight: '600', whiteSpace: 'nowrap' } as object,
+  meta: { fontSize: 16, fontWeight: '500' },
+  clear: { fontSize: 16, fontWeight: '700' },
+  row: { flex: 1, flexDirection: 'row' },
+  main: { gap: spacing.lg },
+  aside: {
+    width: sidebarWidth,
+    flexGrow: 0,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+  },
+  asideContent: {
+    gap: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+});

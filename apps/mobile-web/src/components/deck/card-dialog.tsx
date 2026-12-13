@@ -1,0 +1,494 @@
+import type { EntryEdit } from '@cluestone/db';
+import { type Finish, type PrintedCard, canBeCommander, gameChangerStatus } from '@cluestone/domain';
+import { Image } from 'expo-image';
+import {
+  ArrowRightLeft,
+  ChevronLeft,
+  ChevronRight,
+  Images,
+  type LucideIcon,
+  Minus,
+  Plus,
+  SlidersHorizontal,
+  Trash,
+  X,
+  Zap,
+} from 'lucide-react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+
+import { ArtistCredit, CardRules } from '@/components/card-text';
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { FoilShine } from '@/components/deck/foil-shine';
+import type { ListEntry } from '@/data/deck-list';
+import { scryfall } from '@/data/scryfall';
+import { radius, spacing, withAlpha } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+const finishLabels: Record<Finish, string> = {
+  nonfoil: 'Nonfoil',
+  foil: 'Foil',
+  etched: 'Etched',
+};
+
+/**
+ * One card of a deck: its image on the left (on top on narrow screens) and on
+ * the right its name, actions, copies and finish, statuses, Oracle text with
+ * the artist, and roles.
+ */
+export function CardDialog({
+  entry,
+  warning,
+  labels,
+  onEdit,
+  onClose,
+}: {
+  entry: ListEntry;
+  warning?: string;
+  /** The card's status switches or its roles, as the dialog asks for them. */
+  labels?: (show: 'statuses' | 'roles') => ReactNode;
+  /** Applies edits to the deck; a new printing comes with the card to cache. */
+  onEdit: (edits: EntryEdit[], printing?: PrintedCard) => Promise<void>;
+  onClose: () => void;
+}) {
+  const colors = usePalette();
+  const { width } = useWindowDimensions();
+  const [editingCard, setEditingCard] = useState(false);
+  const [face, setFace] = useState(0);
+  const [hint, setHint] = useState<string>();
+  const card = entry.card;
+  const edit = (changes: Extract<EntryEdit, { kind: 'update' }>['changes']) => onEdit([{ kind: 'update', entryId: entry.id, changes }]);
+  const name = card?.name ?? 'Card';
+
+  if (editingCard && card) {
+    return <EditCard entry={entry} card={card} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
+  }
+
+  const wide = width >= 760;
+  const faces = card?.images ?? [];
+  const image = faces[Math.min(face, faces.length - 1)]?.normal;
+  const actions: {
+    label: string;
+    Icon: LucideIcon;
+    onPress: () => void;
+    danger?: boolean;
+  }[] = [
+    ...(card ? [{ label: 'Edit card', Icon: SlidersHorizontal, onPress: () => setEditingCard(true) }] : []),
+    entry.section === 'main'
+      ? {
+          label: 'Move to maybeboard',
+          Icon: ArrowRightLeft,
+          onPress: () => void edit({ section: 'maybeboard', commander: false }).then(onClose),
+        }
+      : {
+          label: 'Move to deck',
+          Icon: ArrowRightLeft,
+          onPress: () => void edit({ section: 'main' }).then(onClose),
+        },
+    {
+      label: 'Remove',
+      Icon: Trash,
+      danger: true,
+      onPress: () => void onEdit([{ kind: 'remove', entryId: entry.id }]).then(onClose),
+    },
+  ];
+
+  return (
+    <Dialog title={name} onClose={onClose} maxWidth={wide ? 1040 : 480} showTitle={false}>
+      <View style={[styles.layout, wide && styles.layoutWide]}>
+        <View style={[styles.imageColumn, wide && styles.imageColumnWide]}>
+          {image ? (
+            <View style={styles.card}>
+              <Image
+                source={{ uri: image }}
+                style={[StyleSheet.absoluteFill, styles.noSelect]}
+                contentFit="contain"
+                cachePolicy="disk"
+                accessibilityLabel={`${name} card image`}
+              />
+              <FoilShine finish={entry.finish} radius={22} />
+            </View>
+          ) : (
+            <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
+          )}
+          {faces.length > 1 && (
+            <View style={styles.flip}>
+              <RoundButton label="Front face" Icon={ChevronLeft} disabled={face === 0} onPress={() => setFace(face - 1)} />
+              <RoundButton label="Back face" Icon={ChevronRight} disabled={face >= faces.length - 1} onPress={() => setFace(face + 1)} />
+            </View>
+          )}
+        </View>
+
+        <View style={styles.details}>
+          <View style={styles.titleRow}>
+            <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
+              {name}
+            </Text>
+            <RoundButton label="Close" Icon={X} onPress={onClose} />
+          </View>
+          {card && (
+            <Text style={[styles.meta, { color: colors.textMuted }]}>
+              {entry.quantity}x · {card.setName} ({card.set.toUpperCase()}) #{card.collectorNumber} · {finishLabels[entry.finish]}
+            </Text>
+          )}
+          {card?.gameChanger && (
+            <View
+              accessible
+              accessibilityLabel="Game Changer, from Scryfall"
+              style={[styles.gameChanger, { backgroundColor: withAlpha(gameChangerStatus.color, 0.25) }]}>
+              <View style={[styles.gameChangerIcon, { backgroundColor: gameChangerStatus.color }]}>
+                <Zap size={14} color="#281f08" strokeWidth={2.4} />
+              </View>
+              <Text style={[styles.gameChangerText, { color: colors.text }]}>Game Changer</Text>
+            </View>
+          )}
+
+          <View style={styles.actionRow}>
+            {actions.map((action) => (
+              <RoundButton key={action.label} {...action} onHover={setHint} />
+            ))}
+            {hint && <Text style={[styles.hint, { color: colors.textMuted }]}>{hint}</Text>}
+          </View>
+
+          {warning && <DialogText>⚠️ {warning}</DialogText>}
+
+          {labels && <Section title="Card status">{labels('statuses')}</Section>}
+
+          {card?.oracleText && (
+            <Section title="Card text">
+              <CardRules name={card.name} oracleText={card.oracleText} />
+              <ArtistCredit artist={card.artist} />
+            </Section>
+          )}
+
+          {labels && <Section title="Card roles">{labels('roles')}</Section>}
+        </View>
+      </View>
+    </Dialog>
+  );
+}
+
+/**
+ * Edit card: which printing, how many copies, which finish and whether it's a
+ * commander. Nothing changes until Save changes.
+ */
+function EditCard({
+  entry,
+  card,
+  onEdit,
+  onClose,
+}: {
+  entry: ListEntry;
+  card: PrintedCard;
+  onEdit: (edits: EntryEdit[], printing?: PrintedCard) => Promise<void>;
+  onClose: () => void;
+}) {
+  const colors = usePalette();
+  const { width } = useWindowDimensions();
+  const [printing, setPrinting] = useState(card);
+  const [quantity, setQuantity] = useState(entry.quantity);
+  const [finish, setFinish] = useState<Finish>(entry.finish);
+  const [commander, setCommander] = useState(entry.commander === 1);
+  const [choosing, setChoosing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const canCommand = entry.section === 'main' && (entry.commander === 1 || canBeCommander(card));
+
+  if (choosing) {
+    return (
+      <PrintingPicker
+        card={printing}
+        onClose={() => setChoosing(false)}
+        onChoose={async (chosen) => {
+          setPrinting(chosen);
+          if (!chosen.finishes.includes(finish)) setFinish(chosen.finishes[0] ?? 'nonfoil');
+          setChoosing(false);
+        }}
+      />
+    );
+  }
+
+  const save = async () => {
+    setSaving(true);
+    const changed = printing.id !== card.id;
+    await onEdit(
+      [
+        {
+          kind: 'update',
+          entryId: entry.id,
+          changes: {
+            ...(changed ? { printing_id: printing.id } : {}),
+            quantity,
+            finish,
+            ...(canCommand ? { commander } : {}),
+          },
+        },
+      ],
+      changed ? printing : undefined,
+    );
+    onClose();
+  };
+
+  const wide = width >= 760;
+  const image = printing.images[0]?.normal;
+  return (
+    <Dialog title="Edit card" onClose={onClose} maxWidth={wide ? 900 : 480}>
+      <View style={[styles.layout, wide && styles.layoutWide]}>
+        <View style={[styles.imageColumn, wide && styles.editImage]}>
+          {image ? (
+            <Image source={{ uri: image }} style={[styles.card, styles.noSelect]} contentFit="contain" cachePolicy="disk" />
+          ) : (
+            <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
+          )}
+        </View>
+        <View style={styles.details}>
+          <Text style={[styles.name, { color: colors.text }]}>{printing.name}</Text>
+          <Text style={[styles.editSet, { color: colors.text }]}>
+            {printing.setName} ({printing.set.toUpperCase()}) #{printing.collectorNumber}
+          </Text>
+          <Field label="Browse printings">
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setChoosing(true)}
+              style={({ pressed }) => [styles.pill, { backgroundColor: colors.surfaceRaised }, pressed && { opacity: 0.7 }]}>
+              <Images size={20} color={colors.text} />
+              <Text style={[styles.pillText, { color: colors.text }]}>Choose a printing</Text>
+            </Pressable>
+          </Field>
+          <Field label="Quantity">
+            <View style={styles.stepper}>
+              <RoundButton label="One fewer" Icon={Minus} disabled={quantity <= 1} onPress={() => setQuantity(quantity - 1)} />
+              <Text style={[styles.quantity, { color: colors.text }]} accessibilityLabel={`${quantity} copies`}>
+                {quantity}
+              </Text>
+              <RoundButton label="One more" Icon={Plus} onPress={() => setQuantity(quantity + 1)} />
+            </View>
+          </Field>
+          <Field label="Finish">
+            <View style={styles.finishes}>
+              {printing.finishes.map((option) => (
+                <DialogButton key={option} label={finishLabels[option]} selected={finish === option} onPress={() => setFinish(option)} />
+              ))}
+            </View>
+          </Field>
+          {canCommand && (
+            <Field label="Commander">
+              <Switch accessibilityLabel="Commander" value={commander} onValueChange={setCommander} />
+            </Field>
+          )}
+          <View style={styles.saveRow}>
+            <DialogButton label="Cancel" onPress={onClose} />
+            <DialogButton label={saving ? 'Saving…' : 'Save changes'} kind="primary" disabled={saving} onPress={() => void save()} />
+          </View>
+        </View>
+      </View>
+    </Dialog>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  const colors = usePalette();
+  return (
+    <View style={styles.field}>
+      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}</Text>
+      <View style={styles.fieldValue}>{children}</View>
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const colors = usePalette();
+  return (
+    <View style={styles.section}>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** A round icon button. On the web, hovering it names it beside the action row. */
+function RoundButton({
+  label,
+  Icon,
+  disabled,
+  selected,
+  danger,
+  onPress,
+  onHover,
+}: {
+  label: string;
+  Icon: LucideIcon;
+  disabled?: boolean;
+  selected?: boolean;
+  danger?: boolean;
+  onPress: () => void;
+  onHover?: (label: string | undefined) => void;
+}) {
+  const colors = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, selected }}
+      disabled={disabled}
+      onPress={onPress}
+      onHoverIn={() => onHover?.(label)}
+      onHoverOut={() => onHover?.(undefined)}
+      style={({ pressed }) => [
+        styles.round,
+        {
+          backgroundColor: selected ? colors.tint : colors.surfaceRaised,
+          borderColor: colors.border,
+        },
+        (pressed || disabled) && { opacity: disabled ? 0.4 : 0.7 },
+      ]}>
+      <Icon size={22} color={danger ? '#e5534b' : selected ? '#fff' : colors.text} />
+    </Pressable>
+  );
+}
+
+/** Every paper printing of a card, as images to pick from. */
+function PrintingPicker({
+  card,
+  onChoose,
+  onClose,
+}: {
+  card: PrintedCard;
+  onChoose: (printing: PrintedCard) => Promise<void>;
+  onClose: () => void;
+}) {
+  const colors = usePalette();
+  const [printings, setPrintings] = useState<PrintedCard[]>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        let page = await scryfall.printings(card.oracleId);
+        const all = [...page.cards];
+        // A few cards have hundreds of printings; four pages is plenty to choose from.
+        for (let pages = 1; page.next && pages < 4; pages++) {
+          page = await page.next();
+          all.push(...page.cards);
+        }
+        if (!cancelled) setPrintings(all);
+      } catch (reason) {
+        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [card.oracleId]);
+
+  return (
+    <Dialog title={`Printings of ${card.name}`} onClose={onClose}>
+      {error && <DialogText muted>{error}</DialogText>}
+      {!printings && !error && <ActivityIndicator />}
+      <View style={styles.grid}>
+        {printings?.map((printing) => {
+          const selected = printing.id === card.id;
+          return (
+            <Pressable
+              key={printing.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${printing.setName} ${printing.collectorNumber}`}
+              accessibilityState={{ selected }}
+              onPress={() => onChoose(printing)}
+              style={[styles.printing, { borderColor: selected ? colors.tint : 'transparent' }]}>
+              {printing.images[0]?.small ? (
+                <Image source={{ uri: printing.images[0].small }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
+              ) : (
+                <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
+              )}
+              <Text numberOfLines={1} style={[styles.printingLabel, { color: colors.textMuted }]}>
+                {printing.set.toUpperCase()} {printing.collectorNumber}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <DialogActions>
+        <DialogButton label="Back" onPress={onClose} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+const styles = StyleSheet.create({
+  layout: { gap: spacing.lg },
+  layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  imageColumn: { gap: spacing.md, alignItems: 'center' },
+  // On the web the card stays in view while the details scroll past it.
+  imageColumnWide: { width: '40%', ...(Platform.OS === 'web' ? { position: 'sticky' as 'relative', top: 0 } : {}) },
+  // Rounded to the card's own corners, so the white corners of the photo are clipped.
+  card: { width: '100%', aspectRatio: 488 / 680, borderRadius: 22, overflow: 'hidden' },
+  noSelect: { userSelect: 'none', pointerEvents: 'none' },
+  flip: { flexDirection: 'row', gap: spacing.sm },
+  details: { flex: 1, gap: spacing.md, minWidth: 0 },
+  titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  name: { flex: 1, fontSize: 26, fontWeight: '700' },
+  meta: { fontSize: 16, marginTop: -8 },
+  gameChanger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    alignSelf: 'flex-start',
+    padding: 4,
+    paddingRight: 12,
+    borderRadius: radius.sm,
+  },
+  gameChangerIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gameChangerText: { fontSize: 15, fontWeight: '600' },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hint: { fontSize: 15, marginLeft: 4 },
+  round: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  quantity: {
+    fontSize: 26,
+    fontWeight: '700',
+    minWidth: 40,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+  },
+  finishes: { flexDirection: 'row', gap: spacing.sm, flexGrow: 1 },
+  section: { gap: spacing.sm, marginTop: spacing.sm },
+  editImage: { width: '42%' },
+  editSet: { fontSize: 18, marginTop: -8 },
+  field: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, minHeight: 52 },
+  fieldLabel: { width: 160, fontSize: 18 },
+  fieldValue: { flexGrow: 1, flexShrink: 1, flexDirection: 'row' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
+  pillText: { fontSize: 17 },
+  saveRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  sectionTitle: { fontSize: 22, fontWeight: '700' },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    justifyContent: 'center',
+  },
+  printing: {
+    width: 92,
+    padding: 2,
+    borderWidth: 2,
+    borderRadius: radius.sm,
+    gap: 2,
+  },
+  thumb: { width: '100%', aspectRatio: 488 / 680, borderRadius: 5, overflow: 'hidden' },
+  printingLabel: { fontSize: 11, textAlign: 'center' },
+});
