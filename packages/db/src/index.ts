@@ -3,3 +3,7 @@ export * from './migrate';
 export * from './rows';
 export * from './profiles';
 export * from './games';
+export * from './decks';
+export * from './cards';
+export * from './annotations';
+export * from './players';

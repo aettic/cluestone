@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import { type Fetch, Scryfall, type ScryfallCard, toPrintedCard } from '../src';
+
+const valgavoth: ScryfallCard = {
+  id: '8d7c1f6c-af45-4449-8cf8-e13830b3df8a',
+  oracle_id: 'oracle-valgavoth',
+  name: 'Valgavoth, Harrower of Souls',
+  type_line: 'Legendary Creature — Elder Demon',
+  mana_cost: '{2}{B}{R}',
+  cmc: 4,
+  oracle_text: 'Flying',
+  power: '4',
+  toughness: '4',
+  colors: ['B', 'R'],
+  color_identity: ['B', 'R'],
+  legalities: { commander: 'legal' },
+  set: 'dsc',
+  set_name: 'Duskmourn Commander',
+  collector_number: '6',
+  lang: 'en',
+  finishes: ['nonfoil', 'foil', 'glossy'],
+  artist: 'Someone',
+  image_uris: { small: 's.jpg', normal: 'n.jpg', art_crop: 'a.jpg' },
+};
+
+function respond(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return { status, json: async () => body, headers: { get: (name: string) => headers[name] ?? null } };
+}
+
+describe('toPrintedCard', () => {
+  it('maps a single-faced card', () => {
+    expect(toPrintedCard(valgavoth)).toMatchObject({
+      id: valgavoth.id,
+      oracleId: 'oracle-valgavoth',
+      manaValue: 4,
+      colorIdentity: ['B', 'R'],
+      commanderLegality: 'legal',
+      gameChanger: false,
+      finishes: ['nonfoil', 'foil'],
+      images: [{ small: 's.jpg', normal: 'n.jpg' }],
+      artCrop: 'a.jpg',
+      oracleText: 'Valgavoth, Harrower of Souls {2}{B}{R}\nLegendary Creature — Elder Demon\nFlying\n4/4',
+    });
+  });
+
+  it('keeps both faces of a double-faced card', () => {
+    const card = toPrintedCard({
+      ...valgavoth,
+      image_uris: undefined,
+      mana_cost: undefined,
+      type_line: 'Creature — Human // Creature — Werewolf',
+      card_faces: [
+        { name: 'Front', mana_cost: '{1}{G}', type_line: 'Creature — Human', image_uris: { small: 'f.jpg', normal: 'F.jpg' } },
+        { name: 'Back', type_line: 'Creature — Werewolf', image_uris: { small: 'b.jpg', normal: 'B.jpg' } },
+      ],
+    });
+    expect(card.manaCost).toBe('{1}{G}');
+    expect(card.images).toEqual([
+      { small: 'f.jpg', normal: 'F.jpg' },
+      { small: 'b.jpg', normal: 'B.jpg' },
+    ]);
+    expect(card.oracleText).toContain('\n\nBack\n');
+  });
+});
+
+describe('Scryfall', () => {
+  it('searches paper cards and pages through results', async () => {
+    const urls: string[] = [];
+    const fetch: Fetch = async (url) => {
+      urls.push(url);
+      return respond(200, urls.length === 1 ? { data: [valgavoth], has_more: true, next_page: 'https://api.scryfall.com/next', total_cards: 2 } : { data: [valgavoth] });
+    };
+    const page = await new Scryfall(fetch, {}, 0).search('valgavoth');
+    expect(decodeURIComponent(urls[0]!)).toContain('q=(valgavoth) game:paper prefer:notub');
+    expect(page.total).toBe(2);
+    expect((await page.next!()).cards).toHaveLength(1);
+  });
+
+  it('treats no results as an empty page', async () => {
+    const page = await new Scryfall(async () => respond(404, {}), {}, 0).search('zzzz');
+    expect(page.cards).toEqual([]);
+  });
+
+  it('spaces requests out', async () => {
+    let clock = 0;
+    const waits: number[] = [];
+    const client = new Scryfall(async () => respond(200, { data: [] }), {}, 500, async (ms) => {
+      waits.push(ms);
+      clock += ms;
+    }, () => clock);
+    await client.search('a');
+    await client.search('b');
+    expect(waits).toEqual([500]);
+  });
+
+  it('pauses after Scryfall says too many requests', async () => {
+    let clock = 0;
+    const client = new Scryfall(async () => respond(429, {}, { 'retry-after': '60' }), {}, 0, async () => {}, () => clock);
+    await expect(client.search('a')).rejects.toThrow('pause');
+    clock = 59_000;
+    await expect(client.named('Sol Ring')).rejects.toThrow('pause');
+  });
+
+  it('looks up cards in batches of 75', async () => {
+    const bodies: string[] = [];
+    const fetch: Fetch = async (_url, init) => {
+      bodies.push(init!.body!);
+      return respond(200, { data: [valgavoth], not_found: [] });
+    };
+    const ids = Array.from({ length: 80 }, (_, index) => ({ id: `id-${index}` }));
+    const result = await new Scryfall(fetch, {}, 0).collection(ids);
+    expect(bodies).toHaveLength(2);
+    expect(result.cards).toHaveLength(2);
+  });
+});

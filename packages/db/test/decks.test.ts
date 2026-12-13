@@ -1,0 +1,147 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import {
+  createDeck,
+  currentRevision,
+  deleteDeck,
+  editDeckList,
+  ensureSelfProfile,
+  getDeck,
+  listDecks,
+  listEntries,
+  listRevisions,
+  migrate,
+  saveCards,
+  updateDeck,
+} from '../src';
+import { openTestDatabase } from './node-database';
+
+let db: ReturnType<typeof openTestDatabase>;
+let counter = 0;
+const ids = { newId: () => `id-${++counter}`, now: () => new Date(`2026-12-13T10:00:${String(counter % 60).padStart(2, '0')}Z`) };
+let profileId: string;
+
+beforeEach(async () => {
+  db = openTestDatabase();
+  counter = 0;
+  await migrate(db);
+  profileId = (await ensureSelfProfile(db, ids.newId)).id;
+});
+afterEach(() => db.close());
+
+/** Seats a deck's current revision in a game, which makes that revision read-only. */
+async function playWith(deckId: string) {
+  const revision = await currentRevision(db, deckId);
+  const game = ids.newId();
+  await db.runAsync(
+    "INSERT INTO game (id, played_on, status, created_at, updated_at) VALUES (?, '2026-12-13', 'completed', 'x', 'x')",
+    [game],
+  );
+  await db.runAsync("UPDATE game SET winner_seat = 0 WHERE id = ?", [game]);
+  await db.runAsync("INSERT INTO game_seat (id, game_id, seat, profile_id, deck_revision_id, color) VALUES (?, ?, 0, ?, ?, 'red')", [
+    ids.newId(),
+    game,
+    profileId,
+    revision!.id,
+  ]);
+}
+
+describe('decks', () => {
+  it('creates a deck with a first, empty revision', async () => {
+    const deck = await createDeck(db, profileId, '  Moth-Eaten  ', ids);
+    expect(deck.name).toBe('Moth-Eaten');
+    expect(deck.status).toBe('wip');
+    expect((await listRevisions(db, deck.id)).map((revision) => revision.number)).toEqual([1]);
+    expect(await listDecks(db, profileId)).toMatchObject([{ id: deck.id, revision_number: 1, card_count: 0 }]);
+  });
+
+  it('lists each deck with its commanders and its win/loss record', async () => {
+    const deck = await createDeck(db, profileId, 'Bleeding Angels', ids);
+    await saveCards(db, [
+      {
+        id: 'shilgengar',
+        oracleId: 'o-shilgengar',
+        name: 'Shilgengar, Sire of Famine',
+        colors: ['B'],
+        colorIdentity: ['B'],
+        gameChanger: false,
+        set: 'mh3',
+        collectorNumber: '1',
+        language: 'en',
+        finishes: ['nonfoil'],
+        promoTypes: [],
+        images: [],
+      },
+    ]);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'shilgengar', commander: true }], ids);
+    expect(await listDecks(db, profileId)).toMatchObject([{ commander_names: 'Shilgengar, Sire of Famine', wins: 0, losses: 0, games: 0 }]);
+    await playWith(deck.id);
+    expect(await listDecks(db, profileId)).toMatchObject([{ wins: 1, losses: 0, games: 1 }]);
+  });
+
+  it('refuses empty and overlong names', async () => {
+    await expect(createDeck(db, profileId, '   ', ids)).rejects.toThrow('needs a name');
+    await expect(createDeck(db, profileId, 'x'.repeat(65), ids)).rejects.toThrow('at most 64');
+  });
+
+  it('updates the deck details', async () => {
+    const deck = await createDeck(db, profileId, 'Bleeding Angels', ids);
+    await updateDeck(db, deck.id, { status: 'ready', bracketLevel: 3, tags: ['lifegain', ' lifegain ', 'angels'], theorycrafted: true });
+    expect(await getDeck(db, deck.id)).toMatchObject({ status: 'ready', bracket_level: 3, tags: '["lifegain","angels"]', theorycrafted: 1 });
+    await expect(updateDeck(db, deck.id, { bracketLevel: 6 })).rejects.toThrow('1 to 5');
+  });
+
+  it('folds edits into the current revision until a game is played', async () => {
+    const deck = await createDeck(db, profileId, 'Till the Grave', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring', quantity: 1 }], ids);
+    const again = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'forest', quantity: 30 }], ids);
+    expect(again.id).toBe(first.id);
+    expect(await listDecks(db, profileId)).toMatchObject([{ revision_number: 1, card_count: 31 }]);
+  });
+
+  it('starts a new revision for the first edit after a game, leaving the played one untouched', async () => {
+    const deck = await createDeck(db, profileId, 'Marina', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'island', quantity: 30 }], ids);
+    const played = (await currentRevision(db, deck.id))!;
+    const [solRing, islands] = await listEntries(db, played.id).then((entries) =>
+      ['sol-ring', 'island'].map((id) => entries.find((entry) => entry.printing_id === id)!),
+    );
+    await playWith(deck.id);
+
+    // Ids from the played revision still work: they are matched to their copies.
+    const next = await editDeckList(
+      db,
+      deck.id,
+      [
+        { kind: 'remove', entryId: solRing!.id },
+        { kind: 'update', entryId: islands!.id, changes: { quantity: 29 } },
+        { kind: 'add', printingId: 'arcane-signet' },
+      ],
+      ids,
+    );
+    expect(next.number).toBe(2);
+    const old = await listEntries(db, played.id);
+    expect(old.map((entry) => [entry.printing_id, entry.quantity]).sort()).toEqual([
+      ['island', 30],
+      ['sol-ring', 1],
+    ]);
+    const now = await listEntries(db, next.id);
+    expect(now.map((entry) => [entry.printing_id, entry.quantity]).sort()).toEqual([
+      ['arcane-signet', 1],
+      ['island', 29],
+    ]);
+
+    // Later edits before the next game stay in revision 2.
+    expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
+  });
+
+  it('deletes a deck and everything in it', async () => {
+    const deck = await createDeck(db, profileId, 'Go Fish', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);
+    await playWith(deck.id);
+    await deleteDeck(db, deck.id);
+    expect(await getDeck(db, deck.id)).toBeNull();
+    expect(await db.getAllAsync('SELECT * FROM deck_entry', [])).toEqual([]);
+    expect(await db.getAllAsync('SELECT deck_revision_id FROM game_seat', [])).toEqual([{ deck_revision_id: null }]);
+  });
+});

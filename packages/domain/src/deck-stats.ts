@@ -129,3 +129,33 @@ export function deckColorIdentity(cards: readonly DeckCard[], previous?: readonl
   const colors = new Set(commanders.flatMap(({ card }) => card.colorIdentity ?? []));
   return colorOrder.filter((code) => colors.has(code));
 }
+
+const basicLandColors: Record<string, Pip> = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G', Wastes: 'C' };
+
+/**
+ * The mana colors a card can make, read from its rules text ("Add {B} or {R}")
+ * and basic land types. App rule: "one mana of any color" counts only for the
+ * deck's color identity, the colors it will actually be used for; each copy
+ * counts once for each color it can make; costs to activate are ignored.
+ */
+export function producedColors(card: Pick<CardInfo, 'typeLine' | 'oracleText'>, identity: readonly string[] = []): Set<Pip> {
+  const colors = new Set<Pip>();
+  const front = card.typeLine?.split('//')[0] ?? '';
+  for (const [type, code] of Object.entries(basicLandColors)) if (new RegExp(`\\b${type}\\b`).test(front)) colors.add(code);
+  for (const line of card.oracleText?.split('\n') ?? []) {
+    const add = /\badd\b([^.]*)/i.exec(line)?.[1];
+    if (!add) continue;
+    if (/mana of any (one )?colou?r|mana in any combination of colou?rs/i.test(add)) {
+      for (const code of colorOrder) if (identity.includes(code)) colors.add(code);
+    }
+    for (const parts of costSymbols(add)) for (const code of pipCodes) if (parts.includes(code)) colors.add(code);
+  }
+  return colors;
+}
+
+/** Copies in the main section that can make each color of mana, commanders included. "Any color" counts for the deck's identity. */
+export function manaProduction(cards: readonly DeckCard[], identity: readonly string[] = []): Record<Pip, number> {
+  const production: Record<Pip, number> = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
+  for (const { card, quantity } of mainCards(cards)) for (const code of producedColors(card, identity)) production[code] += quantity;
+  return production;
+}

@@ -30,6 +30,10 @@ This is the reference for how Cluestone computes every number it shows. It start
 * A card whose cost includes explicit colorless mana (`{C}`, as on many Eldrazi or Invisible Rainbows-style costs) appears only with no filter or when the filter includes colorless. (Decided 2026-12-13; a change from the plugin, which shows those cards under every color.)
 * Cards with only generic mana (for example `{3}`) still match any color filter, as in the plugin. Filtering may be revisited later.
 
+### Mana production (app rule)
+
+The deck page's Production bar counts, for each color and colorless, how many copies in the main section can make that mana. A card can make a color if its front face has that basic land type (Plains, Island, Swamp, Mountain, Forest, Wastes) or its rules text says "Add" with that mana symbol. "One mana of any color" counts only for the colors in the deck's color identity (decided 2026-12-13: those are the colors it will be used for in deck building). Each copy counts once per color it can make, so a dual land counts toward both colors. Activation costs are ignored. Not in the plugin.
+
 ### Card roles
 
 * Default roles come from Scryfall Tagger: ramp, draw, removal, board wipe, recursion, protection.
