@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
-import { seatColorValues } from '@/theme/colors';
+import { radius, seatColorValues } from '@/theme/colors';
 
 /** One opponent commander whose damage to a seat is being edited. */
 export interface DamageSource {
@@ -137,7 +137,7 @@ export function CommanderDamageEditor({
     </View>
   );
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
+    <View style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
       <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} />
       <View style={[StyleSheet.absoluteFill, styles.center]}>
@@ -207,6 +207,8 @@ const styles = StyleSheet.create({
   lethal: { borderColor: '#fff', borderWidth: 3 },
   pressed: { opacity: 0.75, transform: [{ scale: 0.94 }] },
   zero: { opacity: 0.75 },
+  // Inside the seat's 3-point border, so its corners follow the seat's.
+  editor: { overflow: 'hidden', borderRadius: radius.lg - 3 },
   shade: { backgroundColor: 'rgba(15,18,28,0.6)', pointerEvents: 'none' },
   switcher: { flexDirection: 'row', padding: 3, gap: 3, borderRadius: 18, backgroundColor: 'rgba(0,0,0,0.35)' },
   choice: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 15, justifyContent: 'center', userSelect: 'none' },

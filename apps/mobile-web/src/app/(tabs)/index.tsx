@@ -8,6 +8,8 @@ import {
   endingOffer,
   isSeatOut,
   newGame,
+  pauseGame,
+  resumeGame,
   rewindTo,
   setActiveSeat,
   setPartner,
@@ -17,7 +19,7 @@ import {
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -27,6 +29,7 @@ import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerStatus } from '@/components/tracker-status';
 import { type Point, TurnButton } from '@/components/turn-button';
@@ -41,20 +44,45 @@ function describeEnding(game: TrackerGame): string {
       return 'Game over · Draw';
     case 'abandoned':
       return 'Game abandoned';
+    case 'paused':
+      return 'Game paused';
     default:
       return '';
   }
 }
 
 /**
- * A preview of the tracker running in the app, filling the window below the
- * toolbar, which shows the round, turn and active player. The center button
- * passes the turn on a tap and opens the game menu when held. The full tracker (layouts
- * for 2 to 6 seats, commander damage …) is Milestone 2.
+ * The life tracker, filling the window below the toolbar, which shows the
+ * round, turn and active player. The center button passes the turn on a tap
+ * and opens the game menu when held. The game is saved on the device as it
+ * changes, so it survives the app closing.
  */
 export default function TrackerScreen() {
+  const [settings] = useTrackerSettings();
+  const saved = useSavedGame(() =>
+    newGame({ seatCount: 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
+  );
+  const colors = usePalette();
+  if (!saved.game) {
+    return (
+      <View style={[styles.screen, styles.loading, { backgroundColor: colors.background }]}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  return <Tracker game={saved.game} setGame={saved.setGame} startOver={saved.startOver} />;
+}
+
+function Tracker({
+  game,
+  setGame,
+  startOver,
+}: {
+  game: TrackerGame;
+  setGame: (update: (game: TrackerGame) => TrackerGame) => void;
+  startOver: (game: TrackerGame) => void;
+}) {
   const [settings, setSettings] = useTrackerSettings();
-  const [game, setGame] = useState<TrackerGame>(() => newGame({ seatCount: 4 }));
   const [menuAt, setMenuAt] = useState<Point>();
   const [dialog, setDialog] = useState<GameMenuAction>();
   /** The commander damage each seat is editing, if any. */
@@ -68,6 +96,7 @@ export default function TrackerScreen() {
   const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
 
   const playing = game.status === 'in_progress';
+  const paused = game.status === 'paused';
   const order = turnOrder(game.seatCount);
   const far = Math.floor(game.seatCount / 2);
   const rows = [order.slice(0, far), order.slice(far).reverse()];
@@ -82,13 +111,14 @@ export default function TrackerScreen() {
   const startNewGame = (seatCount: SeatCount = game.seatCount) => {
     // The same table keeps its Partner toggles; a different number of players starts fresh.
     const partner = seatCount === game.seatCount ? game.partner : undefined;
-    setGame(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }));
+    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }));
     close();
   };
 
   const choose = (action: GameMenuAction) => {
     setMenuAt(undefined);
     if (action === 'extra') setGame((current) => advanceTurn(current, { extra: true }));
+    else if (action === 'pause') setGame((current) => (current.status === 'paused' ? resumeGame(current) : pauseGame(current)));
     else setDialog(action);
   };
 
@@ -117,7 +147,15 @@ export default function TrackerScreen() {
               </DialogActions>
             </>
           )}
-          {!playing && (
+          {paused && (
+            <>
+              <Body muted>The game is paused. Life and turns are locked until you resume.</Body>
+              <DialogActions>
+                <DialogButton label="Resume" kind="primary" onPress={() => setGame(resumeGame)} />
+              </DialogActions>
+            </>
+          )}
+          {!playing && !paused && (
             <DialogActions>
               <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
             </DialogActions>
@@ -125,7 +163,7 @@ export default function TrackerScreen() {
         </Card>
       )}
       <View
-        style={styles.board}
+        style={[styles.board, paused && styles.locked]}
         onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
@@ -198,7 +236,8 @@ export default function TrackerScreen() {
         <GameMenu
           center={menuAt}
           centerSize={centerSize}
-          disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing }}
+          disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
+          paused={paused}
           onChoose={choose}
           onClose={() => setMenuAt(undefined)}
         />
@@ -256,6 +295,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
+  loading: { alignItems: 'center', justifyContent: 'center' },
+  // The board stays visible while paused, but taps do nothing.
+  locked: { opacity: 0.6 },
   // Taps pass through the text to the tap zones underneath.
   life: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
 });
