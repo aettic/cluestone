@@ -28,7 +28,7 @@ Each item below is a place where the design documents in this repository and the
 * **Design:** Eliminations entered one at a time; eliminated players are greyed out and skipped; the last player standing wins automatically; alternate wins can be declared.
 * **Plugin:** No eliminations. At the end, pick a winner, Draw, or Unfinished.
 * **Recommendation:** Build the designed flow. It also gives analysis an elimination order and turn of elimination for free.
-* **Decision:** A seat greys out automatically when its life drops to 0 or below, but the player stays in the game. Holding the player's name button marks them eliminated (skipped in turn order). The game ends when one or no players remain, or when someone chooses End game from the menu. (Taylor, 2026-12-13)
+* **Decision:** No explicit eliminate action. A seat greys out automatically when its life reaches 0 or less, or when it has taken 21 or more commander damage from one source. A greyed-out seat counts as out: its turns are skipped, and the turn and time it went out are recorded so placement can still be calculated. If the values recover (for example a life correction), the seat un-greys. When one or no seats remain, Cluestone offers to end the game with that winner; players confirm, so a game can continue when a card keeps a player in at 0 life or less. End game from the menu also ends it. (Taylor, 2026-12-13)
 
 ## 5. What are the game outcomes called and how do they count?
 
