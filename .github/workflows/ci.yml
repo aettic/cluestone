@@ -35,4 +35,4 @@ jobs:
         run: npx playwright install --with-deps chromium
         working-directory: apps/mobile-web
       - name: Web smoke tests
-        run: npm run e2e -- --trace off
+        run: npm run e2e
