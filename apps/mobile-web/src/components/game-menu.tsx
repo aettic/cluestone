@@ -1,4 +1,4 @@
-import { Dices, Flag, type LucideIcon, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { Dices, Flag, type LucideIcon, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -14,6 +14,7 @@ export const gameMenuOptions = [
   { action: 'rewind', label: 'Rewind', Icon: Undo2 },
   { action: 'reset', label: 'Reset', Icon: RotateCcw },
   { action: 'end', label: 'End game', Icon: Flag },
+  { action: 'pause', label: 'Pause', Icon: Pause },
 ] as const satisfies readonly { action: string; label: string; Icon: LucideIcon }[];
 
 export type GameMenuAction = (typeof gameMenuOptions)[number]['action'];
@@ -43,6 +44,7 @@ export function GameMenu({
   center,
   centerSize,
   disabled,
+  paused = false,
   onChoose,
   onClose,
 }: {
@@ -50,6 +52,8 @@ export function GameMenu({
   center: Point;
   centerSize: number;
   disabled: Partial<Record<GameMenuAction, boolean>>;
+  /** While the game is paused, the Pause option reads Resume. */
+  paused?: boolean;
   onChoose: (action: GameMenuAction) => void;
   onClose: () => void;
 }) {
@@ -117,7 +121,8 @@ export function GameMenu({
                 <View style={[styles.line, { backgroundColor: colors.border }]} />
               </View>
             ))}
-            {gameMenuOptions.map(({ action, label, Icon }, index) => {
+            {gameMenuOptions.map((option, index) => {
+              const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
               const off = disabled[action] === true;
               const box = size * 0.26;

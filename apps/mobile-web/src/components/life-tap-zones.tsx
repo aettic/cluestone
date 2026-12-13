@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useHoldRepeat } from '@/components/use-hold-repeat';
+import { radius } from '@/theme/colors';
 
 /**
  * Covers a seat with two tap zones: the left half subtracts and the right half
@@ -66,16 +67,20 @@ function TapZone({
       {...handlers}
       style={[styles.zone, side === 'left' ? styles.left : styles.right]}>
       {lit && (
-        <Svg style={styles.glow} width="100%" height="100%" preserveAspectRatio="none">
-          <Defs>
-            {/* From the outer edge (full) to the seat's middle (none). */}
-            <LinearGradient id={gradient} x1={side === 'left' ? '0' : '1'} y1="0" x2={side === 'left' ? '1' : '0'} y2="0">
-              <Stop offset="0" stopColor="#fff" stopOpacity={0.35} />
-              <Stop offset="1" stopColor="#fff" stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
-        </Svg>
+        // The glow fills the whole half: the zone has no padding, since on iPhone and iPad an
+        // absolutely placed child is measured inside its parent's padding. Its outer corners follow the seat's.
+        <View style={[styles.glow, side === 'left' ? styles.glowLeft : styles.glowRight]}>
+          <Svg width="100%" height="100%" preserveAspectRatio="none">
+            <Defs>
+              {/* From the outer edge (full) to the seat's middle (none). */}
+              <LinearGradient id={gradient} x1={side === 'left' ? '0' : '1'} y1="0" x2={side === 'left' ? '1' : '0'} y2="0">
+                <Stop offset="0" stopColor="#fff" stopOpacity={0.35} />
+                <Stop offset="1" stopColor="#fff" stopOpacity={0} />
+              </LinearGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
+          </Svg>
+        </View>
       )}
       <View style={[styles.icon, lit && styles.iconLit]}>
         <Icon size={iconSize} strokeWidth={2.5} color="#fff" />
@@ -86,10 +91,13 @@ function TapZone({
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
-  zone: { flex: 1, justifyContent: 'center', paddingHorizontal: 16 },
+  zone: { flex: 1, justifyContent: 'center' },
   left: { alignItems: 'flex-start' },
   right: { alignItems: 'flex-end' },
-  glow: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, pointerEvents: 'none' },
-  icon: { opacity: 0.45, pointerEvents: 'none' },
+  glow: { ...StyleSheet.absoluteFill, overflow: 'hidden', pointerEvents: 'none' },
+  // The seat's corner radius, less its 3-point border.
+  glowLeft: { borderTopLeftRadius: radius.lg - 3, borderBottomLeftRadius: radius.lg - 3 },
+  glowRight: { borderTopRightRadius: radius.lg - 3, borderBottomRightRadius: radius.lg - 3 },
+  icon: { marginHorizontal: 16, opacity: 0.45, pointerEvents: 'none' },
   iconLit: { opacity: 1, transform: [{ scale: 1.15 }] },
 });
