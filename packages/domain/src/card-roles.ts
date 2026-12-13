@@ -1,0 +1,112 @@
+/**
+ * Card roles (ramp, draw, removal …), following docs/stats.md.
+ * Ported from the plugin's card-roles.ts. The plugin's download-and-cache class
+ * depended on the Obsidian vault; that part moves to the scryfall package later.
+ * The pure lookup and editing rules live here.
+ */
+import { type DeckCard, mainCards } from './cards';
+
+/** Default roles, from Scryfall Tagger. */
+export const cardRoles = [
+  { id: 'ramp', label: 'Ramp' },
+  { id: 'draw', label: 'Draw' },
+  { id: 'removal', label: 'Removal' },
+  { id: 'board-wipe', label: 'Board wipes' },
+  { id: 'recursion', label: 'Recursion' },
+  { id: 'protection', label: 'Protection' },
+] as const;
+export type CardRole = (typeof cardRoles)[number]['id'];
+
+/** Card names per default role, as downloaded from Scryfall Tagger. */
+export type CardRoleLists = Record<CardRole, readonly string[]>;
+
+function cardKey(name: string): string {
+  return name.normalize('NFC').trim().toLowerCase();
+}
+
+function roleKey(label: string): string {
+  return cardKey(label).replace(/[-\s]+/g, ' ');
+}
+
+/** Looks up a card's default roles by name. */
+export class CardRoleIndex {
+  private byName = new Map<string, CardRole[]>();
+
+  constructor(lists: CardRoleLists) {
+    for (const { id } of cardRoles) {
+      for (const name of new Set((lists[id] ?? []).map(cardKey))) {
+        const roles = this.byName.get(name) ?? [];
+        roles.push(id);
+        this.byName.set(name, roles);
+      }
+    }
+  }
+
+  rolesFor(name: string): readonly CardRole[] {
+    return this.byName.get(cardKey(name)) ?? [];
+  }
+}
+
+/**
+ * Turns a role label into its id. Labels that match a default role (by id or
+ * label, ignoring case, spaces and hyphens) become that role; anything else
+ * becomes `custom:<normalized label>`.
+ */
+export function roleId(label: string): string {
+  const key = roleKey(label);
+  const builtIn = cardRoles.find((role) => roleKey(role.label) === key || roleKey(role.id) === key);
+  return builtIn ? builtIn.id : `custom:${key}`;
+}
+
+/** Every role id used by these cards, with a label to show: the defaults first, then custom roles. */
+export function roleDefinitions(cards: readonly Pick<DeckCard, 'addedRoles'>[]): Map<string, string> {
+  const labels = new Map<string, string>(cardRoles.map(({ id, label }) => [id, label]));
+  for (const card of cards) {
+    for (const label of card.addedRoles ?? []) {
+      const id = roleId(label);
+      if (!labels.has(id)) labels.set(id, label);
+    }
+  }
+  return labels;
+}
+
+/** A card's roles: its default roles, minus the ones removed, plus custom ones. */
+export function rolesForCard(card: Pick<DeckCard, 'card' | 'addedRoles' | 'removedRoles'>, index?: CardRoleIndex): Set<string> {
+  return new Set([
+    ...(index?.rolesFor(card.card.name) ?? []).filter((role) => !card.removedRoles?.includes(role)),
+    ...(card.addedRoles ?? []).map(roleId),
+  ]);
+}
+
+/** Copies per role in the main section. A card can count toward several roles. */
+export function roleCounts(cards: readonly DeckCard[], index?: CardRoleIndex): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const card of mainCards(cards)) {
+    for (const role of rolesForCard(card, index)) counts.set(role, (counts.get(role) ?? 0) + card.quantity);
+  }
+  return counts;
+}
+
+export interface CardRoleEdits {
+  addedRoles: string[];
+  removedRoles: string[];
+}
+
+/**
+ * Saves the player's role selection for one card.
+ * @param selected the labels the player left selected
+ * @param defaults the card's default role ids from the index
+ * @param previous the card's current edits
+ */
+export function editCardRoles(
+  selected: readonly string[],
+  defaults: readonly string[],
+  previous: Partial<CardRoleEdits>,
+): CardRoleEdits {
+  const chosen = new Map(selected.map((label) => [roleId(label), label]));
+  const previousAdded = new Set((previous.addedRoles ?? []).map(roleId));
+  return {
+    addedRoles: [...chosen].filter(([id]) => !defaults.includes(id) || previousAdded.has(id)).map(([, label]) => label),
+    removedRoles: [...new Set([...(previous.removedRoles ?? []), ...defaults])].filter((id) => !chosen.has(id)),
+  };
+}

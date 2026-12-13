@@ -5,7 +5,7 @@
 - [ ] Create an Analysis interface
 
 ## Coding
-- [ ] Set up Node.js / React Native environment
+- [x] Set up Node.js / React Native environment (see docs/getting-started.md)
 - [ ] Study React and Expo to learn more about how they work
 - [ ] Look into options for web server hosting
 

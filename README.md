@@ -170,6 +170,17 @@ Rather than simply storing information, Cluestone should help players tell the s
 
 The first working version of Cluestone is an [Obsidian plugin](https://github.com/aettic/cluestone-obsidian). What it taught us is recorded in [docs/obsidian-plugin/lessons.md](docs/obsidian-plugin/lessons.md), and the plan for the real app is in [docs/app-build-plan.md](docs/app-build-plan.md).
 
+# Running the App
+
+The app (iPhone, iPad and web) is in `apps/mobile-web`, with its rules in `packages/domain` and its database in `packages/db`. With Node.js 22 installed:
+
+```bash
+npm install
+npm run web
+```
+
+[docs/getting-started.md](docs/getting-started.md) explains each step, running on an iPhone, and how to check changes.
+
 ---
 
 # Reference Material
