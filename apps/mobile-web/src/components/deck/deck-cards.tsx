@@ -1,0 +1,479 @@
+import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } from '@cluestone/domain';
+import { Image } from 'expo-image';
+import { AlertTriangle, Check } from 'lucide-react-native';
+import { useState } from 'react';
+import { type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
+import { FoilShine } from '@/components/deck/foil-shine';
+import { DragBand, useDragSelect } from '@/components/deck/drag-select';
+import { StatusIcon, statusChoices } from '@/components/deck/filter-choices';
+
+import type { ListEntry } from '@/data/deck-list';
+import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/** Card types in the order the Deck List wireframe shows them. */
+const typeOrder = ['Creature', 'Planeswalker', 'Battle', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Land'];
+const plural: Record<string, string> = {
+  Creature: 'Creatures',
+  Planeswalker: 'Planeswalkers',
+  Battle: 'Battles',
+  Artifact: 'Artifacts',
+  Enchantment: 'Enchantments',
+  Instant: 'Instants',
+  Sorcery: 'Sorceries',
+  Land: 'Lands',
+};
+
+export function toDeckCard(entry: ListEntry): DeckCard {
+  const card = entry.card;
+  return {
+    card: {
+      name: card?.name ?? 'Unknown card',
+      oracleId: card?.oracleId,
+      typeLine: card?.typeLine,
+      manaCost: card?.manaCost,
+      manaValue: card?.manaValue,
+      oracleText: card?.oracleText,
+      colorIdentity: card?.colorIdentity,
+      commanderLegality: card?.commanderLegality,
+      gameChanger: card?.gameChanger,
+    },
+    quantity: entry.quantity,
+    section: entry.section as DeckSection,
+    commander: entry.commander === 1,
+    statuses: entry.annotation?.statuses,
+    addedRoles: entry.annotation?.addedRoles,
+    removedRoles: entry.annotation?.removedRoles,
+  };
+}
+
+interface Group {
+  title: string;
+  entries: ListEntry[];
+}
+
+/** Commanders first (if given), then the main deck by card type, then the maybeboard and tokens. */
+export function groupEntries(entries: readonly ListEntry[]): Group[] {
+  const byName = (a: ListEntry, b: ListEntry) => (a.card?.name ?? '').localeCompare(b.card?.name ?? '');
+  const main = entries.filter((entry) => entry.section === 'main');
+  const groups: Group[] = [
+    {
+      title: 'Commander',
+      entries: main.filter((entry) => entry.commander === 1).sort(byName),
+    },
+  ];
+  const rest = main.filter((entry) => entry.commander === 0);
+  const typeOf = (entry: ListEntry) => (entry.card ? primaryCardType(entry.card.typeLine) : 'Loading');
+  const types = [...new Set(rest.map(typeOf))].sort((a, b) => {
+    const rank = (type: string) => (typeOrder.includes(type) ? typeOrder.indexOf(type) : typeOrder.length);
+    return rank(a) - rank(b) || a.localeCompare(b);
+  });
+  for (const type of types)
+    groups.push({
+      title: plural[type] ?? type,
+      entries: rest.filter((entry) => typeOf(entry) === type).sort(byName),
+    });
+  groups.push({
+    title: 'Maybeboard',
+    entries: entries.filter((entry) => entry.section === 'maybeboard').sort(byName),
+  });
+  groups.push({
+    title: 'Tokens',
+    entries: entries.filter((entry) => entry.section === 'tokens').sort(byName),
+  });
+  return groups.filter((group) => group.entries.length > 0);
+}
+
+export const cardViews = [
+  { id: 'grid', label: 'Grid' },
+  { id: 'stacks', label: 'Stacks' },
+  { id: 'list', label: 'List' },
+] as const;
+export type CardView = (typeof cardViews)[number]['id'];
+
+interface ViewProps {
+  entries: readonly ListEntry[];
+  /** How wide each card image is, from the space available. */
+  cardWidth: number;
+  /** Opens a card's dialog. */
+  onOpen: (entry: ListEntry) => void;
+  /** Remembers the hovered card, for the Option/Alt preview (web). */
+  onHover: (hovered: Hovered | undefined) => void;
+  /** The cards chosen for a change to several at once, by entry id. */
+  selected: ReadonlySet<string>;
+  /** On while choosing cards: a tap selects a card instead of opening it. */
+  selecting: boolean;
+  /** Adds a card to the selection, or takes it out. */
+  onSelect: (entry: ListEntry) => void;
+}
+
+/** Where drag-select finds each card on the page (web). */
+export const cardElementPrefix = 'deck-card-';
+
+/**
+ * A tap opens a card, or selects it while choosing cards. Holding Command,
+ * Control or Shift while clicking, or a long press, selects too.
+ */
+function pressProps(entry: ListEntry, { selecting, onSelect, onOpen }: Pick<ViewProps, 'selecting' | 'onSelect' | 'onOpen'>) {
+  return {
+    nativeID: cardElementPrefix + entry.id,
+    onPress: (event: GestureResponderEvent) => {
+      const keys = event.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean };
+      if (selecting || keys.metaKey || keys.ctrlKey || keys.shiftKey) onSelect(entry);
+      else onOpen(entry);
+    },
+    onLongPress: () => onSelect(entry),
+  };
+}
+
+/** A teal outline and tick over a selected card image. */
+function SelectedMark({ width }: { width: number }) {
+  const colors = usePalette();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.selectedMark,
+        { borderColor: colors.tint, borderRadius: width * 0.045, backgroundColor: withAlpha(colors.tint, 0.12) },
+      ]}>
+      <View style={[styles.selectedTick, { backgroundColor: colors.tint }]}>
+        <Check size={18} color="#fff" strokeWidth={3} />
+      </View>
+    </View>
+  );
+}
+
+/** Card images aim for this width, with at least two to a row on a phone. */
+const targetCardWidth = 250;
+export const cardGap = 12;
+
+/** How wide cards are in a space this wide: as many near 250 as fit, at least two. */
+export function cardWidthFor(space: number): number {
+  const columns = Math.max(2, Math.floor((space + cardGap) / (targetCardWidth + cardGap)));
+  return Math.floor((space - cardGap * (columns - 1)) / columns);
+}
+
+/**
+ * The deck's cards, without the commanders (they have their own section),
+ * grouped by type with each group's count: as a grid of card images (the
+ * default, as in the plugin), as overlapping stacks, or as a text list.
+ * Tap a card to open it.
+ */
+export function DeckCards({
+  view,
+  entries,
+  onDragBegin,
+  onDragChange,
+  ...props
+}: Omit<ViewProps, 'cardWidth'> & {
+  view: CardView;
+  /** Drag-select (web): see useDragSelect. */
+  onDragBegin: (additive: boolean) => void;
+  onDragChange: (entryIds: string[]) => void;
+}) {
+  const [width, setWidth] = useState(0);
+  const cards = entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'));
+  const cardWidth = cardWidthFor(width);
+  const { area, band } = useDragSelect({ prefix: cardElementPrefix, onBegin: onDragBegin, onChange: onDragChange });
+  return (
+    <View ref={area} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <DragBand band={band} />
+      {width > 0 &&
+        (view === 'stacks' ? (
+          <DeckStacks entries={cards} cardWidth={cardWidth} {...props} />
+        ) : view === 'grid' ? (
+          <DeckGrid entries={cards} cardWidth={cardWidth} {...props} />
+        ) : (
+          <DeckList entries={cards} cardWidth={cardWidth} {...props} />
+        ))}
+    </View>
+  );
+}
+
+function GroupHeader({ group }: { group: Group }) {
+  const colors = usePalette();
+  return (
+    <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+      <Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text>
+      <Text style={[styles.groupCount, { color: colors.textMuted }]}>
+        {group.entries.reduce((total, entry) => total + entry.quantity, 0)}
+      </Text>
+    </View>
+  );
+}
+
+function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps['onHover']) {
+  if (Platform.OS !== 'web') return {};
+  return {
+    onHoverIn: (event: unknown) => {
+      const rect = hoveredRect(event);
+      if (rect) onHover({ entry, rect, kind });
+    },
+    onHoverOut: () => onHover(undefined),
+  };
+}
+
+export function CardImage({ entry, width }: { entry: ListEntry; width: number }) {
+  const colors = usePalette();
+  const image = entry.card?.images[0]?.normal ?? entry.card?.images[0]?.small;
+  const size = {
+    width,
+    height: (width * 680) / 488,
+    // Card photos have white corners; rounding and clipping to the card's own corner radius hides them.
+    borderRadius: width * 0.055,
+    overflow: 'hidden' as const,
+  };
+  // On the web the image takes no pointer events and its text can't be selected,
+  // so a card can't be dragged out of the page and macOS Live Text doesn't pick
+  // up its words. Taps still reach the card's button around it.
+  return image ? (
+    <View style={[size, styles.noSelect]}>
+      <Image
+        source={{ uri: image }}
+        style={[size, styles.passThrough]}
+        contentFit="cover"
+        cachePolicy="disk"
+        accessibilityIgnoresInvertColors
+      />
+      <FoilShine finish={entry.finish} radius={size.borderRadius} />
+    </View>
+  ) : (
+    <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+      <Text numberOfLines={2} style={[styles.placeholderText, { color: colors.text }]}>
+        {entry.card?.name ?? 'Loading…'}
+      </Text>
+    </View>
+  );
+}
+
+/**
+ * A card's statuses as little ribbon tabs that wrap round from behind its left
+ * edge, stacked up from the bottom left in the same order as everywhere else
+ * (Game Changer at the bottom), as in the plugin.
+ */
+export function StatusTabs({ entry }: { entry: ListEntry }) {
+  const own = entry.annotation?.statuses ?? [];
+  const tabs = statusChoices(own).filter((status) =>
+    status.id === 'game-changer' ? entry.card?.gameChanger === true : own.includes(status.id),
+  );
+  if (tabs.length === 0) return null;
+  return (
+    <View style={styles.tabs} pointerEvents="none">
+      {tabs.map((status) => (
+        <View key={status.id} accessibilityLabel={status.label} style={[styles.tab, { backgroundColor: status.color }]}>
+          <View style={[styles.tabFold, { borderLeftColor: mixColors(status.color, '#000000', 0.22) }]} />
+          <StatusIcon icon={status.icon} size={15} color={status.ink} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function Badge({ quantity }: { quantity: number }) {
+  if (quantity < 2) return null;
+  return (
+    <View style={styles.badge}>
+      <Text style={styles.badgeText}>×{quantity}</Text>
+    </View>
+  );
+}
+
+/** How much of each covered card shows in a stack: about its title line. */
+const stripShare = 0.13;
+
+function DeckStacks({ entries, cardWidth, onHover, selected, ...press }: ViewProps) {
+  const height = (cardWidth * 680) / 488;
+  return (
+    <View style={[styles.columns, { gap: cardGap }]}>
+      {groupEntries(entries).map((group) => (
+        <View key={group.title} style={{ width: cardWidth }}>
+          <GroupHeader group={group} />
+          {group.entries.map((entry, index) => {
+            const last = index === group.entries.length - 1;
+            return (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                {...pressProps(entry, press)}
+                {...hoverProps(entry, 'image', onHover)}
+                style={{
+                  marginBottom: last ? 0 : height * stripShare - height,
+                }}>
+                <CardImage entry={entry} width={cardWidth} />
+                <StatusTabs entry={entry} />
+                <Badge quantity={entry.quantity} />
+                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DeckGrid({ entries, cardWidth, onHover, selected, ...press }: ViewProps) {
+  return (
+    <View style={styles.gridGroups}>
+      {groupEntries(entries).map((group) => (
+        <View key={group.title}>
+          <GroupHeader group={group} />
+          <View style={[styles.grid, { gap: cardGap }]}>
+            {group.entries.map((entry) => (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                {...pressProps(entry, press)}
+                {...hoverProps(entry, 'image', onHover)}
+                style={(state) => [
+                  styles.gridCard,
+                  (state as { hovered?: boolean }).hovered && styles.gridCardHovered,
+                  state.pressed && styles.pressed,
+                ]}>
+                <CardImage entry={entry} width={cardWidth} />
+                <StatusTabs entry={entry} />
+                <Badge quantity={entry.quantity} />
+                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DeckList({ entries, onHover, selected, ...press }: ViewProps) {
+  const colors = usePalette();
+  const deckCards = entries.map((entry) => [entry, toDeckCard(entry)] as const);
+  const warnings = commanderWarnings(deckCards.map(([, card]) => card));
+  const warningFor = new Map(deckCards.map(([entry, card]) => [entry.id, warnings.get(card)]));
+  return (
+    <View style={[styles.columns, { gap: spacing.lg }]}>
+      {groupEntries(entries).map((group) => (
+        <View key={group.title} style={styles.group}>
+          <GroupHeader group={group} />
+          {group.entries.map((entry) => {
+            const warning = warningFor.get(entry.id);
+            return (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}${warning ? `. ${warning}` : ''}`}
+                {...pressProps(entry, press)}
+                {...hoverProps(entry, 'row', onHover)}
+                style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+                  styles.row,
+                  (pressed || hovered) && {
+                    backgroundColor: colors.surfaceRaised,
+                  },
+                  selected.has(entry.id) && { backgroundColor: withAlpha(colors.tint, 0.3) },
+                ]}>
+                <Text style={[styles.quantity, { color: colors.textMuted }]}>{entry.quantity}</Text>
+                <Text numberOfLines={1} style={[styles.name, { color: entry.card ? colors.text : colors.textMuted }]}>
+                  {entry.card?.name ?? 'Loading…'}
+                </Text>
+                {warning && <AlertTriangle size={14} color="#e5a54b" />}
+                <Text style={[styles.cost, { color: colors.textMuted }]}>{entry.card?.manaCost?.replace(/[{}]/g, '') ?? ''}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  columns: { flexDirection: 'row', flexWrap: 'wrap' },
+  group: { flexGrow: 1, flexBasis: 260, maxWidth: 420, gap: 2 },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingBottom: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  groupTitle: { fontSize: 20, fontWeight: '700' },
+  groupCount: { fontSize: 17, fontWeight: '600' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    borderRadius: radius.sm,
+  },
+  quantity: {
+    minWidth: 22,
+    textAlign: 'right',
+    fontSize: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  name: { flex: 1, fontSize: 15 },
+  cost: { fontSize: 13, fontVariant: ['tabular-nums'] },
+  gridGroups: { gap: spacing.lg },
+  grid: { flexDirection: 'row', flexWrap: 'wrap' },
+  placeholder: { borderWidth: StyleSheet.hairlineWidth, padding: 8 },
+  placeholderText: { fontSize: 13, fontWeight: '600' },
+  badge: {
+    position: 'absolute',
+    top: 6,
+    right: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+  },
+  badgeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  pressed: { opacity: 0.8 },
+  // Grid cards grow a little in place while hovered (web), easing in and out.
+  gridCard: Platform.select({
+    web: { transitionProperty: 'transform', transitionDuration: '150ms', transitionTimingFunction: 'ease-out' } as object,
+    default: {},
+  }),
+  gridCardHovered: { transform: [{ scale: 1.06 }], zIndex: 1 },
+  tabs: { position: 'absolute', left: -5, bottom: 10, gap: 5 },
+  tab: {
+    width: 30,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderTopLeftRadius: 2,
+    borderBottomLeftRadius: 2,
+    borderTopRightRadius: 8,
+    borderBottomRightRadius: 8,
+    boxShadow: '2px 3px 6px rgba(0, 0, 0, 0.4)',
+  },
+  // The fold above the tab where it bends round behind the card.
+  tabFold: {
+    position: 'absolute',
+    top: -6,
+    left: 0,
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderTopWidth: 6,
+    borderTopColor: 'transparent',
+  },
+  noSelect: { userSelect: 'none' } as object,
+  selectedMark: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3 },
+  selectedTick: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    boxShadow: '0 1px 4px rgba(0, 0, 0, 0.5)',
+  },
+  passThrough: { pointerEvents: 'none' },
+});

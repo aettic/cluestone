@@ -1,9 +1,10 @@
-import { type ProfileRow, latestVersion, schemaVersion } from '@cluestone/db';
+import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@cluestone/db';
 import Constants from 'expo-constants';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { NameDialog } from '@/components/players/friends';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { readSelfProfile } from '@/data/database';
@@ -16,12 +17,14 @@ export default function SettingsScreen() {
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
   const colors = usePalette();
+  const [renaming, setRenaming] = useState(false);
+  const [loaded, setLoaded] = useState(0);
 
   useEffect(() => {
     Promise.all([schemaVersion(db), readSelfProfile(db)])
       .then(([version, profile]) => setStatus({ version, profile }))
       .catch((reason: unknown) => setError(String(reason)));
-  }, [db]);
+  }, [db, loaded]);
 
   return (
     <Screen title="Settings">
@@ -42,8 +45,17 @@ export default function SettingsScreen() {
         </View>
       </Card>
       <Card>
-        <Body>Your profile: {status?.profile?.display_name ?? '…'}</Body>
-        <Body muted>Everything is stored on this device. Sign-in and sync come later and stay optional.</Body>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Your name: {status?.profile?.display_name ?? '…'}</Body>
+            <Body muted>Shown on your seat and in your games. Everything is stored on this device. Sign-in and sync come later and stay optional.</Body>
+          </View>
+          {status?.profile && (
+            <Pressable accessibilityRole="button" accessibilityLabel="Change your name" onPress={() => setRenaming(true)} hitSlop={8}>
+              <Text style={[styles.link, { color: colors.tint }]}>Change</Text>
+            </Pressable>
+          )}
+        </View>
       </Card>
       <Card>
         <Body>
@@ -61,11 +73,25 @@ export default function SettingsScreen() {
           materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
         </Body>
       </Card>
+      {renaming && status?.profile && (
+        <NameDialog
+          title="Your name"
+          initial={status.profile.display_name}
+          action="Save"
+          onClose={() => setRenaming(false)}
+          onSave={async (name) => {
+            if (status.profile) await renameProfile(db, status.profile.id, name);
+            setRenaming(false);
+            setLoaded((count) => count + 1);
+          }}
+        />
+      )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  link: { fontSize: 16, fontWeight: '700' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowText: { flex: 1, gap: spacing.xs },
 });

@@ -59,10 +59,10 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await expect(page.getByTestId('toolbar-status')).toHaveText('Game over · Seat 3 won');
 });
 
-test('opens the on-device database and creates your profile', async ({ page }) => {
+test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
-  await expect(page.getByText('Your profile: You')).toBeVisible();
+  await expect(page.getByText('Your name: You')).toBeVisible();
 });
 
 test('commander damage syncs with life and splits for partners', async ({ page }) => {

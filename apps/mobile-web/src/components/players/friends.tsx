@@ -1,0 +1,375 @@
+import {
+  type OpponentDeckRow,
+  type ProfileRow,
+  createFriend,
+  createOpponentDeck,
+  deleteFriend,
+  deleteOpponentDeck,
+  getCards,
+  listFriends,
+  listOpponentDecks,
+  playerNameLimit,
+  renameProfile,
+  saveCards,
+  updateOpponentDeck,
+} from '@cluestone/db';
+import type { PrintedCard } from '@cluestone/domain';
+import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Layers, Plus, UserPlus } from 'lucide-react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Body, Card } from '@/components/screen';
+import { TextField } from '@/components/text-field';
+import { scryfall } from '@/data/scryfall';
+import { useQuery } from '@/data/use-query';
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+const ids = { newId: randomUUID, now: () => new Date() };
+
+type Editing =
+  | { kind: 'new-friend' }
+  | { kind: 'rename'; friend: ProfileRow }
+  | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard };
+
+const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+/**
+ * The other players at your table and their decks. A friend's deck is only a
+ * shortcut for picking it in the tracker and the game history: a name, the
+ * commander (whose art shows on the tile) and a bracket, never a full list.
+ */
+export function Friends() {
+  const db = useSQLiteContext();
+  const colors = usePalette();
+  const { data, error, reload } = useQuery(async () => {
+    const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);
+    const cards = await getCards(
+      db,
+      decks.flatMap((deck) => (deck.commander ? [deck.commander] : [])),
+    );
+    return { friends, decks, cards };
+  }, 'friends');
+  const [editing, setEditing] = useState<Editing>();
+  const close = () => setEditing(undefined);
+
+  return (
+    <>
+      {error && <Body muted>Couldn’t load your friends: {error}</Body>}
+      {data?.friends.length === 0 && (
+        <Card>
+          <Body>No friends yet.</Body>
+          <Body muted>Add the people you play with, and their decks, to pick them when you start a game and see how you do against them.</Body>
+        </Card>
+      )}
+      {data?.friends.map((friend) => (
+        <View key={friend.id} style={styles.friend}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${friend.display_name}. Rename or remove`}
+            onPress={() => setEditing({ kind: 'rename', friend })}>
+            <Text style={[styles.friendName, { color: colors.textMuted }]}>{friend.display_name}</Text>
+          </Pressable>
+          <View style={styles.grid}>
+            {data.decks
+              .filter((deck) => deck.guest_profile_id === friend.id)
+              .map((deck) => {
+                const commander = deck.commander ? data.cards.get(deck.commander) : undefined;
+                return (
+                  <Pressable
+                    key={deck.id}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${friend.display_name}’s ${deck.name}`}
+                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander })}
+                    style={({ pressed }) => [
+                      styles.tile,
+                      { backgroundColor: colors.surface, borderColor: colors.border },
+                      pressed && styles.pressed,
+                    ]}>
+                    {commander?.artCrop ? (
+                      <Image source={{ uri: commander.artCrop }} style={styles.art} contentFit="cover" cachePolicy="disk" />
+                    ) : (
+                      <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
+                        <Layers size={28} color={colors.textMuted} />
+                      </View>
+                    )}
+                    <View style={styles.tileInfo}>
+                      <Text numberOfLines={2} style={[styles.tileName, { color: colors.text }]}>
+                        {deck.name}
+                      </Text>
+                      <Text numberOfLines={1} style={[styles.tileMeta, { color: colors.textMuted }]}>
+                        {[deck.bracket_level ? `Bracket ${deck.bracket_level}` : undefined, commander?.name === deck.name ? undefined : commander?.name]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Add a deck for ${friend.display_name}`}
+              onPress={() => setEditing({ kind: 'deck', friend })}
+              style={({ pressed }) => [styles.tile, styles.newTile, { borderColor: colors.border }, pressed && styles.pressed]}>
+              <Plus size={32} color={colors.textMuted} />
+              <Text style={[styles.tileName, { color: colors.textMuted }]}>Add deck</Text>
+            </Pressable>
+          </View>
+        </View>
+      ))}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => setEditing({ kind: 'new-friend' })}
+        style={({ pressed }) => [styles.addFriend, { backgroundColor: colors.tint }, pressed && styles.pressed]}>
+        <UserPlus size={18} color="#fff" />
+        <Text style={styles.addFriendText}>Add friend</Text>
+      </Pressable>
+
+      {editing?.kind === 'new-friend' && (
+        <NameDialog
+          title="Add friend"
+          action="Add"
+          onClose={close}
+          onSave={async (name) => {
+            await createFriend(db, name, ids);
+            close();
+            reload();
+          }}
+        />
+      )}
+      {editing?.kind === 'rename' && (
+        <NameDialog
+          title={editing.friend.display_name}
+          initial={editing.friend.display_name}
+          action="Save"
+          onClose={close}
+          onSave={async (name) => {
+            await renameProfile(db, editing.friend.id, name);
+            close();
+            reload();
+          }}
+          onDelete={async () => {
+            await deleteFriend(db, editing.friend.id);
+            close();
+            reload();
+          }}
+          deleteLabel="Remove friend and their decks"
+        />
+      )}
+      {editing?.kind === 'deck' && (
+        <OpponentDeckDialog
+          friend={editing.friend}
+          deck={editing.deck}
+          commander={editing.commander}
+          onClose={close}
+          onSave={async (fields, commander) => {
+            if (commander) await saveCards(db, [commander]);
+            if (editing.deck) await updateOpponentDeck(db, editing.deck.id, fields);
+            else await createOpponentDeck(db, editing.friend.id, fields, ids);
+            close();
+            reload();
+          }}
+          onDelete={
+            editing.deck
+              ? async () => {
+                  if (editing.deck) await deleteOpponentDeck(db, editing.deck.id);
+                  close();
+                  reload();
+                }
+              : undefined
+          }
+        />
+      )}
+    </>
+  );
+}
+
+/** A name to type, for a new friend or to rename one (or yourself). */
+export function NameDialog({
+  title,
+  initial = '',
+  action,
+  onSave,
+  onClose,
+  onDelete,
+  deleteLabel,
+}: {
+  title: string;
+  initial?: string;
+  action: string;
+  onSave: (name: string) => Promise<void>;
+  onClose: () => void;
+  onDelete?: () => Promise<void>;
+  deleteLabel?: string;
+}) {
+  const [name, setName] = useState(initial);
+  const [error, setError] = useState<string>();
+  const save = () => onSave(name).catch((reason: unknown) => setError(message(reason)));
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <TextField
+        label="Name"
+        value={name}
+        onChangeText={(text) => {
+          setName(text);
+          setError(undefined);
+        }}
+        maxLength={playerNameLimit}
+        autoFocus
+        returnKeyType="done"
+        onSubmitEditing={save}
+        error={error}
+      />
+      {onDelete && (
+        <DialogActions>
+          <DialogButton
+            label={deleteLabel ?? 'Remove'}
+            kind="warning"
+            onPress={() => onDelete().catch((reason: unknown) => setError(message(reason)))}
+          />
+        </DialogActions>
+      )}
+      <DialogActions>
+        <DialogButton label="Cancel" onPress={onClose} />
+        <DialogButton label={action} kind="primary" disabled={!name.trim()} onPress={save} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function OpponentDeckDialog({
+  friend,
+  deck,
+  commander: initialCommander,
+  onSave,
+  onClose,
+  onDelete,
+}: {
+  friend: ProfileRow;
+  deck?: OpponentDeckRow;
+  commander?: PrintedCard;
+  onSave: (fields: { name: string; commander: string | null; bracketLevel: number | null }, commander?: PrintedCard) => Promise<void>;
+  onClose: () => void;
+  onDelete?: () => Promise<void>;
+}) {
+  const colors = usePalette();
+  const [name, setName] = useState(deck?.name ?? '');
+  const [bracket, setBracket] = useState<number | null>(deck?.bracket_level ?? null);
+  const [commander, setCommander] = useState<PrintedCard | undefined>(initialCommander);
+  const [commanderId, setCommanderId] = useState<string | null>(deck?.commander ?? null);
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<PrintedCard[]>();
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const find = async () => {
+    if (!search.trim()) return;
+    setSearching(true);
+    setError(undefined);
+    try {
+      const page = await scryfall.search(`${search} is:commander`);
+      setResults(page.cards.slice(0, 8));
+    } catch (reason) {
+      setError(message(reason));
+    } finally {
+      setSearching(false);
+    }
+  };
+  const save = () =>
+    onSave({ name: name.trim() || commander?.name || '', commander: commanderId, bracketLevel: bracket }, commander).catch((reason: unknown) =>
+      setError(message(reason)),
+    );
+
+  return (
+    <Dialog title={deck ? deck.name : `${friend.display_name}’s new deck`} onClose={onClose}>
+      <TextField label="Deck name" value={name} onChangeText={setName} maxLength={64} placeholder={commander?.name ?? 'Elfball'} />
+
+      <DialogText muted>Commander</DialogText>
+      {commander && (
+        <View style={styles.chosen}>
+          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
+        </View>
+      )}
+      <TextField
+        label="Find a commander"
+        value={search}
+        onChangeText={setSearch}
+        onSubmitEditing={find}
+        returnKeyType="search"
+        autoCorrect={false}
+        placeholder="Card name"
+      />
+      {searching && <ActivityIndicator />}
+      {results?.length === 0 && <DialogText muted>No commanders found.</DialogText>}
+      {results?.map((card) => (
+        <Pressable
+          key={card.id}
+          accessibilityRole="button"
+          accessibilityLabel={`Choose ${card.name}`}
+          onPress={() => {
+            setCommander(card);
+            setCommanderId(card.id);
+            setResults(undefined);
+            setSearch('');
+          }}
+          style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
+          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
+        </Pressable>
+      ))}
+
+      <DialogText muted>Bracket</DialogText>
+      <DialogActions>
+        {[1, 2, 3, 4, 5].map((level) => (
+          <DialogButton key={level} label={String(level)} selected={bracket === level} onPress={() => setBracket(level)} />
+        ))}
+        <DialogButton label="Not set" selected={bracket === null} onPress={() => setBracket(null)} />
+      </DialogActions>
+
+      {error && <DialogText>{error}</DialogText>}
+      {onDelete && (
+        <DialogActions>
+          <DialogButton label="Delete deck" kind="warning" onPress={() => onDelete().catch((reason: unknown) => setError(message(reason)))} />
+        </DialogActions>
+      )}
+      <DialogActions>
+        <DialogButton label="Cancel" onPress={onClose} />
+        <DialogButton label={deck ? 'Save' : 'Add'} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+const tileWidth = 156;
+
+const styles = StyleSheet.create({
+  friend: { gap: spacing.sm },
+  friendName: { fontSize: 14, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  tile: { width: tileWidth, height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  newTile: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderStyle: 'dashed', borderWidth: 2 },
+  art: { height: 110, alignItems: 'center', justifyContent: 'center' },
+  tileInfo: { flex: 1, padding: spacing.sm, justifyContent: 'space-between' },
+  tileName: { fontSize: 16, fontWeight: '700' },
+  tileMeta: { fontSize: 13 },
+  addFriend: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.md,
+  },
+  addFriendText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  result: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 64, height: 46, borderRadius: 4 },
+  resultName: { fontSize: 15, fontWeight: '600', flexShrink: 1 },
+  pressed: { opacity: 0.7 },
+});

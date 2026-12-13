@@ -201,6 +201,32 @@ CREATE TABLE game_snapshot (
 );
 `,
   },
+  {
+    version: 2,
+    name: 'Card role lists',
+    sql: `
+-- Card names per default role, downloaded from Scryfall Tagger and refreshed monthly.
+CREATE TABLE card_role_list (
+  id TEXT PRIMARY KEY NOT NULL, -- the role id, such as ramp
+  names TEXT NOT NULL, -- JSON array of card names
+  updated_at TEXT NOT NULL
+);
+`,
+  },
+  {
+    version: 3,
+    name: 'Rebuild card role lists',
+    // A development build briefly created version 2 with a "role" key column.
+    // The table is only a download cache, so it is rebuilt.
+    sql: `
+DROP TABLE card_role_list;
+CREATE TABLE card_role_list (
+  id TEXT PRIMARY KEY NOT NULL, -- the role id, such as ramp
+  names TEXT NOT NULL, -- JSON array of card names
+  updated_at TEXT NOT NULL
+);
+`,
+  },
 ];
 
 /** The schema version this code expects. */

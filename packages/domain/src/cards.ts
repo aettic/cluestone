@@ -65,3 +65,48 @@ export function isLand(card: Pick<CardInfo, 'typeLine'>): boolean {
 /** WUBRG order, used wherever colors are listed. */
 export const colorOrder = ['W', 'U', 'B', 'R', 'G'] as const;
 export type Color = (typeof colorOrder)[number];
+
+export const finishes = ['nonfoil', 'foil', 'etched'] as const;
+export type Finish = (typeof finishes)[number];
+
+/** A card face's images on Scryfall's image server. */
+export interface FaceImages {
+  small?: string;
+  normal?: string;
+}
+
+/**
+ * One exact printing of a card with its Oracle facts: what Cluestone caches
+ * from Scryfall so decks work offline (database/cards.md).
+ */
+export interface PrintedCard {
+  /** Scryfall's id for this printing. */
+  id: string;
+  oracleId: string;
+  name: string;
+  typeLine?: string;
+  manaCost?: string;
+  manaValue?: number;
+  /** Rules text of every face, with power and toughness or loyalty. */
+  oracleText?: string;
+  colors: string[];
+  colorIdentity: string[];
+  commanderLegality?: CommanderLegality;
+  gameChanger: boolean;
+  set: string;
+  setName?: string;
+  collectorNumber: string;
+  language: string;
+  finishes: Finish[];
+  promoTypes: string[];
+  artist?: string;
+  /** One entry per face that has its own image. */
+  images: FaceImages[];
+  artCrop?: string;
+}
+
+/** Whether a card can be a commander on its own: a legendary creature, or text that says so. */
+export function canBeCommander(card: Pick<PrintedCard, 'typeLine' | 'oracleText'>): boolean {
+  const front = card.typeLine?.split('//')[0] ?? '';
+  return (/\bLegendary\b/.test(front) && /\bCreature\b/.test(front)) || /can be your commander/i.test(card.oracleText ?? '');
+}

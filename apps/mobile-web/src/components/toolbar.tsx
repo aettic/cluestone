@@ -4,6 +4,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 
+import { useToolbarActionList } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerStatus } from '@/components/tracker-status';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -25,7 +26,8 @@ function buttonSizeFor(width: number, height: number): number {
 
 /**
  * The app's toolbar along the top: round icon buttons on the left, the active
- * one tinted, and the tracker's round, turn and active player on the right.
+ * one tinted, and on the right the tracker's round, turn and active player or
+ * the open page's own actions (a deck's Add card, filter, views and More).
  *
  * It floats over the page and blurs whatever scrolls under it, like the
  * plugin's. The bar is a dark see-through tint over the blur, so the icons
@@ -35,6 +37,7 @@ function buttonSizeFor(width: number, height: number): number {
 export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   const colors = usePalette();
   const [status] = useTrackerStatus();
+  const actions = useToolbarActionList();
   const focused = state.routes[state.index]?.name;
   const setInset = useSetToolbarInset();
   // The device's safe area: the status bar, clock and battery, and camera cutouts.
@@ -88,7 +91,39 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
             );
           })}
         </View>
-        {status !== undefined && (
+        {actions.length > 0 && (
+          <View style={styles.actions}>
+            {actions.map(({ key, label, Icon, onPress, primary, selected }) => {
+              const pill = primary && !compact;
+              return (
+                <Pressable
+                  key={key}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  onPress={onPress}
+                  style={({ pressed }) => [
+                    styles.button,
+                    pill
+                      ? { height: buttonSize, borderRadius: buttonSize / 2, paddingHorizontal: 16, flexDirection: 'row', gap: 6 }
+                      : { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },
+                    {
+                      backgroundColor: primary
+                        ? colors.tint
+                        : selected
+                          ? withAlpha(colors.tint, 0.85)
+                          : withAlpha(colors.surfaceRaised, 0.55),
+                    },
+                    pressed && styles.pressed,
+                  ]}>
+                  <Icon size={Math.round(buttonSize * 0.45)} strokeWidth={2} color={primary || selected ? '#fff' : colors.textMuted} />
+                  {pill && <Text style={styles.pillText}>{label}</Text>}
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+        {actions.length === 0 && status !== undefined && (
           <Text
             testID="toolbar-status"
             numberOfLines={1}
@@ -113,6 +148,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   buttons: { flexDirection: 'row', gap: spacing.sm },
+  actions: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
+  pillText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   button: { alignItems: 'center', justifyContent: 'center' },
   passThrough: { pointerEvents: 'none' },
   pressed: { opacity: 0.7 },

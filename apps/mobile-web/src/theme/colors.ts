@@ -18,7 +18,7 @@ export interface Palette {
 
 export const palette: Record<'dark' | 'light', Palette> = {
   dark: {
-    background: '#2b2b2c',
+    background: '#1e1e1f',
     surface: '#3a3a3c',
     surfaceRaised: '#4a4a4d',
     border: '#5a5a5e',
@@ -53,6 +53,14 @@ export const seatColorValues: Record<SeatColor, string> = {
 export function withAlpha(hex: string, alpha: number): string {
   const value = parseInt(hex.slice(1), 16);
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
+
+/** Two #rrggbb colors mixed, with `amount` of the second (0 to 1). */
+export function mixColors(from: string, to: string, amount: number): string {
+  const a = parseInt(from.slice(1), 16);
+  const b = parseInt(to.slice(1), 16);
+  const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - amount) + ((b >> shift) & 255) * amount);
+  return `#${[16, 8, 0].map((shift) => channel(shift).toString(16).padStart(2, '0')).join('')}`;
 }
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;

@@ -36,6 +36,7 @@ describe('migrate', () => {
     );
     expect(tables.map((table) => table.name)).toEqual([
       'card_printing',
+      'card_role_list',
       'custom_card_role',
       'custom_card_status',
       'deck',

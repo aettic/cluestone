@@ -1,0 +1,320 @@
+import type { SqlDatabase, SqlValue } from './migrate';
+import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
+
+/**
+ * Your decks and their revisions, following database/decks.md.
+ *
+ * A deck's card list lives in its newest revision. A revision that a game has
+ * used never changes: the first edit after a game copies the list into a new
+ * revision and changes the copy. Edits before the next game fold into the
+ * current revision, so a revision is "the list between two games".
+ */
+
+export type DeckStatus = DeckRow['status'];
+export const deckStatuses = [
+  { id: 'ready', label: 'Ready' },
+  { id: 'wip', label: 'Work in progress' },
+  { id: 'archived', label: 'Archived' },
+] as const satisfies readonly { id: DeckStatus; label: string }[];
+
+export const deckNameLimit = 64;
+
+export interface Ids {
+  newId: () => string;
+  now?: () => Date;
+}
+
+function timestamp(ids: Ids): string {
+  return (ids.now?.() ?? new Date()).toISOString();
+}
+
+/** Trims a deck name and checks it fits the 1 to 64 character limit. */
+export function cleanDeckName(name: string): string {
+  const trimmed = name.trim().replace(/\s+/g, ' ');
+  if (trimmed.length === 0) throw new RangeError('A deck needs a name.');
+  if (trimmed.length > deckNameLimit) throw new RangeError(`A deck name can be at most ${deckNameLimit} characters.`);
+  return trimmed;
+}
+
+/** A deck in the library, with the size of its main list. */
+export interface DeckSummary extends DeckRow {
+  revision_number: number;
+  card_count: number;
+  /** The printing whose art shows on the deck's tile: its chosen artwork, or its first commander. */
+  cover_printing_id: string | null;
+  /** The current revision's commanders, by name, joined with " & "; null when none is set or cached. */
+  commander_names: string | null;
+  /** Finished games this deck's owner played with it (any revision): won, lost, and all including draws. */
+  wins: number;
+  losses: number;
+  games: number;
+}
+
+export async function createDeck(
+  db: SqlDatabase,
+  profileId: string,
+  name: string,
+  ids: Ids,
+  options: { status?: DeckStatus } = {},
+): Promise<DeckRow> {
+  const at = timestamp(ids);
+  const deck: DeckRow = {
+    id: ids.newId(),
+    profile_id: profileId,
+    name: cleanDeckName(name),
+    status: options.status ?? 'wip',
+    theorycrafted: 0,
+    bracket_level: null,
+    artwork: null,
+    tags: '[]',
+    color_identity: null,
+    overview: null,
+    primer: null,
+    created_at: at,
+    updated_at: at,
+  };
+  await db.execAsync('BEGIN;');
+  try {
+    await db.runAsync(
+      `INSERT INTO deck (id, profile_id, name, status, theorycrafted, bracket_level, artwork, tags, color_identity, overview, primer,
+         created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        deck.id,
+        deck.profile_id,
+        deck.name,
+        deck.status,
+        deck.theorycrafted,
+        deck.bracket_level,
+        deck.artwork,
+        deck.tags,
+        deck.color_identity,
+        deck.overview,
+        deck.primer,
+        deck.created_at,
+        deck.updated_at,
+      ],
+    );
+    await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, 1, ?)', [ids.newId(), deck.id, at]);
+    await db.execAsync('COMMIT;');
+  } catch (error) {
+    await db.execAsync('ROLLBACK;');
+    throw error;
+  }
+  return deck;
+}
+
+/** Every deck of a profile, newest change first. */
+export async function listDecks(db: SqlDatabase, profileId: string): Promise<DeckSummary[]> {
+  return db.getAllAsync<DeckSummary>(
+    `SELECT deck.*,
+       (SELECT MAX(number) FROM deck_revision WHERE deck_id = deck.id) AS revision_number,
+       COALESCE((SELECT SUM(entry.quantity) FROM deck_entry entry
+         WHERE entry.section = 'main'
+           AND entry.revision_id = (SELECT id FROM deck_revision WHERE deck_id = deck.id ORDER BY number DESC LIMIT 1)), 0) AS card_count,
+       COALESCE(deck.artwork, (SELECT entry.printing_id FROM deck_entry entry
+         WHERE entry.section = 'main' AND entry.commander = 1
+           AND entry.revision_id = (SELECT id FROM deck_revision WHERE deck_id = deck.id ORDER BY number DESC LIMIT 1)
+         ORDER BY entry.id LIMIT 1)) AS cover_printing_id,
+       (SELECT group_concat(name, ' & ') FROM (SELECT oracle.name FROM deck_entry entry
+         JOIN card_printing printing ON printing.id = entry.printing_id
+         JOIN oracle_card oracle ON oracle.id = printing.oracle_id
+         WHERE entry.section = 'main' AND entry.commander = 1
+           AND entry.revision_id = (SELECT id FROM deck_revision WHERE deck_id = deck.id ORDER BY number DESC LIMIT 1)
+         ORDER BY entry.id)) AS commander_names,
+       COALESCE(record.wins, 0) AS wins,
+       COALESCE(record.losses, 0) AS losses,
+       COALESCE(record.games, 0) AS games
+     FROM deck
+     LEFT JOIN (
+       SELECT revision.deck_id,
+         SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
+         SUM(game.status = 'completed' AND game.winner_seat IS NOT NULL AND game.winner_seat <> seat.seat) AS losses,
+         COUNT(*) AS games
+       FROM game_seat seat
+       JOIN deck_revision revision ON revision.id = seat.deck_revision_id
+       JOIN deck owner ON owner.id = revision.deck_id AND owner.profile_id = seat.profile_id
+       JOIN game ON game.id = seat.game_id AND game.status IN ('completed', 'drawn')
+       GROUP BY revision.deck_id
+     ) record ON record.deck_id = deck.id
+     WHERE deck.profile_id = ? ORDER BY deck.updated_at DESC`,
+    [profileId],
+  );
+}
+
+export async function getDeck(db: SqlDatabase, deckId: string): Promise<DeckRow | null> {
+  return db.getFirstAsync<DeckRow>('SELECT * FROM deck WHERE id = ?', [deckId]);
+}
+
+/** The fields of a deck that can be changed directly (not its card list). */
+export interface DeckChanges {
+  name?: string;
+  status?: DeckStatus;
+  theorycrafted?: boolean;
+  bracketLevel?: number | null;
+  artwork?: string | null;
+  tags?: string[];
+  colorIdentity?: string[] | null;
+  overview?: string | null;
+  primer?: string | null;
+}
+
+export async function updateDeck(db: SqlDatabase, deckId: string, changes: DeckChanges, ids: Pick<Ids, 'now'> = {}): Promise<void> {
+  const columns: string[] = [];
+  const values: SqlValue[] = [];
+  const set = (column: string, value: SqlValue) => {
+    columns.push(`${column} = ?`);
+    values.push(value);
+  };
+  if (changes.name !== undefined) set('name', cleanDeckName(changes.name));
+  if (changes.status !== undefined) set('status', changes.status);
+  if (changes.theorycrafted !== undefined) set('theorycrafted', changes.theorycrafted ? 1 : 0);
+  if (changes.bracketLevel !== undefined) {
+    const level = changes.bracketLevel;
+    if (level !== null && !(Number.isInteger(level) && level >= 1 && level <= 5)) throw new RangeError('Brackets go from 1 to 5.');
+    set('bracket_level', level);
+  }
+  if (changes.artwork !== undefined) set('artwork', changes.artwork);
+  if (changes.tags !== undefined) set('tags', JSON.stringify([...new Set(changes.tags.map((tag) => tag.trim()).filter(Boolean))]));
+  if (changes.colorIdentity !== undefined) set('color_identity', changes.colorIdentity ? JSON.stringify(changes.colorIdentity) : null);
+  if (changes.overview !== undefined) set('overview', changes.overview);
+  if (changes.primer !== undefined) set('primer', changes.primer);
+  if (columns.length === 0) return;
+  set('updated_at', timestamp({ newId: () => '', now: ids.now }));
+  await db.runAsync(`UPDATE deck SET ${columns.join(', ')} WHERE id = ?`, [...values, deckId]);
+}
+
+/** Deletes a deck with its revisions, entries and card notes. Games that used it keep their seats but lose the link. */
+export async function deleteDeck(db: SqlDatabase, deckId: string): Promise<void> {
+  await db.execAsync('BEGIN;');
+  try {
+    await db.runAsync(
+      'UPDATE game_seat SET deck_revision_id = NULL WHERE deck_revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)',
+      [deckId],
+    );
+    await db.runAsync('DELETE FROM deck_entry WHERE revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)', [deckId]);
+    await db.runAsync('DELETE FROM deck_revision WHERE deck_id = ?', [deckId]);
+    await db.runAsync('DELETE FROM deck_card_annotation WHERE deck_id = ?', [deckId]);
+    await db.runAsync('DELETE FROM deck WHERE id = ?', [deckId]);
+    await db.execAsync('COMMIT;');
+  } catch (error) {
+    await db.execAsync('ROLLBACK;');
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Revisions and the card list
+
+export async function currentRevision(db: SqlDatabase, deckId: string): Promise<DeckRevisionRow | null> {
+  return db.getFirstAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number DESC LIMIT 1', [deckId]);
+}
+
+export async function listRevisions(db: SqlDatabase, deckId: string): Promise<DeckRevisionRow[]> {
+  return db.getAllAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number', [deckId]);
+}
+
+/** Whether a game has been played with this revision, which makes it read-only. */
+export async function isRevisionPlayed(db: SqlDatabase, revisionId: string): Promise<boolean> {
+  const row = await db.getFirstAsync<{ played: number }>(
+    'SELECT EXISTS (SELECT 1 FROM game_seat WHERE deck_revision_id = ?) AS played',
+    [revisionId],
+  );
+  return row?.played === 1;
+}
+
+export async function listEntries(db: SqlDatabase, revisionId: string): Promise<DeckEntryRow[]> {
+  return db.getAllAsync<DeckEntryRow>('SELECT * FROM deck_entry WHERE revision_id = ? ORDER BY section, commander DESC, id', [revisionId]);
+}
+
+/** A change to one card row of a deck's list. */
+export type EntryEdit =
+  | { kind: 'add'; printingId: string; quantity?: number; finish?: DeckEntryRow['finish']; section?: DeckEntryRow['section']; commander?: boolean }
+  | {
+      kind: 'update';
+      entryId: string;
+      changes: Partial<Pick<DeckEntryRow, 'printing_id' | 'quantity' | 'finish' | 'section'>> & { commander?: boolean };
+    }
+  | { kind: 'remove'; entryId: string };
+
+/**
+ * Changes a deck's card list. If the current revision has been played, the
+ * list is first copied into a new revision, and the edits apply to the copy;
+ * entry ids from the old revision are matched to their copies. Returns the
+ * revision that was changed.
+ */
+export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
+  const at = timestamp(ids);
+  await db.execAsync('BEGIN;');
+  try {
+    let revision = await currentRevision(db, deckId);
+    if (!revision) throw new Error('This deck has no revision.');
+    const copies = new Map<string, string>();
+    if (await isRevisionPlayed(db, revision.id)) {
+      const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
+      await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
+        next.id,
+        next.deck_id,
+        next.number,
+        next.created_at,
+      ]);
+      for (const entry of await listEntries(db, revision.id)) {
+        const id = ids.newId();
+        copies.set(entry.id, id);
+        await db.runAsync(
+          'INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [id, next.id, entry.printing_id, entry.quantity, entry.finish, entry.section, entry.commander],
+        );
+      }
+      revision = next;
+    }
+    const entryId = (id: string) => copies.get(id) ?? id;
+    for (const edit of edits) {
+      switch (edit.kind) {
+        case 'add': {
+          const quantity = edit.quantity ?? 1;
+          if (!Number.isSafeInteger(quantity) || quantity < 1) throw new RangeError('A card needs a quantity of at least 1.');
+          await db.runAsync(
+            'INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [ids.newId(), revision.id, edit.printingId, quantity, edit.finish ?? 'nonfoil', edit.section ?? 'main', edit.commander ? 1 : 0],
+          );
+          break;
+        }
+        case 'update': {
+          const { commander, ...rest } = edit.changes;
+          const columns: string[] = [];
+          const values: SqlValue[] = [];
+          for (const [column, value] of Object.entries(rest)) {
+            if (value === undefined) continue;
+            if (column === 'quantity' && (!Number.isSafeInteger(value) || (value as number) < 1)) {
+              throw new RangeError('A card needs a quantity of at least 1.');
+            }
+            columns.push(`${column} = ?`);
+            values.push(value as SqlValue);
+          }
+          if (commander !== undefined) {
+            columns.push('commander = ?');
+            values.push(commander ? 1 : 0);
+          }
+          if (columns.length) {
+            await db.runAsync(`UPDATE deck_entry SET ${columns.join(', ')} WHERE id = ? AND revision_id = ?`, [
+              ...values,
+              entryId(edit.entryId),
+              revision.id,
+            ]);
+          }
+          break;
+        }
+        case 'remove':
+          await db.runAsync('DELETE FROM deck_entry WHERE id = ? AND revision_id = ?', [entryId(edit.entryId), revision.id]);
+          break;
+      }
+    }
+    await db.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
+    await db.execAsync('COMMIT;');
+    return revision;
+  } catch (error) {
+    await db.execAsync('ROLLBACK;');
+    throw error;
+  }
+}
