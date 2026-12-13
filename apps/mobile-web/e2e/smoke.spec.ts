@@ -4,13 +4,13 @@ test('opens the tracker and changes life', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
-  await expect(page.getByText('Turn 1 · Round 1', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
   const life = page.getByLabel('Seat 1 life');
   await expect(life).toHaveText('40');
   await page.getByLabel('Seat 1 lose 1 life').click();
   await expect(life).toHaveText('39');
   await page.getByLabel('Next turn').click();
-  await expect(page.getByText('Turn 2 ·', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round \d, Turn 2 · Seat \d$/);
   expect(errors).toEqual([]);
 });
 
@@ -23,9 +23,11 @@ test('each half of a seat is a tap zone', async ({ page }) => {
   // Tap near the middle of the seat, far from the + hint at the edge.
   await page.mouse.click(box!.x + 10, box!.y + box!.height / 2);
   await expect(life).toHaveText('41');
-  // Long press changes by 10.
-  await page.getByLabel('Seat 2 lose 1 life').click({ delay: 900 });
+  // Holding for a second changes by 10, then by 10 more every half second.
+  await page.getByLabel('Seat 2 lose 1 life').click({ delay: 1200 });
   await expect(life).toHaveText('31');
+  await page.getByLabel('Seat 2 lose 1 life').click({ delay: 1750 });
+  await expect(life).toHaveText('11');
 });
 
 test('holding the center button opens the game menu', async ({ page }) => {
@@ -35,30 +37,65 @@ test('holding the center button opens the game menu', async ({ page }) => {
   const menu = page.getByTestId('game-menu');
   await expect(menu).toBeVisible();
   // Holding did not pass the turn.
-  await expect(page.getByText('Turn 1 ·', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
   for (const label of ['Random', 'Settings', 'Players', 'Extra turn', 'Rewind', 'Reset', 'End game']) {
     await expect(menu.getByRole('button', { name: label, exact: true })).toBeVisible();
   }
   await menu.getByRole('button', { name: 'Extra turn' }).click();
   await expect(menu).toBeHidden();
-  await expect(page.getByText('Turn 2 · Round 1', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round \d, Turn 2 · Seat \d$/);
 
   // Rewind back to turn 1.
   await button.click({ delay: 900 });
   await page.getByTestId('game-menu').getByRole('button', { name: 'Rewind' }).click();
   await page.getByRole('button', { name: 'Previous turn' }).click();
-  await expect(page.getByText('Turn 1 · Round 1', { exact: false })).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
 
   // End game asks to confirm.
   await button.click({ delay: 900 });
   await page.getByTestId('game-menu').getByRole('button', { name: 'End game' }).click();
   await page.getByRole('button', { name: 'Seat 3 won' }).click();
   await page.getByRole('button', { name: 'End game', exact: true }).click();
-  await expect(page.getByText('Game over · Seat 3 won')).toBeVisible();
+  await expect(page.getByTestId('toolbar-status')).toHaveText('Game over · Seat 3 won');
 });
 
 test('opens the on-device database and creates your profile', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
   await expect(page.getByText('Your profile: You')).toBeVisible();
+});
+
+test('commander damage syncs with life and splits for partners', async ({ page }) => {
+  await page.goto('/');
+  // Tapping a circle turns the seat into a commander damage counter.
+  await page.getByLabel('Seat 1 damage from Seat 2', { exact: true }).click();
+  const damage = page.getByLabel('Seat 1 commander damage from Seat 2', { exact: true });
+  await expect(damage).toHaveText('0');
+  const add = page.getByLabel('Seat 1 damage from Seat 2: gain 1 damage');
+  await add.click();
+  await add.click();
+  await expect(damage).toHaveText('2');
+  // Holding changes it by 10, like life.
+  await add.click({ delay: 1200 });
+  await expect(damage).toHaveText('12');
+  await page.getByLabel('Seat 1 damage from Seat 2: lose 1 damage').click();
+  await expect(damage).toHaveText('11');
+  await page.getByRole('button', { name: 'Close commander damage' }).click();
+  await expect(page.getByLabel('Seat 1 damage from Seat 2', { exact: true })).toHaveText('11');
+  await expect(page.getByLabel('Seat 1 life')).toHaveText('29');
+
+  // With Partner on, Seat 2's circle becomes a pill with both commanders' damage,
+  // and the damage screen picks which commander.
+  await page.getByTestId('turn-button').click({ delay: 900 });
+  await page.getByTestId('game-menu').getByRole('button', { name: 'Players' }).click();
+  await page.getByRole('button', { name: 'Seat 2 partner on' }).click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  const pill = page.getByLabel('Seat 1 damage from Seat 2', { exact: true });
+  await expect(pill).toHaveText('110');
+  await pill.click();
+  await page.getByRole('tab', { name: 'Commander 2' }).click();
+  await page.getByLabel('Seat 1 damage from Seat 2 commander 2: gain 1 damage').click();
+  await expect(page.getByLabel('Seat 1 commander damage from Seat 2 commander 2', { exact: true })).toHaveText('1');
+  await page.getByRole('button', { name: 'Close commander damage' }).click();
+  await expect(pill).toHaveText('111');
 });

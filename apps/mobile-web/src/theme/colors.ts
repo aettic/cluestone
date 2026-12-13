@@ -12,6 +12,8 @@ export interface Palette {
   text: string;
   textMuted: string;
   accent: string;
+  /** Cluestone's brand teal (RGB 1, 182, 188): the active toolbar button. Darker in light mode for contrast. */
+  tint: string;
 }
 
 export const palette: Record<'dark' | 'light', Palette> = {
@@ -23,6 +25,7 @@ export const palette: Record<'dark' | 'light', Palette> = {
     text: '#f5f5f5',
     textMuted: '#b5b5ba',
     accent: '#ffffff',
+    tint: '#01b6bc',
   },
   light: {
     background: '#ececee',
@@ -32,6 +35,7 @@ export const palette: Record<'dark' | 'light', Palette> = {
     text: '#1c1c1e',
     textMuted: '#5f5f66',
     accent: '#1c1c1e',
+    tint: '#00868b',
   },
 };
 
@@ -44,6 +48,12 @@ export const seatColorValues: Record<SeatColor, string> = {
   blue: '#2f6fb3',
   purple: '#7146a6',
 };
+
+/** A #rrggbb color with transparency, for see-through surfaces. */
+export function withAlpha(hex: string, alpha: number): string {
+  const value = parseInt(hex.slice(1), 16);
+  return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
+}
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 export const radius = { sm: 8, md: 14, lg: 20 } as const;

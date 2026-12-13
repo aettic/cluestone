@@ -2,15 +2,20 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useToolbarInset } from '@/components/toolbar-inset';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** A scrolling page with a title, centered and width-limited for iPad and web. */
+/**
+ * A scrolling page with a title, centered and width-limited for iPad and web.
+ * It scrolls under the floating toolbar, starting just below it.
+ */
 export function Screen({ title, children }: { title: string; children: ReactNode }) {
   const colors = usePalette();
+  const inset = useToolbarInset();
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.md }]}>
         <View style={styles.content}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}

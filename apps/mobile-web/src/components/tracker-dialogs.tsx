@@ -23,6 +23,11 @@ export interface TrackerSettings {
 
 export const startingLifeChoices = [20, 40, 60] as const;
 
+/** Whether any seat has taken damage from this seat's second commander. */
+function hasPartnerDamage(game: TrackerGame, seat: number): boolean {
+  return game.commanderDamage.some((row) => (row[seat]?.[1] ?? 0) > 0);
+}
+
 function SeatDot({ game, seat }: { game: TrackerGame; seat: number }) {
   return <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />;
 }
@@ -41,10 +46,10 @@ export function RandomDialog({ game, onClose }: { game: TrackerGame; onClose: ()
         <DialogButton label="d20" accessibilityLabel="Roll a twenty-sided die" onPress={() => setResult(`d20: ${rollDie(20)}`)} />
         <DialogButton label="Coin" accessibilityLabel="Flip a coin" onPress={() => setResult(rollDie(2) === 1 ? 'Heads' : 'Tails')} />
       </DialogActions>
-      <DialogButton
-        label="Random player"
-        onPress={() => setResult(`Seat ${players[randomIndex(players.length)]! + 1}`)}
-      />
+      {/* Buttons are sized for a row; on their own in the column they collapse. */}
+      <DialogActions>
+        <DialogButton label="Random player" onPress={() => setResult(`Seat ${players[randomIndex(players.length)]! + 1}`)} />
+      </DialogActions>
       <Result text={result} />
       <DialogActions>
         <DialogButton label="Done" kind="primary" onPress={onClose} />
@@ -107,11 +112,13 @@ export function SettingsDialog({
 export function PlayersDialog({
   game,
   onSetActive,
+  onSetPartner,
   onNewGame,
   onClose,
 }: {
   game: TrackerGame;
   onSetActive: (seat: number) => void;
+  onSetPartner: (seat: number, partner: boolean) => void;
   onNewGame: (seatCount: SeatCount) => void;
   onClose: () => void;
 }) {
@@ -154,6 +161,32 @@ export function PlayersDialog({
               />
             </View>
           ))}
+          <DialogText>Partner commanders</DialogText>
+          <DialogText muted>
+            {"Turn on for a seat with two commanders, so each one's damage is counted separately. It can't be turned off while the second commander has dealt damage."}
+          </DialogText>
+          {turnOrder(game.seatCount).map((seat) => {
+            const locked = game.partner[seat] === true && hasPartnerDamage(game, seat);
+            return (
+              <View key={seat} style={styles.seatRow}>
+                <SeatDot game={game} seat={seat} />
+                <DialogText>Seat {seat + 1}</DialogText>
+                <DialogButton
+                  label="Off"
+                  accessibilityLabel={`Seat ${seat + 1} partner off`}
+                  selected={!game.partner[seat]}
+                  disabled={locked}
+                  onPress={() => onSetPartner(seat, false)}
+                />
+                <DialogButton
+                  label="On"
+                  accessibilityLabel={`Seat ${seat + 1} partner on`}
+                  selected={game.partner[seat] === true}
+                  onPress={() => onSetPartner(seat, true)}
+                />
+              </View>
+            );
+          })}
         </>
       )}
       <DialogActions>
