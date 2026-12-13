@@ -1,0 +1,113 @@
+import type { ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/**
+ * A centered dialog over a dimmed backdrop. Tapping the backdrop or pressing
+ * Escape (web) or Back (Android) closes it.
+ */
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const colors = usePalette();
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable accessibilityLabel="Close" accessibilityRole="button" style={styles.backdrop} onPress={onClose}>
+        {/* Stop taps inside the panel from reaching the backdrop. */}
+        <Pressable
+          aria-modal
+          role="dialog"
+          aria-label={title}
+          onPress={() => undefined}
+          style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+            {title}
+          </Text>
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
+/** A row of buttons, laid out evenly. */
+export function DialogActions({ children }: { children: ReactNode }) {
+  return <View style={styles.actions}>{children}</View>;
+}
+
+export function DialogButton({
+  label,
+  onPress,
+  kind = 'normal',
+  selected,
+  disabled,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  kind?: 'normal' | 'primary' | 'warning';
+  selected?: boolean;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const colors = usePalette();
+  const fill = kind === 'warning' ? '#b3362f' : kind === 'primary' || selected ? colors.accent : colors.surfaceRaised;
+  const text = kind === 'warning' ? '#fff' : kind === 'primary' || selected ? colors.background : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={{ disabled, selected }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        { backgroundColor: fill, borderColor: colors.border },
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}>
+      <Text style={[styles.buttonText, { color: text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function DialogText({ children, muted }: { children: ReactNode; muted?: boolean }) {
+  const colors = usePalette();
+  return <Text style={[styles.text, { color: muted ? colors.textMuted : colors.text }]}>{children}</Text>;
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    cursor: 'auto',
+  },
+  panel: {
+    width: '100%',
+    maxWidth: 440,
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.lg,
+    gap: spacing.md,
+    cursor: 'auto',
+  },
+  title: { fontSize: 20, fontWeight: '700' },
+  text: { fontSize: 16, lineHeight: 22 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  button: {
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 64,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  buttonText: { fontSize: 16, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.4 },
+});
