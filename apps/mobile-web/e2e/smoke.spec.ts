@@ -14,6 +14,20 @@ test('opens the tracker and changes life', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('each half of a seat is a tap zone', async ({ page }) => {
+  await page.goto('/');
+  const life = page.getByLabel('Seat 2 life');
+  await expect(life).toHaveText('40');
+  const plus = page.getByLabel('Seat 2 gain 1 life');
+  const box = await plus.boundingBox();
+  // Tap near the middle of the seat, far from the + hint at the edge.
+  await page.mouse.click(box!.x + 10, box!.y + box!.height / 2);
+  await expect(life).toHaveText('41');
+  // Long press changes by 10.
+  await page.getByLabel('Seat 2 lose 1 life').click({ delay: 900 });
+  await expect(life).toHaveText('31');
+});
+
 test('opens the on-device database and creates your profile', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
