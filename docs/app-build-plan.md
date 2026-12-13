@@ -1,9 +1,22 @@
-# App Build Plan (Draft)
+# App Build Plan
 
-**Status:** Draft. The app framework (React Native with Expo, ADR-001) was confirmed on 2026-12-12. Sync through Supabase with PowerSync, with accounts needed only for sync, was confirmed on 2026-12-13. The scope depends on the [open questions](obsidian-plugin/open-questions.md).
-**Targets:** iPhone and iPad (App Store), and a web app. Android later.
+**Status:** Proposed. Framework (React Native with Expo, ADR-001) confirmed 2026-12-12. Sync through Supabase with PowerSync, and accounts only for sync, confirmed 2026-12-13. Scope follows the decisions in [open questions](obsidian-plugin/open-questions.md), made 2026-12-13.
+**Targets:** iPhone and iPad (App Store), and a web app. Android someday.
 
-## Recommended foundations
+## First release (MVP) scope
+
+**In:**
+
+* Tracker with life and commander damage only (sync with life on by default), Previous Turn and Rewind, extra turns, eliminations, random starting player plus "make this the active player", fixed color palette, dice.
+* Deck library with exact printings, statuses and roles (built-in and custom), maybeboard and tokens, legality warnings, deck stats, and **deck revisions**.
+* Opponent decks as lightweight shortcuts (friend's name, deck name, commander, art).
+* Shared game records with seats, journals, history and replay, and win rates with sample sizes.
+* Import from the Obsidian plugin.
+* Optional sign-in and sync.
+
+**Out (later):** playtest mode, poison and other counters, custom seat colors, structured per-card observations, the Analysis timeline, Android.
+
+## Foundations
 
 | Area | Recommendation | Why |
 | --- | --- | --- |
@@ -34,14 +47,14 @@ The `domain` package is where the plugin's `life-game.ts`, `deck-stats.ts`, `com
 Each milestone ends with something usable on a real device through TestFlight and on the web.
 
 1. **Foundations.** Repository layout, CI, Expo app shell with navigation and theming, SQLite schema with migrations, `domain` package with the plugin's tracker and stats logic ported and tested.
-2. **Tracker.** 2 to 6 seats, life, commander damage with sync, turn and round, extra turns, eliminations, alternate win, draw and abandon, Previous Turn and Rewind, dice and random player, pause and resume. Laid out for iPhone and iPad, landscape and portrait. This is the feature most likely to be used every week, so it ships first.
-3. **Decks.** Profiles and guest profiles, deck library with status and tags, Scryfall search and printings, import and export, commanders, maybeboard and tokens, card statuses and roles, legality warnings, deck stats. Deck revisions are created automatically when a deck changes between games.
-4. **Games and history.** Games linked to deck revisions and seats, end-of-game journal, game history, replay, deck records and win rates with sample sizes.
+2. **Tracker.** 2 to 6 seats, life and commander damage (synced to life by default, can be turned off), turn and round, extra turns, Previous Turn and Rewind (review an earlier turn before restoring it), dice, random starting player, and "make this the active player" without changing the turn count. A seat greys out when its life reaches 0 or below; holding the player's name button marks them eliminated and skips their turns. The game ends when one or no players remain, or from End game, with winner, draw or abandon. Pause and resume. Laid out for iPhone and iPad, landscape and portrait. This is the feature most likely to be used every week, so it ships first.
+3. **Decks.** Your profile, opponent decks (lightweight: friend's name, deck, commander, art), deck library with status and tags, Scryfall search and printings, import and export, commanders, maybeboard and tokens, card statuses and roles, legality warnings, deck stats. Deck revisions are created automatically when a deck changes between games.
+4. **Games and history.** One shared game record per game, owned by every account linked to a seat in it; games linked to deck revisions and seats, end-of-game journal, game history, replay, deck records and win rates with sample sizes.
 5. **Plugin import.** Import a Cluestone Obsidian vault folder (decks, card notes, opponent decks, game journals and tracker history), with a report of anything it could not read.
-6. **Sync and accounts.** Sign in, sync across devices, backups and data export, account deletion.
-7. **Analysis.** Timeline of revisions, games, milestones and notes; filters; per-card observations.
-8. **App Store release.** Privacy policy and labels, App Store listing and screenshots, accessibility review, beta with a play group.
-9. **Later:** playtest mode, Android, sharing a game across devices at the table.
+6. **Sync and accounts.** Sign in, sync across devices, linking an opponent deck to a real deck on a friend's account (which gives them the shared game records), backups and data export, account deletion.
+7. **App Store release.** Privacy policy and labels, App Store listing and screenshots, accessibility review, beta with a play group.
+8. **Analysis (after MVP).** Timeline of revisions, games, milestones and notes; filters; per-card observations.
+9. **Later:** playtest mode, more tracked values (poison, experience, energy and beyond), custom seat colors, dated per-card notes, Android, sharing a live game across devices at the table.
 
 ## Things to check before release
 
@@ -53,4 +66,5 @@ Each milestone ends with something usable on a real device through TestFlight an
 ## Open choices
 
 * Whether a game can be shared live across several devices at the same table, or is always run from one device.
-* How much of playtest mode to bring over, and when.
+* The statistics policies flagged in [stats.md](stats.md): whether average mana value includes commanders, how the colorless filter behaves, and whether to show placement.
+* Should a seat also grey out at 21 commander damage from one source, the same as at 0 life?

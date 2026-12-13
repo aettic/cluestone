@@ -139,7 +139,7 @@ Cluestone is not intended to be:
 
 * A replacement for playing Magic in person.
 * A comprehensive rules engine.
-* A digital tabletop.
+* A multiplayer digital tabletop. (A solo playtest mode is planned for after the first release.)
 * A marketplace.
 * A social media platform.
 * A general-purpose Magic application supporting every format.

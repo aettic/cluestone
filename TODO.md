@@ -11,5 +11,5 @@
 
 ## Documentation
 - [ ] Finish Data modeling
-- [ ] Settle the design vs plugin questions in docs/obsidian-plugin/open-questions.md
+- [x] Settle the design vs plugin questions in docs/obsidian-plugin/open-questions.md
 - [ ] Update decks.md, cards.md, game.md, player.md and notes.md once those are settled
