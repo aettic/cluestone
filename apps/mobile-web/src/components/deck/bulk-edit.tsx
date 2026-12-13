@@ -75,7 +75,7 @@ export function SelectionBar({
         accessibilityLabel="Stop selecting"
         onPress={onDone}
         hitSlop={8}
-        style={({ hovered }: { hovered?: boolean }) => [styles.close, hovered && { backgroundColor: colors.surfaceRaised }]}>
+        style={(state) => [styles.close, (state as { hovered?: boolean }).hovered && { backgroundColor: colors.surfaceRaised }]}>
         <X size={20} color={colors.text} />
       </Pressable>
     </View>

@@ -462,7 +462,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 6,
     borderTopColor: 'transparent',
   },
-  noSelect: { userSelect: 'none' },
+  noSelect: { userSelect: 'none' } as object,
   selectedMark: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3 },
   selectedTick: {
     position: 'absolute',
