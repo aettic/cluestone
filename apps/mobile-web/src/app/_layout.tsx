@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 
 import { DatabaseProvider } from '@/data/database';
+import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { hoverCss } from '@/components/hover';
@@ -47,15 +48,17 @@ export default function RootLayout() {
   };
   return (
     <ThemeProvider value={theme}>
-      <Suspense fallback={<Loading background={colors.background} />}>
-        <DatabaseProvider>
-          <AppSettingsProvider>
-            <CustomStatusesProvider>
-              <Stack screenOptions={{ headerShown: false }} />
-            </CustomStatusesProvider>
-          </AppSettingsProvider>
-        </DatabaseProvider>
-      </Suspense>
+      <DatabaseErrorBoundary>
+        <Suspense fallback={<Loading background={colors.background} />}>
+          <DatabaseProvider>
+            <AppSettingsProvider>
+              <CustomStatusesProvider>
+                <Stack screenOptions={{ headerShown: false }} />
+              </CustomStatusesProvider>
+            </AppSettingsProvider>
+          </DatabaseProvider>
+        </Suspense>
+      </DatabaseErrorBoundary>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
     </ThemeProvider>
   );

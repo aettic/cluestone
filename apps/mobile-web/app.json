@@ -41,6 +41,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a883286e-52cf-4fcf-aa7f-e6ca97470118"
+      }
+    },
+    "owner": "cluestone"
   }
 }
