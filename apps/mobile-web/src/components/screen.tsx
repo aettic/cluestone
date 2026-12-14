@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
   content: { width: '100%', gap: spacing.md },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  title: { fontSize: 32, fontWeight: '700' },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   body: { fontSize: 16, lineHeight: 22 },
 });

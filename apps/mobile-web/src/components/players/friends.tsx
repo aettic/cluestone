@@ -349,7 +349,7 @@ const tileWidth = 156;
 
 const styles = StyleSheet.create({
   friend: { gap: spacing.sm },
-  friendName: { fontSize: 14, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  friendName: { fontSize: 14, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   tile: { width: tileWidth, height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   newTile: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderStyle: 'dashed', borderWidth: 2 },

@@ -67,7 +67,9 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
   await page.getByLabel('Your notes').fill('Seat 3 drew every card.');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.goto('/games');
+  await expect(page.getByRole('dialog', { name: 'Game over' })).toBeHidden();
+  // In-app navigation, as a person would: a reload could cut off the notes' save.
+  await page.getByRole('tab', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /Seat 3 won$/ }).click();
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
   await expect(page.getByLabel('Your notes')).toHaveValue('Seat 3 drew every card.');
