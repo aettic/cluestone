@@ -1,0 +1,109 @@
+import { type SpotlightEntry, getCards, listSpotlightCards } from '@cluestone/db';
+import { type PrintedCard, pickSpotlight } from '@cluestone/domain';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { ExternalLink, Shuffle } from 'lucide-react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { ArtistCredit, CardRules } from '@/components/card-text';
+import { useSelfProfileId } from '@/data/profile';
+import { useQuery } from '@/data/use-query';
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/**
+ * A random card from your decks, with its art, rules and artist, as in the
+ * plugin. The art and the deck link open the deck with the card highlighted.
+ * Basic lands and staples are left out (isSpotlightCard).
+ */
+export function CardSpotlight() {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const colors = usePalette();
+  const profileId = useSelfProfileId();
+  // The first card is picked at random once; Shuffle picks another.
+  const [seed] = useState(Math.random);
+  const [picked, setPicked] = useState<number>();
+
+  const { data: pool } = useQuery(async () => (profileId ? listSpotlightCards(db, profileId) : undefined), `spotlight ${profileId ?? ''}`);
+  const index = pool && pool.length > 0 ? (picked !== undefined && picked < pool.length ? picked : Math.floor(seed * pool.length)) : -1;
+  const entry = pool?.[index];
+  const { data: printing } = useQuery(
+    async () => (entry ? (await getCards(db, [entry.printing_id])).get(entry.printing_id) : undefined),
+    `spotlight card ${entry?.entry_id ?? ''}`,
+  );
+
+  if (!pool || pool.length === 0) return null;
+  const openInDeck = (entry: SpotlightEntry) => router.push(`/decks/${entry.deck_id}?card=${entry.entry_id}`);
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+          Card spotlight
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Show another card"
+          disabled={pool.length < 2}
+          onPress={() => setPicked(pickSpotlight(pool.length, index))}
+          style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
+          <Shuffle size={18} color={colors.textMuted} />
+        </Pressable>
+      </View>
+      {entry && printing?.id === entry.printing_id && <SpotlightCard entry={entry} printing={printing} onOpen={() => openInDeck(entry)} />}
+    </View>
+  );
+}
+
+function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; printing: PrintedCard; onOpen: () => void }) {
+  const colors = usePalette();
+  return (
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Show ${printing.name} in ${entry.deck_name}`}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.art, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
+        {printing.artCrop && (
+          <Image source={{ uri: printing.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        )}
+      </Pressable>
+      <CardRules name={printing.name} oracleText={printing.oracleText} />
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={`Open ${entry.deck_name} at ${printing.name}`}
+          onPress={onOpen}
+          style={({ pressed }) => [styles.deckLink, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
+          <ExternalLink size={15} color={colors.textMuted} />
+          <Text style={[styles.deckName, { color: colors.text }]}>{entry.deck_name}</Text>
+        </Pressable>
+        <ArtistCredit artist={printing.artist} />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: spacing.sm, marginTop: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heading: { fontSize: 22, fontWeight: '700' },
+  shuffle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.75 },
+  card: { gap: spacing.sm },
+  art: { width: '100%', aspectRatio: 1.6, borderRadius: radius.md, overflow: 'hidden' },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
+  deckLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  deckName: { fontSize: 14, fontWeight: '600' },
+});

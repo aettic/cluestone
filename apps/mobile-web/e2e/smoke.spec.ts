@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('opens the tracker and changes life', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/');
+  await page.goto('/tracker');
   await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
   const life = page.getByLabel('Seat 1 life');
   await expect(life).toHaveText('40');
@@ -15,7 +15,7 @@ test('opens the tracker and changes life', async ({ page }) => {
 });
 
 test('each half of a seat is a tap zone', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/tracker');
   const life = page.getByLabel('Seat 2 life');
   await expect(life).toHaveText('40');
   const plus = page.getByLabel('Seat 2 gain 1 life');
@@ -31,7 +31,7 @@ test('each half of a seat is a tap zone', async ({ page }) => {
 });
 
 test('holding the center button opens the game menu', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/tracker');
   const button = page.getByTestId('turn-button');
   await button.click({ delay: 900 });
   const menu = page.getByTestId('game-menu');
@@ -96,7 +96,7 @@ test('opens the on-device database and creates your profile (shown as Your name)
 });
 
 test('commander damage syncs with life and splits for partners', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/tracker');
   // Tapping a circle turns the seat into a commander damage counter.
   await page.getByLabel('Seat 1 damage from Seat 2', { exact: true }).click();
   const damage = page.getByLabel('Seat 1 commander damage from Seat 2', { exact: true });
@@ -146,11 +146,23 @@ test('imports games from an Obsidian vault folder', async ({ page }) => {
 });
 
 test('a seat’s name picks its player, and the ended game is saved with them', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/tracker');
   await page.getByRole('button', { name: 'Choose who sits in seat 2' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await expect(page.getByTestId('seat-2').getByText('You', { exact: true })).toBeVisible();
   await page.goto('/games');
   await expect(page.getByText('No games yet.')).toBeVisible();
+});
+
+test('the home page leads to the rest of the app', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'CLUESTONE' })).toBeVisible();
+  for (const label of ['Decks gallery', 'Games', 'Life tracker', 'Settings']) {
+    await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
+  }
+  await page.getByRole('button', { name: 'Life tracker', exact: true }).click();
+  await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
+  await page.getByRole('tab', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'CLUESTONE' })).toBeVisible();
 });

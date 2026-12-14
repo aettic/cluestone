@@ -10,6 +10,7 @@ import {
   listDecks,
   listEntries,
   listRevisions,
+  listSpotlightCards,
   migrate,
   saveCards,
   updateDeck,
@@ -77,6 +78,45 @@ describe('decks', () => {
     expect(await listDecks(db, profileId)).toMatchObject([{ commander_names: 'Shilgengar, Sire of Famine', wins: 0, losses: 0, games: 0 }]);
     await playWith(deck.id);
     expect(await listDecks(db, profileId)).toMatchObject([{ wins: 1, losses: 0, games: 1 }]);
+  });
+
+  it('lists spotlight cards from current lists, without basics, staples or archived decks', async () => {
+    const card = (id: string, name: string, typeLine: string) => ({
+      id,
+      oracleId: `o-${id}`,
+      name,
+      typeLine,
+      colors: [],
+      colorIdentity: [],
+      gameChanger: false,
+      set: 'mh3',
+      collectorNumber: '1',
+      language: 'en',
+      finishes: ['nonfoil' as const],
+      promoTypes: [],
+      images: [],
+    });
+    await saveCards(db, [
+      card('maniac', 'Laboratory Maniac', 'Creature — Human Wizard'),
+      card('forest', 'Forest', 'Basic Land — Forest'),
+      card('sol', 'Sol Ring', 'Artifact'),
+      card('frog', 'Amphibian Downpour', 'Instant'),
+    ]);
+    const deck = await createDeck(db, profileId, 'Fool', ids);
+    await editDeckList(
+      db,
+      deck.id,
+      [
+        { kind: 'add', printingId: 'maniac' },
+        { kind: 'add', printingId: 'forest', quantity: 10 },
+        { kind: 'add', printingId: 'sol' },
+      ],
+      ids,
+    );
+    const old = await createDeck(db, profileId, 'Old', ids);
+    await editDeckList(db, old.id, [{ kind: 'add', printingId: 'frog' }], ids);
+    await updateDeck(db, old.id, { status: 'archived' });
+    expect(await listSpotlightCards(db, profileId)).toMatchObject([{ name: 'Laboratory Maniac', deck_id: deck.id, deck_name: 'Fool' }]);
   });
 
   it('refuses empty and overlong names', async () => {

@@ -1,3 +1,5 @@
+import { isSpotlightCard } from '@cluestone/domain';
+
 import type { SqlDatabase, SqlValue } from './migrate';
 import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
 
@@ -318,4 +320,43 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     await db.execAsync('ROLLBACK;');
     throw error;
   }
+}
+
+/** A card in one of your decks' current lists, for the home page's Card spotlight. */
+export interface SpotlightEntry {
+  entry_id: string;
+  printing_id: string;
+  deck_id: string;
+  deck_name: string;
+  name: string;
+}
+
+/**
+ * The main-deck cards (commanders included) in the current list of each of a
+ * player's decks, one entry per card name, except basic lands and staples
+ * (isSpotlightCard). Archived decks are left out.
+ */
+export async function listSpotlightCards(db: SqlDatabase, profileId: string): Promise<SpotlightEntry[]> {
+  const rows = await db.getAllAsync<SpotlightEntry & { type_line: string | null }>(
+    `SELECT entry.id AS entry_id, entry.printing_id, deck.id AS deck_id, deck.name AS deck_name,
+       oracle_card.name, oracle_card.type_line
+     FROM deck
+     JOIN deck_revision revision ON revision.deck_id = deck.id
+       AND revision.number = (SELECT MAX(number) FROM deck_revision latest WHERE latest.deck_id = deck.id)
+     JOIN deck_entry entry ON entry.revision_id = revision.id AND entry.section = 'main'
+     JOIN card_printing ON card_printing.id = entry.printing_id
+     JOIN oracle_card ON oracle_card.id = card_printing.oracle_id
+     WHERE deck.profile_id = ? AND deck.status <> 'archived'
+     ORDER BY deck.name COLLATE NOCASE, entry.id`,
+    [profileId],
+  );
+  const seen = new Set<string>();
+  const cards: SpotlightEntry[] = [];
+  for (const { type_line: typeLine, ...row } of rows) {
+    const key = row.name.toLowerCase();
+    if (seen.has(key) || !isSpotlightCard({ name: row.name, typeLine })) continue;
+    seen.add(key);
+    cards.push(row);
+  }
+  return cards;
 }

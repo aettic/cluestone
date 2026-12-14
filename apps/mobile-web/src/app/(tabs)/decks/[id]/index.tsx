@@ -26,7 +26,7 @@ import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } f
 import { CardDialog } from '@/components/deck/card-dialog';
 import { CardLabels } from '@/components/deck/card-labels';
 import { useCardPreview } from '@/components/deck/card-preview';
-import { type CardView, DeckCards, cardViews, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
+import { type CardView, DeckCards, cardElementPrefix, cardViews, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
 import {
   type CardFilter,
   DeckSettingsDialog,
@@ -67,7 +67,8 @@ const sidebarWidth = 340;
  * Option or Alt over one to see it larger.
  */
 export default function DeckScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `card`: an entry to scroll to and highlight for a moment, as from the home page's Card spotlight.
+  const { id, card: spotlit } = useLocalSearchParams<{ id: string; card?: string }>();
   const db = useSQLiteContext();
   const router = useRouter();
   const colors = usePalette();
@@ -88,6 +89,23 @@ export default function DeckScreen() {
   }, [entries, deckCards]);
   const identity = useMemo(() => readColorIdentity(data?.deck?.color_identity ?? null), [data]);
   const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
+
+  const [fadedFor, setFadedFor] = useState<string>();
+  const highlighted = spotlit && spotlit !== fadedFor ? spotlit : undefined;
+  const highlightFound = highlighted !== undefined && entries.some((entry) => entry.id === highlighted);
+  useEffect(() => {
+    if (!highlightFound || !highlighted) return;
+    // Once the cards are laid out, bring the card into the middle of the page (web).
+    const scroll = setTimeout(() => {
+      if (typeof document === 'undefined') return;
+      document.getElementById(cardElementPrefix + highlighted)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 250);
+    const fade = setTimeout(() => setFadedFor(highlighted), 3500);
+    return () => {
+      clearTimeout(scroll);
+      clearTimeout(fade);
+    };
+  }, [highlightFound, highlighted]);
 
   const [view, setView] = useState<CardView>('grid');
   const [filter, setFilter] = useState<CardFilter>(noFilter);
@@ -271,6 +289,7 @@ export default function DeckScreen() {
                     onOpen={(entry) => setOpenEntry(entry.id)}
                     onHover={setHovered}
                     selected={selectedIds}
+                    highlighted={highlighted}
                     selecting={choosing}
                     onSelect={toggleSelected}
                     onDragBegin={(additive) => {

@@ -107,6 +107,8 @@ interface ViewProps {
   selecting: boolean;
   /** Adds a card to the selection, or takes it out. */
   onSelect: (entry: ListEntry) => void;
+  /** A card to point out for a moment, by entry id, as from the Card spotlight. */
+  highlighted?: string;
 }
 
 /** Where drag-select finds each card on the page (web). */
@@ -129,6 +131,24 @@ function pressProps(entry: ListEntry, { selecting, onSelect, onOpen }: Pick<View
 }
 
 /** A teal outline and tick over a selected card image. */
+/** A glowing ring round a card that was just pointed to. */
+function HighlightMark({ width }: { width: number }) {
+  const colors = usePalette();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.highlightMark,
+        {
+          borderColor: colors.tint,
+          borderRadius: width * 0.055 + 4,
+          boxShadow: `0 0 18px 4px ${withAlpha(colors.tint, 0.7)}`,
+        },
+      ]}
+    />
+  );
+}
+
 function SelectedMark({ width }: { width: number }) {
   const colors = usePalette();
   return (
@@ -283,7 +303,7 @@ function Badge({ quantity }: { quantity: number }) {
 /** How much of each covered card shows in a stack: about its title line. */
 const stripShare = 0.13;
 
-function DeckStacks({ entries, cardWidth, onHover, selected, ...press }: ViewProps) {
+function DeckStacks({ entries, cardWidth, onHover, selected, highlighted, ...press }: ViewProps) {
   const height = (cardWidth * 680) / 488;
   return (
     <View style={[styles.columns, { gap: cardGap }]}>
@@ -306,6 +326,7 @@ function DeckStacks({ entries, cardWidth, onHover, selected, ...press }: ViewPro
                 <StatusTabs entry={entry} />
                 <Badge quantity={entry.quantity} />
                 {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
               </Pressable>
             );
           })}
@@ -315,7 +336,7 @@ function DeckStacks({ entries, cardWidth, onHover, selected, ...press }: ViewPro
   );
 }
 
-function DeckGrid({ entries, cardWidth, onHover, selected, ...press }: ViewProps) {
+function DeckGrid({ entries, cardWidth, onHover, selected, highlighted, ...press }: ViewProps) {
   return (
     <View style={styles.gridGroups}>
       {groupEntries(entries).map((group) => (
@@ -338,6 +359,7 @@ function DeckGrid({ entries, cardWidth, onHover, selected, ...press }: ViewProps
                 <StatusTabs entry={entry} />
                 <Badge quantity={entry.quantity} />
                 {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
               </Pressable>
             ))}
           </View>
@@ -347,7 +369,7 @@ function DeckGrid({ entries, cardWidth, onHover, selected, ...press }: ViewProps
   );
 }
 
-function DeckList({ entries, onHover, selected, ...press }: ViewProps) {
+function DeckList({ entries, onHover, selected, highlighted, ...press }: ViewProps) {
   const colors = usePalette();
   const deckCards = entries.map((entry) => [entry, toDeckCard(entry)] as const);
   const warnings = commanderWarnings(deckCards.map(([, card]) => card));
@@ -372,6 +394,7 @@ function DeckList({ entries, onHover, selected, ...press }: ViewProps) {
                     backgroundColor: colors.surfaceRaised,
                   },
                   selected.has(entry.id) && { backgroundColor: withAlpha(colors.tint, 0.3) },
+                  highlighted === entry.id && { backgroundColor: withAlpha(colors.tint, 0.45) },
                 ]}>
                 <Text style={[styles.quantity, { color: colors.textMuted }]}>{entry.quantity}</Text>
                 <Text numberOfLines={1} style={[styles.name, { color: entry.card ? colors.text : colors.textMuted }]}>
@@ -463,6 +486,7 @@ const styles = StyleSheet.create({
     borderTopColor: 'transparent',
   },
   noSelect: { userSelect: 'none' } as object,
+  highlightMark: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 3 },
   selectedMark: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3 },
   selectedTick: {
     position: 'absolute',
