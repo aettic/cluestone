@@ -59,6 +59,7 @@ import {
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
 import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
+import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
@@ -291,19 +292,22 @@ export default function DeckScreen() {
   const StatusIcon = status ? statusIcons[status] : undefined;
   // The page's own width less its padding, for sizing commanders on a phone.
   const pageWidth = Math.min(width, 1800) - spacing.md * 2;
-  const commanderWidth = Math.min(320, cardWidthFor(pageWidth));
+  // Beside the stats the commander is a little smaller, so more of the stats fit beside it.
+  const commanderWidth = beside ? Math.min(250, Math.floor(pageWidth * 0.3)) : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
-    <CommanderPane commanders={commanders} width={commanderWidth} onOpen={(entry) => setOpenEntry(entry.id)} />
+    <CommanderPane commanders={commanders} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
+  // Beside the commander, the stats are compact and the overview moves under the commander.
   const deckStats = deck && (
     <DeckStats
       cards={deckCards}
       identity={identity}
       roleIndex={roleIndex}
-      overview={deck.overview}
+      overview={beside ? null : deck.overview}
       filter={filter}
       onFilter={setFilter}
-      games={<DeckGames deckId={id} onLogGame={logGame} />}
+      compact={beside}
+      games={<DeckGames deckId={id} compact={beside} onLogGame={logGame} />}
     />
   );
 
@@ -361,7 +365,14 @@ export default function DeckScreen() {
                 {!wide && !beside && commanderPane}
                 {beside && (
                   <View style={styles.besideRow}>
-                    <View style={{ width: commanderWidth }}>{commanderPane}</View>
+                    <View style={[styles.besideCommander, { width: commanderWidth }]}>
+                      {commanderPane}
+                      {!!deck.overview && (
+                        <FoldSection title="Overview" compact>
+                          <Text style={[styles.besideOverview, { color: colors.text }]}>{deck.overview}</Text>
+                        </FoldSection>
+                      )}
+                    </View>
                     <View style={styles.besideStats}>{deckStats}</View>
                   </View>
                 )}
@@ -650,7 +661,9 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
   main: { gap: spacing.lg },
   besideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  besideCommander: { gap: spacing.md },
   besideStats: { flex: 1, minWidth: 0 },
+  besideOverview: { fontSize: 13, lineHeight: 18 },
   aside: {
     flexGrow: 0,
     flexShrink: 0,

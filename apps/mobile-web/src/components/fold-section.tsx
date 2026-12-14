@@ -9,16 +9,19 @@ import { usePalette } from '@/theme/use-palette';
  * A sidebar section whose heading folds it away: tap the heading (with its
  * chevron) to hide or show what's under it. Open unless `startOpen` is false.
  * A count, when given, sits at the right of the heading over a rule.
+ * `compact` uses a smaller heading and less space, for the deck page on a small phone.
  */
 export function FoldSection({
   title,
   count,
   startOpen = true,
+  compact,
   children,
 }: {
   title: string;
   count?: number | string;
   startOpen?: boolean;
+  compact?: boolean;
   children: ReactNode;
 }) {
   const colors = usePalette();
@@ -26,18 +29,18 @@ export function FoldSection({
   const Chevron = open ? ChevronDown : ChevronRight;
   const ruled = count !== undefined;
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, compact && styles.compactSection]}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         accessibilityLabel={title}
         onPress={() => setOpen(!open)}
         style={[styles.heading, ruled && [styles.ruled, { borderColor: colors.border }]]}>
-        <Chevron size={20} color={colors.textMuted} />
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        <Chevron size={compact ? 16 : 20} color={colors.textMuted} />
+        <Text accessibilityRole="header" style={[styles.title, compact && styles.compactTitle, { color: colors.text }]}>
           {title}
         </Text>
-        {ruled && <Text style={[styles.count, { color: colors.textMuted }]}>{count}</Text>}
+        {ruled && <Text style={[styles.count, compact && styles.compactCount, { color: colors.textMuted }]}>{count}</Text>}
       </Pressable>
       {open && children}
     </View>
@@ -58,4 +61,7 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, fontSize: 20, fontWeight: '700' },
   count: { fontSize: 17, fontWeight: '600' },
+  compactSection: { gap: 6 },
+  compactTitle: { fontSize: 16 },
+  compactCount: { fontSize: 14 },
 });
