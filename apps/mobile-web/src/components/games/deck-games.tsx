@@ -9,6 +9,7 @@ import { GameTile } from '@/components/games/game-tile';
 import { describeWinRate, loadSeatArt, lossColor, winColor } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
+import { FoldSection } from '@/components/fold-section';
 import { usePalette } from '@/theme/use-palette';
 
 /** How many of a deck's games its page lists. */
@@ -29,11 +30,7 @@ export function DeckGames({ deckId, onLogGame }: { deckId: string; onLogGame: ()
   }, `deck-games-${deckId}`);
 
   return (
-    <View style={styles.section}>
-      <View style={[styles.heading, { borderColor: colors.border }]}>
-        <Text style={[styles.headingText, { color: colors.text }]}>Games</Text>
-        <Text style={[styles.headingCount, { color: colors.textMuted }]}>{data?.record.played ?? ''}</Text>
-      </View>
+    <FoldSection title="Games" count={data?.record.played ?? ''}>
       {data && data.record.played === 0 && (
         <Text style={{ color: colors.textMuted }}>No games yet. Choose this deck for your seat in the tracker, or log a game.</Text>
       )}
@@ -68,21 +65,11 @@ export function DeckGames({ deckId, onLogGame }: { deckId: string; onLogGame: ()
         <Chip label="Log game" onPress={onLogGame} />
         {data && data.games.length > 0 && <Chip label="All games" onPress={() => router.push('/games')} />}
       </View>
-    </View>
+    </FoldSection>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.sm },
-  heading: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: spacing.xs,
-  },
-  headingText: { fontSize: 20, fontWeight: '700' },
-  headingCount: { fontSize: 17, fontWeight: '600' },
   counts: { flexDirection: 'row', gap: spacing.md },
   count: { fontSize: 18, fontWeight: '700' },
   revision: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },

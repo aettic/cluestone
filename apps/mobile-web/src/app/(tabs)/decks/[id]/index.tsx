@@ -367,9 +367,9 @@ export default function DeckScreen() {
                     overview={deck.overview}
                     filter={filter}
                     onFilter={setFilter}
+                    games={<DeckGames deckId={id} onLogGame={logGame} />}
                   />
                 )}
-                {!wide && <DeckGames deckId={id} onLogGame={logGame} />}
               </View>
             )}
           </View>
@@ -387,8 +387,8 @@ export default function DeckScreen() {
               overview={deck.overview}
               filter={filter}
               onFilter={setFilter}
+              games={<DeckGames deckId={id} onLogGame={logGame} />}
             />
-            <DeckGames deckId={id} onLogGame={logGame} />
           </ScrollView>
         )}
       </View>
