@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -73,10 +74,13 @@ export function DialogButton({
   selected,
   disabled,
   accessibilityLabel,
+  icon: Icon,
 }: {
   label: string;
   onPress: () => void;
   kind?: 'normal' | 'primary' | 'warning';
+  /** Shown before the label. */
+  icon?: LucideIcon;
   selected?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -97,6 +101,7 @@ export function DialogButton({
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}>
+      {Icon && <Icon size={18} color={text} />}
       <Text style={[styles.buttonText, { color: text }]}>{label}</Text>
     </Pressable>
   );
@@ -137,7 +142,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 64,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingVertical: 12,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,

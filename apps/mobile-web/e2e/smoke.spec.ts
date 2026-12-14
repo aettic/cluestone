@@ -59,12 +59,17 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await expect(page.getByTestId('toolbar-status')).toHaveText('Game over · Seat 3 won');
 
   // Then straight on to who played what, and notes; the game goes into the history.
-  await page.getByRole('button', { name: 'Choose the player and deck for seat 1' }).click();
+  await expect(page.getByLabel('Result: Seat 3 won')).toBeVisible();
+  await page.getByRole('button', { name: /^Seat 1: .*Choose the player and deck$/ }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
+  // Now that you're seated, the result is yours.
+  await expect(page.getByLabel('Result: Loss')).toBeVisible();
   await page.getByLabel('Your notes').fill('Seat 3 drew every card.');
-  await page.getByRole('button', { name: 'See in Games' }).click();
-  await expect(page.getByText('Seat 3 won')).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.goto('/games');
+  await page.getByRole('button', { name: /Seat 3 won$/ }).click();
+  await expect(page.getByLabel('Result: Loss')).toBeVisible();
   await expect(page.getByLabel('Your notes')).toHaveValue('Seat 3 drew every card.');
   await expect(page.getByText('Replay')).toBeVisible();
 });
@@ -78,7 +83,7 @@ test('logs a game played without the tracker', async ({ page }) => {
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await page.getByRole('button', { name: 'You won' }).click();
   await page.getByRole('button', { name: 'Save game' }).click();
-  await expect(page.getByText('You won')).toBeVisible();
+  await expect(page.getByLabel('Result: Win')).toBeVisible();
   await expect(page.getByText('Logged by hand')).toBeVisible();
 });
 

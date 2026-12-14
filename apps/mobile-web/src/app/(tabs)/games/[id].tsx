@@ -10,11 +10,12 @@ import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/di
 import { Chip } from '@/components/games/chip';
 import { journalPrompt } from '@/components/games/game-record-dialog';
 import { Replay } from '@/components/games/replay';
+import { ResultBar } from '@/components/games/result-bar';
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Card, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
-import { describeLength, describeResult, formatPlayedOn, seatTitle, winColor } from '@/data/games';
+import { describeLength, formatPlayedOn, seatTitle, winColor } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -87,8 +88,16 @@ export default function GameScreen() {
       </DialogActions>
       {problem && <Body muted>{problem}</Body>}
       <Card>
-        <Text style={[styles.result, { color: colors.text }]}>{describeResult(game)}</Text>
-        <Body muted>{[describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
+        <ResultBar
+          status={game.status}
+          winnerSeat={game.winner_seat}
+          seatCount={seatCount}
+          life={game.final?.life}
+          seats={game.seats}
+          colors={game.colors}
+          onPickSeat={(seat) => setEditing({ kind: 'seat', seat })}
+        />
+        <Body muted>{[game.status === 'completed' && game.winner_seat === null ? 'Winner not recorded' : undefined, describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
         {unfinished ? (
           <Body muted>This game is still going in the tracker.</Body>
         ) : (
@@ -244,7 +253,6 @@ function PlayedOn({ date, onSave }: { date: string; onSave: (date: string) => Pr
 }
 
 const styles = StyleSheet.create({
-  result: { fontSize: 24, fontWeight: '700' },
   heading: { fontSize: 18, fontWeight: '700' },
   seat: { gap: spacing.sm, paddingVertical: spacing.xs },
   seatLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },

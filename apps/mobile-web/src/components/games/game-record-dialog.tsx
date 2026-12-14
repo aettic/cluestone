@@ -1,13 +1,14 @@
 import type { GameSeatDetail } from '@cluestone/db';
-import { type TrackerGame, turnOrder } from '@cluestone/domain';
+import type { TrackerGame } from '@cluestone/domain';
+import { Check, CirclePlus } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { Chip } from '@/components/games/chip';
+import { ResultBar } from '@/components/games/result-bar';
 import { TextField } from '@/components/text-field';
 import { seatTitle } from '@/data/games';
-import { seatColorValues, spacing } from '@/theme/colors';
+
 
 export const journalPrompt = 'How did it go? What did you learn? Any changes needed?';
 
@@ -21,7 +22,6 @@ export function GameRecordDialog({
   seats,
   onPickSeat,
   onJournal,
-  onOpenHistory,
   onNewGame,
   onClose,
 }: {
@@ -29,11 +29,9 @@ export function GameRecordDialog({
   seats: readonly GameSeatDetail[];
   onPickSeat: (seat: number) => void;
   onJournal: (seat: number, journal: string) => void;
-  onOpenHistory: () => void;
   onNewGame: () => void;
   onClose: () => void;
 }) {
-  const bySeat = new Map(seats.map((seat) => [seat.seat, seat]));
   const yours = seats.filter((seat) => seat.player_kind === 'self');
   // What's been typed, by seat; a seat not typed in shows its saved journal.
   const [drafts, setDrafts] = useState<Record<number, string>>({});
@@ -48,27 +46,18 @@ export function GameRecordDialog({
     saveJournals();
     then();
   };
-  const result =
-    game.status === 'completed' && game.winnerSeat !== undefined
-      ? `${bySeat.get(game.winnerSeat)?.player_name ?? `Seat ${game.winnerSeat + 1}`} won. Everyone else lost.`
-      : game.status === 'drawn'
-        ? 'The game was a draw.'
-        : 'The game was abandoned.';
-
   return (
-    <Dialog title="Game over" onClose={() => close(onClose)}>
-      <DialogText>{result} The game is saved in Games.</DialogText>
-      <DialogText muted>Who played which deck? Tap a seat to choose. Your decks’ records and win rates come from these.</DialogText>
-      {turnOrder(game.seatCount).map((seat) => (
-        <View key={seat} style={styles.seatRow}>
-          <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />
-          <Chip
-            label={`${game.status === 'completed' && game.winnerSeat === seat ? '🏆 ' : ''}${seatTitle(bySeat.get(seat), seat)}`}
-            accessibilityLabel={`Choose the player and deck for seat ${seat + 1}`}
-            onPress={() => close(() => onPickSeat(seat))}
-          />
-        </View>
-      ))}
+    <Dialog title="Game over" onClose={() => close(onClose)} maxWidth={660}>
+      <ResultBar
+        status={game.status}
+        winnerSeat={game.winnerSeat}
+        seatCount={game.seatCount}
+        life={game.life}
+        seats={seats}
+        colors={game.colors}
+        onPickSeat={(seat) => close(() => onPickSeat(seat))}
+      />
+      <DialogText muted>Saved in Games. Tap a seat to change who played which deck.</DialogText>
       {yours.length === 0 && <DialogText muted>Choose yourself for your seat to add your notes on the game.</DialogText>}
       {yours.map((seat) => (
         <TextField
@@ -84,16 +73,13 @@ export function GameRecordDialog({
         />
       ))}
       <DialogActions>
-        <DialogButton label="See in Games" onPress={() => close(onOpenHistory)} />
-        <DialogButton label="New game" onPress={() => close(onNewGame)} />
-        <DialogButton label="Done" kind="primary" onPress={() => close(onClose)} />
+        <DialogButton label="New game" icon={CirclePlus} onPress={() => close(onNewGame)} />
+        <DialogButton label="Done" icon={Check} kind="primary" onPress={() => close(onClose)} />
       </DialogActions>
     </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
-  seatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dot: { width: 14, height: 14, borderRadius: 7 },
   journal: { minHeight: 96, textAlignVertical: 'top' },
 });

@@ -19,7 +19,7 @@ import {
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -105,7 +105,6 @@ function Tracker({
   withGame: (task: (id: string) => Promise<void>) => Promise<void>;
 }) {
   const db = useSQLiteContext();
-  const router = useRouter();
   const [panel, setPanel] = useState<Panel>();
   // Each seat's player and deck, from the game's record.
   const [seats, setSeats] = useState<GameSeatDetail[]>([]);
@@ -360,10 +359,6 @@ function Tracker({
           seats={seats}
           onPickSeat={(seat) => setPanel({ kind: 'seat', seat, back: 'record' })}
           onJournal={(seat, journal) => void changeSeats((gameId) => setSeatJournal(db, gameId, seat, journal))}
-          onOpenHistory={() => {
-            setPanel(undefined);
-            void withGame(async () => {}).then(() => router.push(`/games/${id}`));
-          }}
           onNewGame={() => startNewGame()}
           onClose={() => setPanel(undefined)}
         />
