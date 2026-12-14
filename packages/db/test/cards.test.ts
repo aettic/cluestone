@@ -1,7 +1,7 @@
 import type { PrintedCard } from '@cluestone/domain';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getCards, migrate, saveCards } from '../src';
+import { getCards, migrate, missingPrintingIds, saveCards } from '../src';
 import { openTestDatabase } from './node-database';
 
 let db: ReturnType<typeof openTestDatabase>;
@@ -42,5 +42,19 @@ describe('card cache', () => {
     const cards = await getCards(db, ['p1', 'p2']);
     expect(cards.get('p1')?.setName).toBe('Updated');
     expect(cards.get('p2')?.oracleId).toBe('o1');
+  });
+});
+
+describe('missingPrintingIds', () => {
+  it('lists printings used by decks and shortcuts that are not cached yet', async () => {
+    const at = '2026-12-14T00:00:00.000Z';
+    await db.runAsync("INSERT INTO profile (id, kind, display_name, created_at, updated_at) VALUES ('me', 'self', 'You', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck (id, profile_id, name, artwork, created_at, updated_at) VALUES ('d', 'me', 'Deck', 'art1', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES ('r', 'd', 1, ?)", [at]);
+    await db.runAsync("INSERT INTO deck_entry (id, revision_id, printing_id, quantity) VALUES ('e1', 'r', 'p1', 1), ('e2', 'r', 'p2', 1)", []);
+    await db.runAsync("INSERT INTO profile (id, kind, display_name, created_at, updated_at) VALUES ('f', 'guest', 'Friend', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO opponent_deck (id, guest_profile_id, name, commander, artwork, created_at, updated_at) VALUES ('o', 'f', 'Theirs', 'c1', NULL, ?, ?)", [at, at]);
+    await saveCards(db, [solRing]);
+    expect(await missingPrintingIds(db)).toEqual(['art1', 'c1', 'p2']);
   });
 });

@@ -119,3 +119,21 @@ export async function getCards(db: SqlDatabase, printingIds: readonly string[]):
   }
   return cards;
 }
+
+/**
+ * Printings that decks and friends' deck shortcuts use but this device hasn't cached yet. That is
+ * what a device has after syncing: the account carries the deck lists, never the card data, so
+ * each device fetches it from Scryfall itself.
+ */
+export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
+  const rows = await db.getAllAsync<{ id: string }>(
+    `SELECT id FROM (
+       SELECT printing_id AS id FROM deck_entry
+       UNION SELECT artwork FROM deck WHERE artwork IS NOT NULL
+       UNION SELECT commander FROM opponent_deck WHERE commander IS NOT NULL
+       UNION SELECT artwork FROM opponent_deck WHERE artwork IS NOT NULL
+     ) WHERE id NOT IN (SELECT id FROM card_printing) ORDER BY id`,
+    [],
+  );
+  return rows.map((row) => row.id);
+}
