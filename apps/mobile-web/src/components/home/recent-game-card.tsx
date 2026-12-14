@@ -1,0 +1,68 @@
+import type { GameSummary } from '@cluestone/db';
+import { Image } from 'expo-image';
+import { Flag, Handshake, Swords, Trophy, X } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { describeLength, formatPlayedOn, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/**
+ * A recent game on the home page, as in the plugin: your deck's art as a
+ * banner, then a trophy or an X for how it went, your deck, the date and who
+ * else played. Nothing is cut off; the card grows to fit.
+ */
+export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art: ReadonlyMap<string, string>; onPress: () => void }) {
+  const colors = usePalette();
+  const mine = yourSeat(game);
+  const outcome = yourOutcome(game);
+  const cover = (mine ?? game.seats[0])?.cover_printing_id;
+  const image = cover ? art.get(cover) : undefined;
+  const result =
+    outcome === 'win'
+      ? { label: 'Win', Icon: Trophy, color: winColor }
+      : outcome === 'loss'
+        ? { label: 'Loss', Icon: X, color: lossColor }
+        : game.status === 'drawn'
+          ? { label: 'Draw', Icon: Handshake, color: colors.textMuted }
+          : { label: 'Abandoned', Icon: Flag, color: colors.textMuted };
+  const others = game.seats.filter((seat) => seat.player_kind !== 'self').map((seat) => seat.player_name);
+  const details = [formatPlayedOn(game.played_on), describeLength(game), others.length > 0 ? `with ${others.join(', ')}` : undefined]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${result.label}. ${mine?.deck_name ?? 'No deck'}. ${details}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}>
+      {image ? (
+        <Image source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+      ) : (
+        <View style={[styles.banner, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
+          <Swords size={28} color={colors.textMuted} />
+        </View>
+      )}
+      <View style={styles.info}>
+        <View style={styles.result}>
+          <result.Icon size={18} color={result.color} strokeWidth={2.5} />
+          <Text style={[styles.resultText, { color: result.color }]}>{result.label}</Text>
+        </View>
+        <Text style={[styles.deck, { color: colors.text }]}>{mine?.deck_name ?? 'No deck chosen'}</Text>
+        <Text style={[styles.details, { color: colors.textMuted }]}>{details}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  pressed: { opacity: 0.8 },
+  banner: { width: '100%', aspectRatio: 2.4 },
+  noArt: { alignItems: 'center', justifyContent: 'center' },
+  info: { padding: spacing.md, gap: 4 },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  resultText: { fontSize: 15, fontWeight: '700' },
+  deck: { fontSize: 18, fontWeight: '700' },
+  details: { fontSize: 15, lineHeight: 21 },
+});

@@ -26,7 +26,7 @@ import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } f
 import { CardDialog } from '@/components/deck/card-dialog';
 import { CardLabels } from '@/components/deck/card-labels';
 import { useCardPreview } from '@/components/deck/card-preview';
-import { type CardView, DeckCards, cardElementPrefix, cardViews, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
+import { type CardView, DeckCards, cardElementPrefix, cardViews, highlightTiming, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
 import {
   type CardFilter,
   DeckSettingsDialog,
@@ -99,8 +99,10 @@ export default function DeckScreen() {
     const scroll = setTimeout(() => {
       if (typeof document === 'undefined') return;
       document.getElementById(cardElementPrefix + highlighted)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }, 250);
-    const fade = setTimeout(() => setFadedFor(highlighted), 3500);
+    }, 150);
+    // The highlight fades in once the scroll is under way, stays, then fades out (highlightTiming); then it's taken away.
+    const { delay, fadeIn, hold, fadeOut } = highlightTiming;
+    const fade = setTimeout(() => setFadedFor(highlighted), delay + fadeIn + hold + fadeOut + 100);
     return () => {
       clearTimeout(scroll);
       clearTimeout(fade);

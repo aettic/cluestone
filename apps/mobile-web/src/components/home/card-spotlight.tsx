@@ -30,10 +30,12 @@ export function CardSpotlight() {
   const { data: pool } = useQuery(async () => (profileId ? listSpotlightCards(db, profileId) : undefined), `spotlight ${profileId ?? ''}`);
   const index = pool && pool.length > 0 ? (picked !== undefined && picked < pool.length ? picked : Math.floor(seed * pool.length)) : -1;
   const entry = pool?.[index];
-  const { data: printing } = useQuery(
-    async () => (entry ? (await getCards(db, [entry.printing_id])).get(entry.printing_id) : undefined),
-    `spotlight card ${entry?.entry_id ?? ''}`,
-  );
+  // The card and its entry load together; the last card stays up while the next one loads, so the page doesn't jump.
+  const { data: shown } = useQuery(async () => {
+    if (!entry) return undefined;
+    const printing = (await getCards(db, [entry.printing_id])).get(entry.printing_id);
+    return printing ? { entry, printing } : undefined;
+  }, `spotlight card ${entry?.entry_id ?? ''}`);
 
   if (!pool || pool.length === 0) return null;
   const openInDeck = (entry: SpotlightEntry) => router.push(`/decks/${entry.deck_id}?card=${entry.entry_id}`);
@@ -53,7 +55,7 @@ export function CardSpotlight() {
           <Shuffle size={18} color={colors.textMuted} />
         </Pressable>
       </View>
-      {entry && printing?.id === entry.printing_id && <SpotlightCard entry={entry} printing={printing} onOpen={() => openInDeck(entry)} />}
+      {shown && <SpotlightCard entry={shown.entry} printing={shown.printing} onOpen={() => openInDeck(shown.entry)} />}
     </View>
   );
 }
@@ -66,10 +68,20 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
         accessibilityRole="button"
         accessibilityLabel={`Show ${printing.name} in ${entry.deck_name}`}
         onPress={onOpen}
-        style={({ pressed }) => [styles.art, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
-        {printing.artCrop && (
-          <Image source={{ uri: printing.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
-        )}
+        style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
+        {(state) => {
+          // Hovering (web) or pressing brightens the art and zooms in a little.
+          const lit = (state as { hovered?: boolean }).hovered === true || state.pressed;
+          return printing.artCrop ? (
+            <Image
+              source={{ uri: printing.artCrop }}
+              style={[StyleSheet.absoluteFill, styles.artImage, lit && styles.artLit]}
+              contentFit="cover"
+              cachePolicy="disk"
+              accessibilityIgnoresInvertColors
+            />
+          ) : null;
+        }}
       </Pressable>
       <CardRules name={printing.name} oracleText={printing.oracleText} />
       <View style={styles.footer}>
@@ -95,6 +107,14 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   card: { gap: spacing.sm },
   art: { width: '100%', aspectRatio: 1.6, borderRadius: radius.md, overflow: 'hidden' },
+  artImage: {
+    transform: [{ scale: 1 }],
+    filter: 'brightness(1)',
+    transitionProperty: 'transform, filter',
+    transitionDuration: '250ms',
+    transitionTimingFunction: 'ease-out',
+  } as object,
+  artLit: { transform: [{ scale: 1.04 }], filter: 'brightness(1.15)' } as object,
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   deckLink: {
     flexDirection: 'row',

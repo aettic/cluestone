@@ -6,9 +6,9 @@ import { HeartPulse, Layers, type LucideIcon, ChessKnight, Settings } from 'luci
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { GameTile } from '@/components/games/game-tile';
 import { cluestoneLogo } from '@/components/home/logo-data';
 import { CardSpotlight } from '@/components/home/card-spotlight';
+import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
@@ -77,7 +77,7 @@ export default function HomeScreen() {
           <View style={styles.games}>
             {data.games.map((game: GameSummary) => (
               <View key={game.id} style={styles.game}>
-                <GameTile game={game} art={data.art} compact onPress={() => router.push(`/games/${game.id}`)} />
+                <RecentGameCard game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
               </View>
             ))}
           </View>
@@ -108,5 +108,5 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm, marginTop: spacing.md },
   heading: { fontSize: 22, fontWeight: '700' },
   games: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  game: { flexGrow: 1, flexBasis: 200, maxWidth: 360 },
+  game: { flexGrow: 1, flexBasis: 220, maxWidth: 400 },
 });

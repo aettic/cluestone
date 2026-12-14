@@ -1,8 +1,8 @@
 import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { AlertTriangle, Check } from 'lucide-react-native';
-import { useState } from 'react';
-import { type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
 import { FoilShine } from '@/components/deck/foil-shine';
@@ -131,17 +131,35 @@ function pressProps(entry: ListEntry, { selecting, onSelect, onOpen }: Pick<View
 }
 
 /** A teal outline and tick over a selected card image. */
-/** A glowing ring round a card that was just pointed to. */
+/** How the spotlight highlight plays: wait for the scroll, fade in, hold, fade out (ms). */
+export const highlightTiming = { delay: 500, fadeIn: 300, hold: 2000, fadeOut: 600 };
+
+/** A glowing ring round a card that was just pointed to: it fades in, stays two seconds, then fades out. */
 function HighlightMark({ width }: { width: number }) {
   const colors = usePalette();
+  const [opacity] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const { delay, fadeIn, hold, fadeOut } = highlightTiming;
+    const native = Platform.OS !== 'web';
+    const animation = Animated.sequence([
+      Animated.delay(delay),
+      Animated.timing(opacity, { toValue: 1, duration: fadeIn, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+      Animated.delay(hold),
+      Animated.timing(opacity, { toValue: 0, duration: fadeOut, easing: Easing.in(Easing.quad), useNativeDriver: native }),
+    ]);
+    animation.start();
+    return () => animation.stop();
+  }, [opacity]);
   return (
-    <View
+    <Animated.View
       pointerEvents="none"
       style={[
         styles.highlightMark,
         {
+          opacity,
           borderColor: colors.tint,
           borderRadius: width * 0.055 + 4,
+          backgroundColor: withAlpha(colors.tint, 0.15),
           boxShadow: `0 0 18px 4px ${withAlpha(colors.tint, 0.7)}`,
         },
       ]}
@@ -394,8 +412,8 @@ function DeckList({ entries, onHover, selected, highlighted, ...press }: ViewPro
                     backgroundColor: colors.surfaceRaised,
                   },
                   selected.has(entry.id) && { backgroundColor: withAlpha(colors.tint, 0.3) },
-                  highlighted === entry.id && { backgroundColor: withAlpha(colors.tint, 0.45) },
                 ]}>
+                {highlighted === entry.id && <HighlightMark width={0} />}
                 <Text style={[styles.quantity, { color: colors.textMuted }]}>{entry.quantity}</Text>
                 <Text numberOfLines={1} style={[styles.name, { color: entry.card ? colors.text : colors.textMuted }]}>
                   {entry.card?.name ?? 'Loading…'}
