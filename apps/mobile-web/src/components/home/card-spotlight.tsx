@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
+import { noHover } from '@/components/hover';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -68,20 +69,16 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
         accessibilityRole="button"
         accessibilityLabel={`Show ${printing.name} in ${entry.deck_name}`}
         onPress={onOpen}
-        style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
-        {(state) => {
-          // Hovering (web) or pressing brightens the art and zooms in a little.
-          const lit = (state as { hovered?: boolean }).hovered === true || state.pressed;
-          return printing.artCrop ? (
-            <Image
-              source={{ uri: printing.artCrop }}
-              style={[StyleSheet.absoluteFill, styles.artImage, lit && styles.artLit]}
-              contentFit="cover"
-              cachePolicy="disk"
-              accessibilityIgnoresInvertColors
-            />
-          ) : null;
-        }}
+        {...noHover}
+        // Hovering (web) or pressing grows the whole picture a little and brightens it, as in the plugin.
+        style={(state) => [
+          styles.art,
+          { backgroundColor: colors.surfaceRaised },
+          ((state as { hovered?: boolean }).hovered || state.pressed) && styles.artLit,
+        ]}>
+        {printing.artCrop && (
+          <Image source={{ uri: printing.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        )}
       </Pressable>
       <CardRules name={printing.name} oracleText={printing.oracleText} />
       <View style={styles.footer}>
@@ -106,15 +103,19 @@ const styles = StyleSheet.create({
   shuffle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
   card: { gap: spacing.sm },
-  art: { width: '100%', aspectRatio: 1.6, borderRadius: radius.md, overflow: 'hidden' },
-  artImage: {
+  art: {
+    width: '100%',
+    aspectRatio: 1.6,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    zIndex: 1,
     transform: [{ scale: 1 }],
     filter: 'brightness(1)',
-    transitionProperty: 'transform, filter',
+    transitionProperty: 'transform, filter, box-shadow',
     transitionDuration: '250ms',
     transitionTimingFunction: 'ease-out',
   } as object,
-  artLit: { transform: [{ scale: 1.04 }], filter: 'brightness(1.15)' } as object,
+  artLit: { transform: [{ scale: 1.02 }], filter: 'brightness(1.12)', boxShadow: '0 10px 30px rgba(0,0,0,0.45)' } as object,
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm },
   deckLink: {
     flexDirection: 'row',
