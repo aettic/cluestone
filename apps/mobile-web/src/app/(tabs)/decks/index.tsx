@@ -17,7 +17,7 @@ import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
 import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Trophy, Users, Wrench, X } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
@@ -343,9 +343,36 @@ function WinDonut({
   // Where wins meet losses, a gap of even width is cut through the ring (a mask, so the panel shows through).
   const gap = 8;
   const split = wins > 0 && losses > 0;
-  const winStroke = selected.length > 0 && !selected.includes('wins') ? dimColor : winColor;
-  const lossStroke = selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor;
   const center = size / 2;
+  // The ring's segments are buttons too: the one under the pointer brightens, and a tap filters by it.
+  const [hovered, setHovered] = useState<Result>();
+  const ring = useRef<ComponentRef<typeof Pressable>>(null);
+  /** Which segment is at a point in the ring's box, measured clockwise from the top (the ring is turned a quarter). */
+  const segmentAt = (x: number, y: number): Result | undefined => {
+    const dx = x - center;
+    const dy = y - center;
+    const distance = Math.hypot(dx, dy);
+    if (decided === 0 || distance < radius - stroke / 2 - 4 || distance > radius + stroke / 2 + 4) return undefined;
+    if (wins === 0) return 'losses';
+    if (losses === 0) return 'wins';
+    const angle = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI);
+    return angle < (winLength / circumference) * 2 * Math.PI ? 'wins' : 'losses';
+  };
+  const segmentFromEvent = (event: { nativeEvent: unknown }): Result | undefined => {
+    const native = event.nativeEvent as { clientX?: number; clientY?: number; locationX?: number; locationY?: number };
+    const node = ring.current as unknown as { getBoundingClientRect?: () => DOMRect } | null;
+    if (Platform.OS === 'web' && native.clientX !== undefined && node?.getBoundingClientRect) {
+      const box = node.getBoundingClientRect();
+      return segmentAt(native.clientX - box.left, (native.clientY ?? 0) - box.top);
+    }
+    return native.locationX !== undefined ? segmentAt(native.locationX, native.locationY ?? 0) : undefined;
+  };
+  const strokeFor = (result: Result, color: string) => {
+    if (selected.length > 0 && !selected.includes(result)) return hovered === result ? mixColors(dimColor, '#ffffff', 0.2) : dimColor;
+    return hovered === result ? mixColors(color, '#ffffff', 0.25) : color;
+  };
+  const winStroke = strokeFor('wins', winColor);
+  const lossStroke = strokeFor('losses', lossColor);
   const cut = (angle: number) => (
     <Line
       key={angle}
@@ -359,7 +386,18 @@ function WinDonut({
   );
   return (
     <View style={styles.donutBox}>
-      <View style={{ width: size, height: size }} accessible accessibilityLabel={`${wins} wins, ${losses} losses`}>
+      <Pressable
+        ref={ring}
+        accessible
+        accessibilityLabel={`${wins} wins, ${losses} losses`}
+        {...noHover}
+        onPointerMove={(event) => setHovered(segmentFromEvent(event))}
+        onHoverOut={() => setHovered(undefined)}
+        onPress={(event) => {
+          const segment = segmentFromEvent(event);
+          if (segment) onSelect(segment);
+        }}
+        style={{ width: size, height: size, cursor: hovered ? 'pointer' : 'auto' }}>
         <Svg width={size} height={size} style={styles.donut}>
           <Defs>
             <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
@@ -389,7 +427,7 @@ function WinDonut({
         <View style={styles.donutCenter} pointerEvents="none">
           <Text style={[styles.donutText, { color: colors.text }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
-      </View>
+      </Pressable>
       <View style={styles.donutLegend}>
         {(
           [
