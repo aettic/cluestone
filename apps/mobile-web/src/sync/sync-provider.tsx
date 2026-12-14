@@ -3,6 +3,7 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
+import { notifyDataChanged } from '@/data/data-changes';
 import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
@@ -152,6 +153,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
     // `attempt` lets "Try again" rerun this.
   }, [parts, session, userId, sql, powersync, attempt]);
+
+  // Each time a download finishes, changes from other devices may have landed: screens read again.
+  const wasDownloading = useRef(false);
+  useEffect(() => {
+    if (wasDownloading.current && !status.downloading) notifyDataChanged();
+    wasDownloading.current = status.downloading;
+  }, [status.downloading]);
 
   // Once the account's data is here, fetch the card data decks need (art, names) from Scryfall.
   // Screens start over when something was added, so they show it.

@@ -1,10 +1,12 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { onDataChanged } from './data-changes';
+
 /**
  * Loads data for a screen, again each time the screen comes into view (so a
  * change made on another screen shows up), when `key` changes, and on
- * `reload()` after a change.
+ * `reload()` after a change, and when sync brings in changes from another device.
  */
 export function useQuery<T>(load: () => Promise<T>, key: string) {
   const [state, setState] = useState<{ data?: T; error?: string }>({});
@@ -20,6 +22,7 @@ export function useQuery<T>(load: () => Promise<T>, key: string) {
       (error: unknown) => request === latest.current && setState((current) => ({ ...current, error: String(error) })),
     );
   }, []);
+  useEffect(() => onDataChanged(reload), [reload]);
   useFocusEffect(
     useCallback(() => {
       reload();
