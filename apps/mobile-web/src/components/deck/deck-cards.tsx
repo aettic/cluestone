@@ -1,6 +1,6 @@
 import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } from '@cluestone/domain';
 import { Image } from 'expo-image';
-import { AlertTriangle, Check } from 'lucide-react-native';
+import { AlertTriangle, Check, Pencil } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
 import { StatusIcon, statusChoices } from '@/components/deck/filter-choices';
+import { DropZone, MoveHandle, type Moving, moveCardData } from '@/components/deck/maybeboard';
 
 import type { ListEntry } from '@/data/deck-list';
 import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
@@ -49,17 +50,21 @@ export function toDeckCard(entry: ListEntry): DeckCard {
   };
 }
 
-interface Group {
+export interface Group {
+  key: string;
   title: string;
   entries: ListEntry[];
+  /** For a maybeboard group: its category's id, or null for Uncategorized. */
+  category?: string | null;
 }
 
-/** Commanders first (if given), then the main deck by card type, then the maybeboard and tokens. */
+/** Commanders first (if given), then the main deck by card type, then tokens. The maybeboard has its own section (maybeboardGroups). */
 export function groupEntries(entries: readonly ListEntry[]): Group[] {
   const byName = (a: ListEntry, b: ListEntry) => (a.card?.name ?? '').localeCompare(b.card?.name ?? '');
   const main = entries.filter((entry) => entry.section === 'main');
   const groups: Group[] = [
     {
+      key: 'Commander',
       title: 'Commander',
       entries: main.filter((entry) => entry.commander === 1).sort(byName),
     },
@@ -72,14 +77,12 @@ export function groupEntries(entries: readonly ListEntry[]): Group[] {
   });
   for (const type of types)
     groups.push({
+      key: type,
       title: plural[type] ?? type,
       entries: rest.filter((entry) => typeOf(entry) === type).sort(byName),
     });
   groups.push({
-    title: 'Maybeboard',
-    entries: entries.filter((entry) => entry.section === 'maybeboard').sort(byName),
-  });
-  groups.push({
+    key: 'Tokens',
     title: 'Tokens',
     entries: entries.filter((entry) => entry.section === 'tokens').sort(byName),
   });
@@ -94,7 +97,7 @@ export const cardViews = [
 export type CardView = (typeof cardViews)[number]['id'];
 
 interface ViewProps {
-  entries: readonly ListEntry[];
+  groups: readonly Group[];
   /** How wide each card image is, from the space available. */
   cardWidth: number;
   /** Opens a card's dialog. */
@@ -109,6 +112,8 @@ interface ViewProps {
   onSelect: (entry: ListEntry) => void;
   /** A card to point out for a moment, by entry id, as from the Card spotlight. */
   highlighted?: string;
+  /** For the maybeboard: move handles on the cards, categories as drop targets. */
+  moving?: Moving;
 }
 
 /** Where drag-select finds each card on the page (web). */
@@ -201,7 +206,7 @@ export function cardWidthFor(space: number): number {
  */
 export function DeckCards({
   view,
-  entries,
+  groups,
   onDragBegin,
   onDragChange,
   ...props
@@ -212,7 +217,10 @@ export function DeckCards({
   onDragChange: (entryIds: string[]) => void;
 }) {
   const [width, setWidth] = useState(0);
-  const cards = entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'));
+  const cards = groups.map((group) => ({
+    ...group,
+    entries: group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main')),
+  }));
   const cardWidth = cardWidthFor(width);
   const { area, band } = useDragSelect({ prefix: cardElementPrefix, onBegin: onDragBegin, onChange: onDragChange });
   return (
@@ -220,26 +228,45 @@ export function DeckCards({
       <DragBand band={band} />
       {width > 0 &&
         (view === 'stacks' ? (
-          <DeckStacks entries={cards} cardWidth={cardWidth} {...props} />
+          <DeckStacks groups={cards} cardWidth={cardWidth} {...props} />
         ) : view === 'grid' ? (
-          <DeckGrid entries={cards} cardWidth={cardWidth} {...props} />
+          <DeckGrid groups={cards} cardWidth={cardWidth} {...props} />
         ) : (
-          <DeckList entries={cards} cardWidth={cardWidth} {...props} />
+          <DeckList groups={cards} cardWidth={cardWidth} {...props} />
         ))}
     </View>
   );
 }
 
-function GroupHeader({ group }: { group: Group }) {
+function GroupHeader({ group, moving }: { group: Group; moving?: Moving }) {
   const colors = usePalette();
+  const category = group.category;
   return (
-    <View style={[styles.groupHeader, { borderColor: colors.border }]}>
-      <Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text>
-      <Text style={[styles.groupCount, { color: colors.textMuted }]}>
-        {group.entries.reduce((total, entry) => total + entry.quantity, 0)}
-      </Text>
-    </View>
+    <>
+      <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text>
+        {moving && category && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Edit category ${group.title}`}
+            onPress={() => moving.onEditCategory({ id: category, name: group.title })}
+            hitSlop={6}
+            style={styles.editCategory}>
+            <Pencil size={15} color={colors.textMuted} />
+          </Pressable>
+        )}
+        <Text style={[styles.groupCount, { color: colors.textMuted }]}>
+          {group.entries.reduce((total, entry) => total + entry.quantity, 0)}
+        </Text>
+      </View>
+      {group.entries.length === 0 && <Text style={[styles.empty, { color: colors.textMuted }]}>No cards in this category.</Text>}
+    </>
   );
+}
+
+/** The move handle for a maybeboard card, when cards can be moved here. */
+function handleFor(entry: ListEntry, moving: Moving | undefined, inline?: boolean) {
+  return moving && entry.section === 'maybeboard' ? <MoveHandle entry={entry} moving={moving} inline={inline} /> : null;
 }
 
 function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps['onHover']) {
@@ -309,10 +336,10 @@ export function StatusTabs({ entry }: { entry: ListEntry }) {
   );
 }
 
-function Badge({ quantity }: { quantity: number }) {
+function Badge({ quantity, beside }: { quantity: number; beside?: boolean }) {
   if (quantity < 2) return null;
   return (
-    <View style={styles.badge}>
+    <View style={[styles.badge, beside && styles.badgeBeside]}>
       <Text style={styles.badgeText}>×{quantity}</Text>
     </View>
   );
@@ -321,13 +348,13 @@ function Badge({ quantity }: { quantity: number }) {
 /** How much of each covered card shows in a stack: about its title line. */
 const stripShare = 0.13;
 
-function DeckStacks({ entries, cardWidth, onHover, selected, highlighted, ...press }: ViewProps) {
+function DeckStacks({ groups, cardWidth, onHover, selected, highlighted, moving, ...press }: ViewProps) {
   const height = (cardWidth * 680) / 488;
   return (
     <View style={[styles.columns, { gap: cardGap }]}>
-      {groupEntries(entries).map((group) => (
-        <View key={group.title} style={{ width: cardWidth }}>
-          <GroupHeader group={group} />
+      {groups.map((group) => (
+        <DropZone key={group.key} category={group.category ?? null} moving={moving} style={{ width: cardWidth }}>
+          <GroupHeader group={group} moving={moving} />
           {group.entries.map((entry, index) => {
             const last = index === group.entries.length - 1;
             return (
@@ -337,29 +364,31 @@ function DeckStacks({ entries, cardWidth, onHover, selected, highlighted, ...pre
                 accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
                 {...pressProps(entry, press)}
                 {...hoverProps(entry, 'image', onHover)}
+                {...moveCardData}
                 style={{
                   marginBottom: last ? 0 : height * stripShare - height,
                 }}>
                 <CardImage entry={entry} width={cardWidth} />
                 <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} />
+                <Badge quantity={entry.quantity} beside={!!moving} />
                 {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
                 {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                {handleFor(entry, moving)}
               </Pressable>
             );
           })}
-        </View>
+        </DropZone>
       ))}
     </View>
   );
 }
 
-function DeckGrid({ entries, cardWidth, onHover, selected, highlighted, ...press }: ViewProps) {
+function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, ...press }: ViewProps) {
   return (
     <View style={styles.gridGroups}>
-      {groupEntries(entries).map((group) => (
-        <View key={group.title}>
-          <GroupHeader group={group} />
+      {groups.map((group) => (
+        <DropZone key={group.key} category={group.category ?? null} moving={moving}>
+          <GroupHeader group={group} moving={moving} />
           <View style={[styles.grid, { gap: cardGap }]}>
             {group.entries.map((entry) => (
               <Pressable
@@ -368,6 +397,7 @@ function DeckGrid({ entries, cardWidth, onHover, selected, highlighted, ...press
                 accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
                 {...pressProps(entry, press)}
                 {...hoverProps(entry, 'image', onHover)}
+                {...moveCardData}
                 style={(state) => [
                   styles.gridCard,
                   (state as { hovered?: boolean }).hovered && styles.gridCardHovered,
@@ -375,28 +405,29 @@ function DeckGrid({ entries, cardWidth, onHover, selected, highlighted, ...press
                 ]}>
                 <CardImage entry={entry} width={cardWidth} />
                 <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} />
+                <Badge quantity={entry.quantity} beside={!!moving} />
                 {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
                 {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                {handleFor(entry, moving)}
               </Pressable>
             ))}
           </View>
-        </View>
+        </DropZone>
       ))}
     </View>
   );
 }
 
-function DeckList({ entries, onHover, selected, highlighted, ...press }: ViewProps) {
+function DeckList({ groups, onHover, selected, highlighted, moving, ...press }: ViewProps) {
   const colors = usePalette();
-  const deckCards = entries.map((entry) => [entry, toDeckCard(entry)] as const);
+  const deckCards = groups.flatMap((group) => group.entries).map((entry) => [entry, toDeckCard(entry)] as const);
   const warnings = commanderWarnings(deckCards.map(([, card]) => card));
   const warningFor = new Map(deckCards.map(([entry, card]) => [entry.id, warnings.get(card)]));
   return (
     <View style={[styles.columns, { gap: spacing.lg }]}>
-      {groupEntries(entries).map((group) => (
-        <View key={group.title} style={styles.group}>
-          <GroupHeader group={group} />
+      {groups.map((group) => (
+        <DropZone key={group.key} category={group.category ?? null} moving={moving} style={styles.group}>
+          <GroupHeader group={group} moving={moving} />
           {group.entries.map((entry) => {
             const warning = warningFor.get(entry.id);
             return (
@@ -406,6 +437,7 @@ function DeckList({ entries, onHover, selected, highlighted, ...press }: ViewPro
                 accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}${warning ? `. ${warning}` : ''}`}
                 {...pressProps(entry, press)}
                 {...hoverProps(entry, 'row', onHover)}
+                {...moveCardData}
                 style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                   styles.row,
                   (pressed || hovered) && {
@@ -420,10 +452,11 @@ function DeckList({ entries, onHover, selected, highlighted, ...press }: ViewPro
                 </Text>
                 {warning && <AlertTriangle size={14} color="#e5a54b" />}
                 <Text style={[styles.cost, { color: colors.textMuted }]}>{entry.card?.manaCost?.replace(/[{}]/g, '') ?? ''}</Text>
+                {handleFor(entry, moving, true)}
               </Pressable>
             );
           })}
-        </View>
+        </DropZone>
       ))}
     </View>
   );
@@ -441,7 +474,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
     marginBottom: spacing.sm,
   },
-  groupTitle: { fontSize: 20, fontWeight: '700' },
+  groupTitle: { fontSize: 20, fontWeight: '700', flex: 1 },
+  editCategory: { padding: 4, borderRadius: 6 },
+  empty: { fontSize: 15, paddingVertical: spacing.sm },
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: {
     flexDirection: 'row',
@@ -472,6 +507,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: 'rgba(0,0,0,0.75)',
   },
+  // Beside the maybeboard's move handle in the top right corner.
+  badgeBeside: { right: 46 },
   badgeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.8 },
   // Grid cards grow a little in place while hovered (web), easing in and out.

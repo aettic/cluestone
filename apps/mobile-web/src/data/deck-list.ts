@@ -2,6 +2,9 @@ import {
   type CardAnnotation,
   type DeckEntryRow,
   listAnnotations,
+  listMaybeboardAssignments,
+  listMaybeboardCategories,
+  moveToMaybeboardCategory,
   saveAnnotation,
   type EntryEdit,
   currentRevision,
@@ -23,6 +26,8 @@ export interface ListEntry extends DeckEntryRow {
   card?: PrintedCard;
   /** The player's statuses and role edits for this card in this deck. */
   annotation?: CardAnnotation;
+  /** The maybeboard category the card is in, by id; none for Uncategorized. */
+  maybeboardCategory?: string;
 }
 
 const ids = { newId: randomUUID };
@@ -51,11 +56,18 @@ export async function loadDeckList(db: SQLiteDatabase, deckId: string) {
     }
   }
   const annotations = await listAnnotations(db, deckId);
+  const assignments = await listMaybeboardAssignments(db, deckId);
   const entries: ListEntry[] = rows.map((row) => {
     const card = cards.get(row.printing_id);
-    return { ...row, card, annotation: card ? annotations.get(card.oracleId) : undefined };
+    return {
+      ...row,
+      card,
+      annotation: card ? annotations.get(card.oracleId) : undefined,
+      maybeboardCategory: card ? assignments.get(card.oracleId) : undefined,
+    };
   });
-  return { deck, revision, entries };
+  const categories = await listMaybeboardCategories(db, deckId);
+  return { deck, revision, entries, categories };
 }
 
 /** Keeps the deck's color identity in step with its commanders. A deck with no commander keeps its last identity. */
@@ -75,6 +87,12 @@ async function refreshColorIdentity(db: SQLiteDatabase, deckId: string) {
 /** Changes a card's statuses or roles in a deck. */
 export function annotateCard(db: SQLiteDatabase, deckId: string, oracleId: string, changes: Partial<CardAnnotation>) {
   return saveAnnotation(db, deckId, oracleId, changes, randomUUID);
+}
+
+/** Puts maybeboard cards into a category, or back into Uncategorized with null. */
+export function moveToCategory(db: SQLiteDatabase, deckId: string, entries: readonly ListEntry[], categoryId: string | null) {
+  const oracleIds = entries.flatMap((entry) => (entry.card ? [entry.card.oracleId] : []));
+  return moveToMaybeboardCategory(db, deckId, oracleIds, categoryId, randomUUID);
 }
 
 export async function changeDeckList(db: SQLiteDatabase, deckId: string, edits: EntryEdit[]) {

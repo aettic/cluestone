@@ -51,7 +51,8 @@ export function useDragSelect({
 
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType !== 'mouse') return;
-      if ((event.target as HTMLElement).closest('input, textarea')) return;
+      // Text boxes and the maybeboard's move handles (dragged to a category instead) are left alone.
+      if ((event.target as HTMLElement).closest('input, textarea, [data-move-handle]')) return;
       const bounds = root.getBoundingClientRect();
       start = { x: event.clientX - bounds.left, y: event.clientY - bounds.top, additive: event.shiftKey || event.metaKey || event.ctrlKey };
       dragging = false;

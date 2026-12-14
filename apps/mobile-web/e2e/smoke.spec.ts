@@ -166,3 +166,45 @@ test('the home page leads to the rest of the app', async ({ page }) => {
   await page.getByRole('tab', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'CLUESTONE' })).toBeVisible();
 });
+
+test('the maybeboard groups cards by the player’s own categories', async ({ page }) => {
+  // Scryfall is stood in for, so this runs offline.
+  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
+    const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
+    const data = identifiers.map(({ name }) => {
+      const id = name.toLowerCase().replace(/\W+/g, '-');
+      return { id, oracle_id: `oracle-${id}`, name, type_line: 'Instant', cmc: 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
+    });
+    await route.fulfill({ json: { data, not_found: [] } });
+  });
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).click();
+  await page.getByLabel('Name').fill('Storm Test');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByRole('button', { name: 'More' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByLabel('Deck list').fill('Deck\n1 Brainstorm\n\nMaybeboard\n1 Dark Ritual\n1 Lotus Petal');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByText('Imported 3 cards.')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  // New maybeboard cards start uncategorized.
+  await expect(page.getByRole('button', { name: 'Maybeboard, 2 cards' })).toBeVisible();
+  await expect(page.getByText('Uncategorized')).toBeVisible();
+  for (const name of ['Rituals', 'Win conditions']) {
+    await page.getByLabel('Category name').fill(name);
+    await page.getByRole('button', { name: 'Add category' }).click();
+    await expect(page.getByText(name, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText('No cards in this category.')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Move Dark Ritual to a category' }).click();
+  await page.getByRole('button', { name: 'Rituals', exact: true }).click();
+  await expect(page.getByText('No cards in this category.')).toHaveCount(1);
+
+  // Deleting the category puts its cards back in Uncategorized.
+  await page.getByRole('button', { name: 'Edit category Rituals' }).click();
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('Rituals')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Move Dark Ritual to a category' })).toBeVisible();
+});

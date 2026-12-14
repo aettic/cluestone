@@ -201,6 +201,7 @@ export async function deleteDeck(db: SqlDatabase, deckId: string): Promise<void>
     await db.runAsync('DELETE FROM deck_entry WHERE revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)', [deckId]);
     await db.runAsync('DELETE FROM deck_revision WHERE deck_id = ?', [deckId]);
     await db.runAsync('DELETE FROM deck_card_annotation WHERE deck_id = ?', [deckId]);
+    await db.runAsync('DELETE FROM deck_maybeboard_category WHERE deck_id = ?', [deckId]);
     await db.runAsync('DELETE FROM deck WHERE id = ?', [deckId]);
     await db.execAsync('COMMIT;');
   } catch (error) {
@@ -244,10 +245,25 @@ export type EntryEdit =
   | { kind: 'remove'; entryId: string };
 
 /**
+ * Whether these edits only touch the maybeboard: adding to it, changing or
+ * removing cards that are in it and stay there. Those don't change the deck
+ * that was played, so they never start a new revision.
+ */
+function onlyMaybeboard(edits: readonly EntryEdit[], entries: readonly DeckEntryRow[]): boolean {
+  const sectionOf = new Map(entries.map((entry) => [entry.id, entry.section]));
+  return edits.every((edit) => {
+    if (edit.kind === 'add') return edit.section === 'maybeboard';
+    if (sectionOf.get(edit.entryId) !== 'maybeboard') return false;
+    return edit.kind === 'remove' || edit.changes.section === undefined || edit.changes.section === 'maybeboard';
+  });
+}
+
+/**
  * Changes a deck's card list. If the current revision has been played, the
  * list is first copied into a new revision, and the edits apply to the copy;
- * entry ids from the old revision are matched to their copies. Returns the
- * revision that was changed.
+ * entry ids from the old revision are matched to their copies. Edits that
+ * only touch the maybeboard apply in place. Returns the revision that was
+ * changed.
  */
 export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
   const at = timestamp(ids);
@@ -256,7 +272,7 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     let revision = await currentRevision(db, deckId);
     if (!revision) throw new Error('This deck has no revision.');
     const copies = new Map<string, string>();
-    if (await isRevisionPlayed(db, revision.id)) {
+    if (!onlyMaybeboard(edits, await listEntries(db, revision.id)) && (await isRevisionPlayed(db, revision.id))) {
       const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
       await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,

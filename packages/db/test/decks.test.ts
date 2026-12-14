@@ -175,6 +175,20 @@ describe('decks', () => {
     expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
   });
 
+  it('changes the maybeboard of a played revision in place', async () => {
+    const deck = await createDeck(db, profileId, 'Maybe Later', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'lotus', section: 'maybeboard' }], ids);
+    const played = (await currentRevision(db, deck.id))!;
+    const lotus = (await listEntries(db, played.id)).find((entry) => entry.printing_id === 'lotus')!;
+    await playWith(deck.id);
+
+    expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'mox', section: 'maybeboard' }], ids)).id).toBe(played.id);
+    expect((await editDeckList(db, deck.id, [{ kind: 'update', entryId: lotus.id, changes: { quantity: 2 } }], ids)).id).toBe(played.id);
+    // Moving a card into the deck changes what was played, so it starts revision 2.
+    const next = await editDeckList(db, deck.id, [{ kind: 'update', entryId: lotus.id, changes: { section: 'main' } }], ids);
+    expect(next.number).toBe(2);
+  });
+
   it('deletes a deck and everything in it', async () => {
     const deck = await createDeck(db, profileId, 'Go Fish', ids);
     await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);

@@ -248,6 +248,23 @@ ALTER TABLE game ADD COLUMN seat_count INTEGER CHECK (seat_count BETWEEN 2 AND 6
 UPDATE game SET seat_count = json_extract(live_state, '$.seatCount') WHERE live_state IS NOT NULL AND json_valid(live_state);
 `,
   },
+  {
+    version: 6,
+    name: 'Maybeboard categories',
+    // The player's own groups for a deck's maybeboard, in the order they were
+    // made. Which group a card is in is kept per deck and Oracle card on its
+    // annotation, so it survives printing swaps, moves and new revisions.
+    sql: `
+CREATE TABLE deck_maybeboard_category (
+  id TEXT PRIMARY KEY NOT NULL,
+  deck_id TEXT NOT NULL REFERENCES deck (id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  position INTEGER NOT NULL
+);
+CREATE INDEX deck_maybeboard_category_deck ON deck_maybeboard_category (deck_id);
+ALTER TABLE deck_card_annotation ADD COLUMN maybeboard_category_id TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

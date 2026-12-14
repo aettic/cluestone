@@ -1,5 +1,16 @@
-import { type DeckChanges, type EntryEdit, deleteDeck, saveCards, updateDeck } from '@cluestone/db';
+import {
+  type DeckChanges,
+  type EntryEdit,
+  type MaybeboardCategory,
+  addMaybeboardCategory,
+  deleteDeck,
+  deleteMaybeboardCategory,
+  renameMaybeboardCategory,
+  saveCards,
+  updateDeck,
+} from '@cluestone/db';
 import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
+import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import {
@@ -26,7 +37,16 @@ import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } f
 import { CardDialog } from '@/components/deck/card-dialog';
 import { CardLabels } from '@/components/deck/card-labels';
 import { useCardPreview } from '@/components/deck/card-preview';
-import { type CardView, DeckCards, cardElementPrefix, cardViews, highlightTiming, cardWidthFor, toDeckCard } from '@/components/deck/deck-cards';
+import {
+  type CardView,
+  DeckCards,
+  cardElementPrefix,
+  cardViews,
+  cardWidthFor,
+  groupEntries,
+  highlightTiming,
+  toDeckCard,
+} from '@/components/deck/deck-cards';
 import {
   type CardFilter,
   DeckSettingsDialog,
@@ -37,12 +57,13 @@ import {
   noFilter,
 } from '@/components/deck/deck-dialogs';
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
+import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { DeckGames } from '@/components/games/deck-games';
 import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { useCardRoleIndex } from '@/data/card-roles';
-import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList } from '@/data/deck-list';
+import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -113,6 +134,14 @@ export default function DeckScreen() {
   const [filter, setFilter] = useState<CardFilter>(noFilter);
   const filtering = isFiltering(filter);
   const shown = filtering ? entries.filter((entry, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
+  // The filters narrow the deck; the maybeboard always shows in full, by category, as in the plugin.
+  const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
+  const categories = useMemo(() => data?.categories ?? [], [data]);
+  const maybeboard = useMemo(() => maybeboardGroups(entries, categories), [entries, categories]);
+  const maybeboardCount = maybeboard.reduce((total, group) => total + group.entries.reduce((sum, entry) => sum + entry.quantity, 0), 0);
+  /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
+  const [moveTargets, setMoveTargets] = useState<string[]>();
+  const [editingCategory, setEditingCategory] = useState<MaybeboardCategory>();
   const [openEntry, setOpenEntry] = useState<string>();
   const opened: ListEntry | undefined = entries.find((entry) => entry.id === openEntry);
   const [editing, setEditing] = useState<Editing>();
@@ -152,6 +181,24 @@ export default function DeckScreen() {
     reload();
   };
   const allInMaybeboard = selection.length > 0 && selection.every((entry) => entry.section === 'maybeboard');
+  const moveCards = async (entryIds: readonly string[], category: string | null) => {
+    await moveToCategory(
+      db,
+      id,
+      entries.filter((entry) => entryIds.includes(entry.id)),
+      category,
+    );
+    reload();
+  };
+  const moving: Moving = {
+    onChoose: (entry) => setMoveTargets(moving.dragIds(entry)),
+    onDrop: (entryIds, category) => void moveCards(entryIds, category),
+    // A selected card carries the rest of the selected maybeboard cards with it.
+    dragIds: (entry) =>
+      selectedIds.has(entry.id) ? selection.filter((other) => other.section === 'maybeboard').map((other) => other.id) : [entry.id],
+    onEditCategory: setEditingCategory,
+  };
+  const movingEntries = entries.filter((entry) => moveTargets?.includes(entry.id));
   const moveSelection = () =>
     void editList(
       selection.map((entry) => ({
@@ -213,6 +260,20 @@ export default function DeckScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
   const logGame = () => router.push(`/games/log?deck=${id}`);
 
+  // What the deck's cards and the maybeboard's share.
+  const cardProps = {
+    onOpen: (entry: ListEntry) => setOpenEntry(entry.id),
+    onHover: setHovered,
+    selected: selectedIds,
+    highlighted,
+    selecting: choosing,
+    onSelect: toggleSelected,
+    onDragBegin: (additive: boolean) => {
+      dragBase.current = additive ? selectedIds : new Set<string>();
+    },
+    onDragChange: (ids: string[]) => setSelectedIds(new Set([...dragBase.current, ...ids])),
+  };
+
   const deck = data?.deck;
   const status = deck?.status as keyof typeof statusIcons | undefined;
   const StatusIcon = status ? statusIcons[status] : undefined;
@@ -251,7 +312,7 @@ export default function DeckScreen() {
                   {filtering && (
                     <Text style={[styles.meta, { color: colors.textMuted }]}>
                       Showing{' '}
-                      {shown
+                      {mainShown
                         .filter((entry) => !(entry.commander === 1 && entry.section === 'main'))
                         .reduce((total, entry) => total + entry.quantity, 0)}
                     </Text>
@@ -285,20 +346,18 @@ export default function DeckScreen() {
                     </Body>
                   </Card>
                 ) : (
-                  <DeckCards
-                    view={view}
-                    entries={shown}
-                    onOpen={(entry) => setOpenEntry(entry.id)}
-                    onHover={setHovered}
-                    selected={selectedIds}
-                    highlighted={highlighted}
-                    selecting={choosing}
-                    onSelect={toggleSelected}
-                    onDragBegin={(additive) => {
-                      dragBase.current = additive ? selectedIds : new Set();
-                    }}
-                    onDragChange={(ids) => setSelectedIds(new Set([...dragBase.current, ...ids]))}
-                  />
+                  <DeckCards view={view} groups={groupEntries(mainShown)} {...cardProps} />
+                )}
+                {entries.length > 0 && (
+                  <MaybeboardSection
+                    count={maybeboardCount}
+                    onAdd={() => router.push(`/decks/${id}/add`)}
+                    onAddCategory={async (name) => {
+                      await addMaybeboardCategory(db, id, name, randomUUID);
+                      reload();
+                    }}>
+                    <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
+                  </MaybeboardSection>
                 )}
                 {!wide && (
                   <DeckStats
@@ -342,6 +401,7 @@ export default function DeckScreen() {
             onStatuses={() => setEditing('statuses')}
             onRoles={() => setEditing('roles')}
             onMove={moveSelection}
+            onCategory={allInMaybeboard ? () => setMoveTargets(selection.map((entry) => entry.id)) : undefined}
             onRemove={() => setEditing('remove')}
             onSelectAll={() =>
               setSelectedIds(
@@ -418,7 +478,36 @@ export default function DeckScreen() {
               : undefined
           }
           onEdit={editList}
+          onChooseCategory={() => {
+            setMoveTargets([opened.id]);
+            setOpenEntry(undefined);
+          }}
           onClose={() => setOpenEntry(undefined)}
+        />
+      )}
+      {moveTargets && (
+        <MoveToCategoryDialog
+          entries={movingEntries}
+          categories={categories}
+          onMove={(category) => {
+            setMoveTargets(undefined);
+            void moveCards(moveTargets, category);
+          }}
+          onClose={() => setMoveTargets(undefined)}
+        />
+      )}
+      {editingCategory && (
+        <CategoryDialog
+          category={editingCategory}
+          onRename={async (name) => {
+            await renameMaybeboardCategory(db, id, editingCategory.id, name);
+            reload();
+          }}
+          onDelete={() => {
+            setEditingCategory(undefined);
+            void deleteMaybeboardCategory(db, id, editingCategory.id).then(reload);
+          }}
+          onClose={() => setEditingCategory(undefined)}
         />
       )}
       {editing === 'more' && (
