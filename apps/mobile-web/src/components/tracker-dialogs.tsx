@@ -111,12 +111,18 @@ export function SettingsDialog({
 /** Number of players (starts a new game) and who is playing now (keeps the turn count). */
 export function PlayersDialog({
   game,
+  names = [],
+  onPickSeat,
   onSetActive,
   onSetPartner,
   onNewGame,
   onClose,
 }: {
   game: TrackerGame;
+  /** Each seat's player and deck, such as "Sam · Elves"; "Seat 2" when nobody is chosen. */
+  names?: readonly string[];
+  /** Opens the choice of player and deck for a seat. */
+  onPickSeat?: (seat: number) => void;
   onSetActive: (seat: number) => void;
   onSetPartner: (seat: number, partner: boolean) => void;
   onNewGame: (seatCount: SeatCount) => void;
@@ -126,6 +132,22 @@ export function PlayersDialog({
   const playing = game.status === 'in_progress';
   return (
     <Dialog title="Players" onClose={onClose}>
+      {onPickSeat && (
+        <>
+          <DialogText>Who’s playing</DialogText>
+          <DialogText muted>Choose each seat’s player and deck, so the game counts toward their records.</DialogText>
+          {turnOrder(game.seatCount).map((seat) => (
+            <View key={seat} style={styles.seatRow}>
+              <SeatDot game={game} seat={seat} />
+              <DialogButton
+                label={names[seat] ?? `Seat ${seat + 1}`}
+                accessibilityLabel={`Choose the player and deck for seat ${seat + 1}`}
+                onPress={() => onPickSeat(seat)}
+              />
+            </View>
+          ))}
+        </>
+      )}
       <DialogText>Number of players</DialogText>
       <DialogActions>
         {seatCounts.map((count) => (
@@ -154,7 +176,7 @@ export function PlayersDialog({
             <View key={seat} style={styles.seatRow}>
               <SeatDot game={game} seat={seat} />
               <DialogButton
-                label={game.activeSeat === seat ? `Seat ${seat + 1} is playing` : `Seat ${seat + 1}`}
+                label={game.activeSeat === seat ? `${names[seat] ?? `Seat ${seat + 1}`} is playing` : (names[seat] ?? `Seat ${seat + 1}`)}
                 accessibilityLabel={`Make seat ${seat + 1} the active player`}
                 selected={game.activeSeat === seat}
                 onPress={() => onSetActive(seat)}
@@ -269,11 +291,13 @@ export function ResetDialog({ startingLife, onReset, onClose }: { startingLife: 
 /** Choose the winner, a draw, or abandon, then confirm. */
 export function EndGameDialog({
   game,
+  names = [],
   suggestedWinner,
   onEnd,
   onClose,
 }: {
   game: TrackerGame;
+  names?: readonly string[];
   suggestedWinner?: number;
   onEnd: (ending: GameEnding) => void;
   onClose: () => void;
@@ -289,7 +313,7 @@ export function EndGameDialog({
         <View key={seat} style={styles.seatRow}>
           <SeatDot game={game} seat={seat} />
           <DialogButton
-            label={`${isWinner(seat) ? '🏆 ' : ''}Seat ${seat + 1} · ${game.life[seat]} life`}
+            label={`${isWinner(seat) ? '🏆 ' : ''}${names[seat] ?? `Seat ${seat + 1}`} · ${game.life[seat]} life`}
             accessibilityLabel={`Seat ${seat + 1} won`}
             selected={isWinner(seat)}
             onPress={() => setEnding({ kind: 'win', seat })}

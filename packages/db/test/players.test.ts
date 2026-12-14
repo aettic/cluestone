@@ -40,8 +40,13 @@ describe('players', () => {
     expect((await listFriends(db)).map((friend) => friend.display_name)).toEqual(['alex', 'Sam']);
 
     const deckId = await createOpponentDeck(db, sam.id, { name: 'Elves', commander: 'printing-1', bracketLevel: 3 }, ids);
+    await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', bracketLevel: 4, artwork: 'printing-2' });
+    expect(await listOpponentDecks(db)).toMatchObject([{ name: 'Elfball', guest_profile_id: sam.id, bracket_level: 4, artwork: 'printing-2' }]);
+    // Left out, the artwork stays; null goes back to the commander's.
     await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', bracketLevel: 4 });
-    expect(await listOpponentDecks(db)).toMatchObject([{ name: 'Elfball', guest_profile_id: sam.id, bracket_level: 4 }]);
+    expect(await listOpponentDecks(db)).toMatchObject([{ artwork: 'printing-2' }]);
+    await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', bracketLevel: 4, artwork: null });
+    expect(await listOpponentDecks(db)).toMatchObject([{ artwork: null }]);
 
     await createOpponentDeck(db, sam.id, { name: 'Dragons', commander: null, bracketLevel: null }, ids);
     await deleteOpponentDeck(db, deckId);

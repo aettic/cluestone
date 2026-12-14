@@ -6,5 +6,8 @@ export * from './games';
 export * from './decks';
 export * from './cards';
 export * from './annotations';
+export * from './maybeboard';
 export * from './players';
 export * from './settings';
+export * from './game-history';
+export * from './plugin-import';

@@ -1,4 +1,5 @@
 import {
+  type OpponentDeckFields,
   type OpponentDeckRow,
   type ProfileRow,
   createFriend,
@@ -21,6 +22,8 @@ import { Layers, Plus, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { ArtworkPicker } from '@/components/deck/artwork-picker';
+import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
@@ -34,7 +37,7 @@ const ids = { newId: randomUUID, now: () => new Date() };
 type Editing =
   | { kind: 'new-friend' }
   | { kind: 'rename'; friend: ProfileRow }
-  | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard };
+  | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; artwork?: PrintedCard };
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
 
@@ -50,7 +53,7 @@ export function Friends() {
     const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);
     const cards = await getCards(
       db,
-      decks.flatMap((deck) => (deck.commander ? [deck.commander] : [])),
+      decks.flatMap((deck) => [deck.commander, deck.artwork].filter((id): id is string => id !== null)),
     );
     return { friends, decks, cards };
   }, 'friends');
@@ -79,19 +82,21 @@ export function Friends() {
               .filter((deck) => deck.guest_profile_id === friend.id)
               .map((deck) => {
                 const commander = deck.commander ? data.cards.get(deck.commander) : undefined;
+                const artwork = deck.artwork ? data.cards.get(deck.artwork) : undefined;
+                const art = (artwork ?? commander)?.artCrop;
                 return (
                   <Pressable
                     key={deck.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${friend.display_name}’s ${deck.name}`}
-                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander })}
+                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander, artwork })}
                     style={({ pressed }) => [
                       styles.tile,
                       { backgroundColor: colors.surface, borderColor: colors.border },
                       pressed && styles.pressed,
                     ]}>
-                    {commander?.artCrop ? (
-                      <Image source={{ uri: commander.artCrop }} style={styles.art} contentFit="cover" cachePolicy="disk" />
+                    {art ? (
+                      <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" />
                     ) : (
                       <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
                         <Layers size={28} color={colors.textMuted} />
@@ -165,9 +170,10 @@ export function Friends() {
           friend={editing.friend}
           deck={editing.deck}
           commander={editing.commander}
+          artwork={editing.artwork}
           onClose={close}
-          onSave={async (fields, commander) => {
-            if (commander) await saveCards(db, [commander]);
+          onSave={async (fields, cards) => {
+            await saveCards(db, cards);
             if (editing.deck) await updateOpponentDeck(db, editing.deck.id, fields);
             else await createOpponentDeck(db, editing.friend.id, fields, ids);
             close();
@@ -245,6 +251,7 @@ function OpponentDeckDialog({
   friend,
   deck,
   commander: initialCommander,
+  artwork: initialArtwork,
   onSave,
   onClose,
   onDelete,
@@ -252,7 +259,9 @@ function OpponentDeckDialog({
   friend: ProfileRow;
   deck?: OpponentDeckRow;
   commander?: PrintedCard;
-  onSave: (fields: { name: string; commander: string | null; bracketLevel: number | null }, commander?: PrintedCard) => Promise<void>;
+  artwork?: PrintedCard;
+  /** cards: the commander and artwork cards to keep in the cache. */
+  onSave: (fields: OpponentDeckFields, cards: PrintedCard[]) => Promise<void>;
   onClose: () => void;
   onDelete?: () => Promise<void>;
 }) {
@@ -261,6 +270,9 @@ function OpponentDeckDialog({
   const [bracket, setBracket] = useState<number | null>(deck?.bracket_level ?? null);
   const [commander, setCommander] = useState<PrintedCard | undefined>(initialCommander);
   const [commanderId, setCommanderId] = useState<string | null>(deck?.commander ?? null);
+  // Other art for the tile; without it, the commander's art shows.
+  const [artwork, setArtwork] = useState<PrintedCard | undefined>(initialArtwork);
+  const [choosingArt, setChoosingArt] = useState(false);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<PrintedCard[]>();
   const [searching, setSearching] = useState(false);
@@ -280,12 +292,26 @@ function OpponentDeckDialog({
     }
   };
   const save = () =>
-    onSave({ name: name.trim() || commander?.name || '', commander: commanderId, bracketLevel: bracket }, commander).catch((reason: unknown) =>
+    onSave(
+      { name: name.trim() || commander?.name || '', commander: commanderId, bracketLevel: bracket, artwork: artwork?.id ?? null },
+      [commander, artwork].filter((card): card is PrintedCard => card !== undefined),
+    ).catch((reason: unknown) =>
       setError(message(reason)),
     );
 
   return (
-    <Dialog title={deck ? deck.name : `${friend.display_name}’s new deck`} onClose={onClose}>
+    <Dialog
+      title={deck ? deck.name : `${friend.display_name}’s new deck`}
+      onClose={onClose}
+      banner={<ArtBanner uri={(artwork ?? commander)?.artCrop} onPress={() => setChoosingArt(true)} />}>
+      {choosingArt && (
+        <ArtworkPicker
+          commanders={commander && commanderId ? [{ id: commanderId, card: commander, printing_id: commanderId }] : []}
+          onChoose={async (printing) => setArtwork(printing)}
+          onUseCommander={async () => setArtwork(undefined)}
+          onClose={() => setChoosingArt(false)}
+        />
+      )}
       <TextField label="Deck name" value={name} onChangeText={setName} maxLength={64} placeholder={commander?.name ?? 'Elfball'} />
 
       <DialogText muted>Commander</DialogText>
@@ -349,7 +375,7 @@ const tileWidth = 156;
 
 const styles = StyleSheet.create({
   friend: { gap: spacing.sm },
-  friendName: { fontSize: 14, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  friendName: { fontSize: 14, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   tile: { width: tileWidth, height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   newTile: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderStyle: 'dashed', borderWidth: 2 },

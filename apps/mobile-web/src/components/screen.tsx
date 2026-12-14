@@ -14,12 +14,15 @@ export function Screen({
   title,
   showTitle = true,
   maxWidth = maxContentWidth,
+  titleAction,
   children,
 }: {
   title: string;
   /** Off for pages whose content explains itself, like the deck gallery. */
   showTitle?: boolean;
   maxWidth?: number;
+  /** A button on the title's line, at the right. */
+  titleAction?: ReactNode;
   children: ReactNode;
 }) {
   const colors = usePalette();
@@ -29,9 +32,12 @@ export function Screen({
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.md }]}>
         <View style={[styles.content, { maxWidth }]} aria-label={showTitle ? undefined : title}>
           {showTitle && (
-            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-              {title}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                {title}
+              </Text>
+              {titleAction && <View style={styles.titleAction}>{titleAction}</View>}
+            </View>
           )}
           {children}
         </View>
@@ -55,7 +61,9 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
   content: { width: '100%', gap: spacing.md },
-  title: { fontSize: 32, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  titleAction: { flexShrink: 0 },
+  title: { flexShrink: 1, fontSize: 32, fontWeight: '700' },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   body: { fontSize: 16, lineHeight: 22 },
 });

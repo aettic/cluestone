@@ -1,4 +1,4 @@
-import { discardUnfinishedGame, loadUnfinishedGame, saveTrackerGame } from '@cluestone/db';
+import { copyGameSeats, discardUnfinishedGame, loadUnfinishedGame, saveTrackerGame } from '@cluestone/db';
 import type { TrackerGame } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useSQLiteContext } from 'expo-sqlite';
@@ -14,7 +14,9 @@ const saveDelay = 400;
  *
  * `game` is undefined while the saved game is being read. `startOver` replaces
  * the game with a new one; an unfinished game it replaces is removed, while an
- * ended game stays saved for the game history.
+ * ended game stays saved for the game history. With `keepSeats`, the new game
+ * gets the same players and decks. `withGame` runs a change to the game's
+ * records (its seats, say) once the game is saved, and in order with saves.
  */
 export function useSavedGame(create: () => TrackerGame) {
   const db = useSQLiteContext();
@@ -22,7 +24,9 @@ export function useSavedGame(create: () => TrackerGame) {
   // Saves run one after another, never at the same time.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const run = useCallback((task: () => Promise<void>) => {
-    queue.current = queue.current.then(task).catch((error: unknown) => console.warn('Could not save the game', error));
+    const next = queue.current.then(task);
+    queue.current = next.catch((error: unknown) => console.warn('Could not save the game', error));
+    return next;
   }, []);
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export function useSavedGame(create: () => TrackerGame) {
     const current = latest.current;
     if (!current || saved.current === current.game) return;
     saved.current = current.game;
-    run(() => saveTrackerGame(db, current.id, current.game, randomUUID));
+    void run(() => saveTrackerGame(db, current.id, current.game, randomUUID));
   }, [db, run]);
   useEffect(() => {
     if (!state) return;
@@ -71,15 +75,41 @@ export function useSavedGame(create: () => TrackerGame) {
   }, []);
 
   const startOver = useCallback(
-    (game: TrackerGame) => {
+    (game: TrackerGame, options: { keepSeats?: boolean } = {}) => {
       // Write the old game's last changes first, so a game that just ended is kept.
       flush();
       const replaced = latest.current;
-      if (replaced) run(() => discardUnfinishedGame(db, replaced.id));
-      setState({ id: randomUUID(), game });
+      const id = randomUUID();
+      if (replaced && options.keepSeats) {
+        void run(async () => {
+          await saveTrackerGame(db, id, game, randomUUID);
+          await copyGameSeats(db, replaced.id, id, game.seatCount, randomUUID);
+        });
+      }
+      if (replaced) void run(() => discardUnfinishedGame(db, replaced.id));
+      const next = { id, game };
+      latest.current = next;
+      setState(next);
     },
     [db, flush, run],
   );
 
-  return { game: state?.game, setGame, startOver };
+  const withGame = useCallback(
+    (task: (id: string) => Promise<void>) => {
+      flush();
+      const current = latest.current;
+      if (!current) return Promise.resolve();
+      return run(async () => {
+        // A game that has just started may not have been written yet.
+        if (saved.current !== current.game) {
+          saved.current = current.game;
+          await saveTrackerGame(db, current.id, current.game, randomUUID);
+        }
+        await task(current.id);
+      });
+    },
+    [db, flush, run],
+  );
+
+  return { id: state?.id, game: state?.game, setGame, startOver, withGame };
 }

@@ -1,21 +1,37 @@
 import { deckColorCounts, topDeckTags } from '@cluestone/domain';
-import { type DeckStatus, type DeckSummary, createDeck, deckNameLimit, deckStatuses, getCards, listDecks, updateDeck } from '@cluestone/db';
+import {
+  type DeckStatus,
+  type DeckSummary,
+  type GameSummary,
+  createDeck,
+  deckNameLimit,
+  deckStatuses,
+  getCards,
+  listDecks,
+  listGames,
+  updateDeck,
+} from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import Svg, { Circle } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, Plus, Trophy, Wrench, X } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
+import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { readTagList } from '@/components/deck/deck-dialogs';
 import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
+import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { isLit, litBar } from '@/components/deck/filter-choices';
+import { noHover } from '@/components/hover';
+import { useToolbarActions } from '@/components/toolbar-actions';
+import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { mixColors, radius, spacing } from '@/theme/colors';
@@ -41,7 +57,9 @@ export default function DecksScreen() {
       decks.flatMap((deck) => (deck.cover_printing_id ? [deck.cover_printing_id] : [])),
     );
     const art = new Map(decks.map((deck) => [deck.id, cards.get(deck.cover_printing_id ?? '')?.artCrop]));
-    return { decks, art };
+    // Recent games you played with one of your decks, for the Statistics panel.
+    const games = (await listGames(db, { limit: 50 })).filter((game) => yourSeat(game)?.deck_id);
+    return { decks, art, games, gameArt: await loadSeatArt(db, games) };
   }, profileId ?? '');
   const decks = data?.decks;
   const [creating, setCreating] = useState(false);
@@ -57,12 +75,20 @@ export default function DecksScreen() {
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
+  // The two views switch from the right of the toolbar.
+  useToolbarActions(
+    [
+      { key: 'mine', label: 'Your decks', Icon: PlayingCards, selected: view === 'mine', onPress: () => setView('mine') },
+      { key: 'friends', label: 'Friends', Icon: Users, selected: view === 'friends', onPress: () => setView('friends') },
+    ],
+    view,
+  );
 
   const matching = (decks ?? []).filter(
     (deck) =>
       selectedTags.every((tag) => readTagList(deck.tags).includes(tag)) &&
       selectedColors.every((color) => readColorIdentity(deck.color_identity).includes(color)) &&
-      selectedResults.every((result) => (result === 'wins' ? deck.wins : deck.losses) > 0),
+      selectedResults.every((result) => (result === 'wins' ? deck.wins : result === 'draws' ? deck.draws : deck.losses) > 0),
   );
   const filters = [
     ...selectedTags,
@@ -86,35 +112,15 @@ export default function DecksScreen() {
 
   return (
     <Screen title="Decks" showTitle={false} maxWidth={1500}>
-      <View accessibilityRole="tablist" style={styles.views}>
-        {(
-          [
-            ['mine', 'Your decks'],
-            ['friends', 'Friends'],
-          ] as const
-        ).map(([id, label]) => {
-          const selected = view === id;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setView(id)}
-              style={[
-                styles.view,
-                { borderColor: selected ? colors.tint : colors.border, backgroundColor: selected ? colors.tint : 'transparent' },
-              ]}>
-              <Text style={[styles.viewText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
       {view === 'friends' && <Friends />}
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
             <CollectionStats
               decks={decks ?? []}
+              games={data?.games ?? []}
+              gameArt={data?.gameArt ?? new Map()}
+              onOpenGame={(game) => router.push(`/games/${game}`)}
               selectedTags={selectedTags}
               onTag={(chosen) => setSelectedTags(toggled(selectedTags, chosen))}
               selectedColors={selectedColors}
@@ -174,8 +180,14 @@ const barSpace = 170;
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
 /** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
+/** How many games the Recent games panel lists. */
+const recentGames = 4;
+
 function CollectionStats({
   decks,
+  games,
+  gameArt,
+  onOpenGame,
   selectedTags,
   onTag,
   selectedColors,
@@ -184,6 +196,9 @@ function CollectionStats({
   onResult,
 }: {
   decks: DeckSummary[];
+  games: GameSummary[];
+  gameArt: ReadonlyMap<string, string>;
+  onOpenGame: (id: string) => void;
   selectedTags: string[];
   onTag: (tag: string) => void;
   selectedColors: string[];
@@ -202,15 +217,36 @@ function CollectionStats({
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
+  const draws = decks.reduce((total, deck) => total + deck.draws, 0);
+  // Tapping wins or losses on the ring narrows this list too, as in the plugin.
+  const recent = games
+    .filter((game) => {
+      if (selectedResults.length === 0) return true;
+      const outcome = yourOutcome(game);
+      return selectedResults.some((result) =>
+        result === 'wins' ? outcome === 'win' : result === 'losses' ? outcome === 'loss' : game.status === 'drawn',
+      );
+    })
+    .slice(0, recentGames);
   return (
     <View style={styles.stats}>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut wins={wins} losses={losses} selected={selectedResults} onSelect={onResult} />
+        <WinDonut wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>Recent games</Text>
-        <Body muted>Games you log with a deck will show here.</Body>
+        <Text style={[styles.statTitle, { color: colors.text }]}>
+          {selectedResults.length === 1 ? ({ wins: 'Recent wins', draws: 'Recent draws', losses: 'Recent losses' } as const)[selectedResults[0]!] : 'Recent games'}
+        </Text>
+        {recent.length === 0 ? (
+          <Body muted>Games you play with your decks will show here.</Body>
+        ) : (
+          <View style={styles.recent}>
+            {recent.map((game) => (
+              <GameTile key={game.id} game={game} art={gameArt} compact onPress={() => onOpenGame(game.id)} />
+            ))}
+          </View>
+        )}
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Top deck tags</Text>
@@ -255,23 +291,30 @@ function CollectionStats({
                 accessibilityLabel={`Show decks using ${colorNames[color]}, ${counts[color]}`}
                 accessibilityState={{ selected }}
                 onPress={() => onColor(color)}
-                style={({ pressed }) => [styles.barColumn, pressed && styles.pressed]}>
-                <View style={styles.barTrack}>
-                  <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: (counts[color] / mostDecks) * barSpace,
-                        backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
-                        borderColor: selected ? '#e6e6e6' : 'transparent',
-                      },
-                    ]}
-                  />
-                </View>
-                <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                  <ManaPips identity={[color]} size={22} />
-                </View>
+                {...noHover}
+                style={styles.barColumn}>
+                {(state) => (
+                  <>
+                    <View style={styles.barTrack}>
+                      <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
+                      {/* Only the bar brightens under the pointer, not the whole column. */}
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: (counts[color] / mostDecks) * barSpace,
+                            backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
+                            borderColor: selected ? '#e6e6e6' : 'transparent',
+                          },
+                          isLit(state) && litBar,
+                        ]}
+                      />
+                    </View>
+                    <View style={{ opacity: dimmed ? 0.4 : 1 }}>
+                      <ManaPips identity={[color]} size={22} />
+                    </View>
+                  </>
+                )}
               </Pressable>
             );
           })}
@@ -284,57 +327,135 @@ function CollectionStats({
 /** A ring split between wins and losses, with the win rate in the middle (wins / (wins + losses), docs/stats.md). */
 function WinDonut({
   wins,
+  draws,
   losses,
   selected,
   onSelect,
 }: {
   wins: number;
+  draws: number;
   losses: number;
   selected: Result[];
   onSelect: (result: Result) => void;
 }) {
   const colors = usePalette();
   const decided = wins + losses;
+  const total = wins + draws + losses;
   const size = 243;
   const stroke = 36;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const winLength = decided ? (wins / decided) * circumference : 0;
+  const center = size / 2;
+  // Clockwise from the top: wins, then draws, then losses. Empty ones are left out.
+  const segments = (
+    [
+      ['wins', wins, winColor],
+      ['draws', draws, drawColor],
+      ['losses', losses, lossColor],
+    ] as const
+  ).filter(([, count]) => count > 0);
+  let start = 0;
+  const arcs = segments.map(([result, count, color]) => {
+    const arc = { result, color, start, length: (count / total) * circumference };
+    start += arc.length;
+    return arc;
+  });
+  // The ring's segments are buttons too: the one under the pointer brightens, and a tap filters by it.
+  const [hovered, setHovered] = useState<Result>();
+  const ring = useRef<ComponentRef<typeof Pressable>>(null);
+  /** Which segment is at a point in the ring's box, measured clockwise from the top (the ring is turned a quarter). */
+  const segmentAt = (x: number, y: number): Result | undefined => {
+    const dx = x - center;
+    const dy = y - center;
+    const distance = Math.hypot(dx, dy);
+    if (total === 0 || distance < radius - stroke / 2 - 4 || distance > radius + stroke / 2 + 4) return undefined;
+    const along = (((Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * circumference;
+    return arcs.find((arc) => along >= arc.start && along < arc.start + arc.length)?.result ?? arcs.at(-1)?.result;
+  };
+  const segmentFromEvent = (event: { nativeEvent: unknown }): Result | undefined => {
+    const native = event.nativeEvent as { clientX?: number; clientY?: number; locationX?: number; locationY?: number };
+    const node = ring.current as unknown as { getBoundingClientRect?: () => DOMRect } | null;
+    if (Platform.OS === 'web' && native.clientX !== undefined && node?.getBoundingClientRect) {
+      const box = node.getBoundingClientRect();
+      return segmentAt(native.clientX - box.left, (native.clientY ?? 0) - box.top);
+    }
+    return native.locationX !== undefined ? segmentAt(native.locationX, native.locationY ?? 0) : undefined;
+  };
+  const strokeFor = (result: Result, color: string) => {
+    const base = selected.length > 0 && !selected.includes(result) ? dimColor : color;
+    return hovered === result ? mixColors(base, '#ffffff', 0.25) : base;
+  };
+  // Where segments meet, a gap of even width is cut through the ring (a mask, so the panel shows through).
+  const gap = 8;
+  const cut = (along: number) => {
+    const angle = (along / circumference) * 2 * Math.PI;
+    return (
+      <Line
+        key={along}
+        x1={center}
+        y1={center}
+        x2={center + Math.cos(angle) * size}
+        y2={center + Math.sin(angle) * size}
+        stroke="black"
+        strokeWidth={gap}
+      />
+    );
+  };
+  const label = `${wins} wins, ${draws > 0 ? `${draws} ${draws === 1 ? 'draw' : 'draws'}, ` : ''}${losses} losses`;
   return (
     <View style={styles.donutBox}>
-      <View style={{ width: size, height: size }} accessible accessibilityLabel={`${wins} wins, ${losses} losses`}>
+      <Pressable
+        ref={ring}
+        accessible
+        accessibilityLabel={label}
+        {...noHover}
+        onPointerMove={(event) => setHovered(segmentFromEvent(event))}
+        onHoverOut={() => setHovered(undefined)}
+        onPress={(event) => {
+          const segment = segmentFromEvent(event);
+          if (segment) onSelect(segment);
+        }}
+        style={{ width: size, height: size, cursor: hovered ? 'pointer' : 'auto' }}>
         <Svg width={size} height={size} style={styles.donut}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={decided ? (selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor) : colors.surfaceRaised}
-            strokeWidth={stroke}
-            fill="none"
-          />
-          {decided > 0 && (
-            <Circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              stroke={selected.length > 0 && !selected.includes('wins') ? dimColor : winColor}
-              strokeWidth={stroke}
-              fill="none"
-              strokeDasharray={`${winLength} ${circumference}`}
-            />
+          <Defs>
+            <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
+              <Rect x={0} y={0} width={size} height={size} fill="white" />
+              {arcs.length > 1 && arcs.map((arc) => cut(arc.start))}
+            </Mask>
+          </Defs>
+          {total === 0 ? (
+            <Circle cx={center} cy={center} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
+          ) : (
+            <G mask="url(#win-loss-gaps)">
+              {arcs.map((arc) => (
+                <Circle
+                  key={arc.result}
+                  cx={center}
+                  cy={center}
+                  r={radius}
+                  stroke={strokeFor(arc.result, arc.color)}
+                  strokeWidth={stroke}
+                  fill="none"
+                  strokeDasharray={arcs.length > 1 ? `${arc.length} ${circumference}` : undefined}
+                  strokeDashoffset={arcs.length > 1 ? -arc.start : undefined}
+                />
+              ))}
+            </G>
           )}
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
+          {/* Draws don't count toward the win rate (docs/stats.md). */}
           <Text style={[styles.donutText, { color: colors.text }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
-      </View>
+      </Pressable>
       <View style={styles.donutLegend}>
         {(
           [
             ['wins', `${wins} wins`, winColor],
+            ...(draws > 0 ? ([['draws', `${draws} ${draws === 1 ? 'draw' : 'draws'}`, drawColor]] as const) : []),
             ['losses', `${losses} losses`, lossColor],
           ] as const
-        ).map(([result, label, color]) => {
+        ).map(([result, text, color]) => {
           const active = selected.includes(result);
           const dimmed = selected.length > 0 && !active;
           return (
@@ -350,7 +471,7 @@ function WinDonut({
                 pressed && styles.pressed,
               ]}>
               <View style={[styles.legendDot, { backgroundColor: dimmed ? dimColor : color }]} />
-              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{label}</Text>
+              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{text}</Text>
             </Pressable>
           );
         })}
@@ -359,7 +480,7 @@ function WinDonut({
   );
 }
 
-type Result = 'wins' | 'losses';
+type Result = 'wins' | 'draws' | 'losses';
 
 /** The list with the value added, or taken out if it was already there. */
 function toggled<T>(list: readonly T[], value: T): T[] {
@@ -379,6 +500,8 @@ const winColor = '#5cc96b';
 const dimColor = '#666';
 const colorNames: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 const lossColor = '#e5534b';
+/** Draws on the ring: amber, between the win green and the loss red, and unlike the grey of an unchosen segment. */
+const drawColor = '#e0b33a';
 
 /**
  * Tiles in columns, each column stacking its own tiles so taller tiles don't
@@ -604,9 +727,6 @@ function NewDeckDialog({
 }
 
 const styles = StyleSheet.create({
-  views: { flexDirection: 'row', gap: spacing.xs },
-  view: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.lg, borderWidth: 1 },
-  viewText: { fontSize: 15, fontWeight: '600' },
   gallery: { gap: spacing.md },
   disclosure: { gap: spacing.md },
   disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
@@ -649,6 +769,7 @@ const styles = StyleSheet.create({
   moreTags: { justifyContent: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 8 },
   statPanel: { gap: 14 },
+  recent: { gap: spacing.sm },
   statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   statTitle: { fontSize: 20, fontWeight: '700' },
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
@@ -663,18 +784,18 @@ const styles = StyleSheet.create({
   donut: { transform: [{ rotate: '-90deg' }] },
   donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   donutText: { fontSize: 39, fontWeight: '600' },
-  donutLegend: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
+  donutLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, justifyContent: 'center', maxWidth: 243 },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingVertical: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 7,
     borderRadius: 999,
     borderWidth: 1.5,
   },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontSize: 15 },
+  legendText: { fontSize: 14 },
   tagText: { fontSize: 14, fontWeight: '500' },
   record: {
     flexDirection: 'row',

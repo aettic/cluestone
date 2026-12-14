@@ -13,7 +13,8 @@ export default function TabsLayout() {
       <TrackerSettingsProvider>
         <TrackerStatusProvider>
           <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
-            <Tabs.Screen name="index" options={{ title: 'Tracker' }} />
+            <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
+            <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
             <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
             <Tabs.Screen name="games" options={{ title: 'Games' }} />
             <Tabs.Screen name="settings" options={{ title: 'Settings' }} />

@@ -5,6 +5,7 @@ import {
   ArrowRightLeft,
   ChevronLeft,
   ChevronRight,
+  FolderInput,
   Images,
   type LucideIcon,
   Minus,
@@ -41,6 +42,7 @@ export function CardDialog({
   warning,
   labels,
   onEdit,
+  onChooseCategory,
   onClose,
 }: {
   entry: ListEntry;
@@ -49,6 +51,8 @@ export function CardDialog({
   labels?: (show: 'statuses' | 'roles') => ReactNode;
   /** Applies edits to the deck; a new printing comes with the card to cache. */
   onEdit: (edits: EntryEdit[], printing?: PrintedCard) => Promise<void>;
+  /** For a maybeboard card: offers its categories to move it to. */
+  onChooseCategory?: () => void;
   onClose: () => void;
 }) {
   const colors = usePalette();
@@ -85,6 +89,9 @@ export function CardDialog({
           Icon: ArrowRightLeft,
           onPress: () => void edit({ section: 'main' }).then(onClose),
         },
+    ...(entry.section === 'maybeboard' && onChooseCategory
+      ? [{ label: 'Move to category', Icon: FolderInput, onPress: onChooseCategory }]
+      : []),
     {
       label: 'Remove',
       Icon: Trash,

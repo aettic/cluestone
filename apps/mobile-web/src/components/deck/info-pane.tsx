@@ -12,13 +12,14 @@ import {
   roleDefinitions,
   statusCounts,
 } from '@cluestone/domain';
-import { ChevronDown, ChevronRight } from 'lucide-react-native';
-import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type CardFilter, toggleFilter } from '@/components/deck/deck-dialogs';
-import { RoleButton, StatusButton, choiceStyle, pipNames, statusChoices } from '@/components/deck/filter-choices';
+import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, statusChoices } from '@/components/deck/filter-choices';
+import { FoldSection } from '@/components/fold-section';
+import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import type { ListEntry } from '@/data/deck-list';
@@ -52,11 +53,7 @@ export function CommanderPane({
 }) {
   const colors = usePalette();
   return (
-    <View style={styles.section}>
-      <View style={[styles.heading, { borderColor: colors.border }]}>
-        <Text style={[styles.headingText, { color: colors.text }]}>{commanders.length === 1 ? 'Commander' : 'Commanders'}</Text>
-        <Text style={[styles.headingCount, { color: colors.textMuted }]}>{commanders.length}</Text>
-      </View>
+    <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length}>
       {commanders.length === 0 ? (
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Add card.</Text>
       ) : (
@@ -73,7 +70,7 @@ export function CommanderPane({
           ))}
         </View>
       )}
-    </View>
+    </FoldSection>
   );
 }
 
@@ -84,6 +81,7 @@ export function DeckStats({
   overview,
   filter,
   onFilter,
+  games,
 }: {
   cards: readonly DeckCard[];
   /** The deck's color identity: "any color" mana counts only for these. */
@@ -93,6 +91,8 @@ export function DeckStats({
   /** Tapping a column, color, status or role filters the deck's cards by it. */
   filter: CardFilter;
   onFilter: (filter: CardFilter) => void;
+  /** The deck's games, shown above the mana curve. */
+  games?: ReactNode;
 }) {
   const colors = usePalette();
   const stats = manaStats(cards);
@@ -101,7 +101,6 @@ export function DeckStats({
   const peak = Math.max(1, ...stats.curve);
   const roles = roleCounts(cards, roleIndex);
   const statuses = statusCounts(cards);
-  const [showRoles, setShowRoles] = useState(filter.roles.length > 0);
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onFilter(toggleFilter(filter, kind, value));
   const roleRows = [...roleDefinitions(cards)]
     .map(([id, label]) => ({ id, label, count: roles.get(id) ?? 0 }))
@@ -118,14 +117,14 @@ export function DeckStats({
   return (
     <View style={styles.pane}>
       {overview ? (
-        <View style={styles.section}>
-          <Title>Overview</Title>
+        <FoldSection title="Overview">
           <Text style={[styles.overview, { color: colors.text }]}>{overview}</Text>
-        </View>
+        </FoldSection>
       ) : null}
 
-      <View style={styles.section}>
-        <Title>Mana curve</Title>
+      {games}
+
+      <FoldSection title="Mana curve">
         <View
           style={styles.curve}
           accessibilityLabel={`Mana curve: ${stats.curve.map((count, value) => `${count} at ${value}`).join(', ')}`}>
@@ -140,29 +139,35 @@ export function DeckStats({
                   selected: filter.manaValues.includes(value),
                 }}
                 onPress={() => toggle('manaValues', value)}
-                style={(state) => [styles.curveColumn, choiceStyle(state, filter.manaValues, value)]}>
-                <View style={[styles.curveTrack, { borderColor: colors.border }]}>
-                  <Text style={[styles.curveCount, { color: colors.textMuted }]}>{count}</Text>
-                  <View
-                    style={[
-                      styles.curveBar,
-                      {
-                        height: (count / peak) * curveBarSpace,
-                        backgroundColor: colors.tint,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.curveLabel, { color: colors.text }]}>{label}</Text>
+                {...noHover}
+                style={[styles.curveColumn, filter.manaValues.length > 0 && !filter.manaValues.includes(value) && styles.unchosen]}>
+                {(state) => (
+                  <>
+                    <View style={[styles.curveTrack, { borderColor: colors.border }]}>
+                      <Text style={[styles.curveCount, { color: colors.textMuted }]}>{count}</Text>
+                      {/* Only the bar brightens under the pointer, not the whole column. */}
+                      <View
+                        style={[
+                          styles.curveBar,
+                          {
+                            height: (count / peak) * curveBarSpace,
+                            backgroundColor: colors.tint,
+                          },
+                          isLit(state) && litBar,
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.curveLabel, { color: colors.text }]}>{label}</Text>
+                  </>
+                )}
               </Pressable>
             );
           })}
         </View>
         {average !== undefined && <Text style={[styles.note, { color: colors.textMuted }]}>Average mana value {average.toFixed(2)}</Text>}
-      </View>
+      </FoldSection>
 
-      <View style={styles.section}>
-        <Title>Cost</Title>
+      <FoldSection title="Cost">
         <ColorBar
           counts={stats.pips}
           label="Mana symbols in costs"
@@ -170,9 +175,8 @@ export function DeckStats({
           selected={filter.colors}
           onToggle={(code) => toggle('colors', code)}
         />
-      </View>
-      <View style={styles.section}>
-        <Title>Production</Title>
+      </FoldSection>
+      <FoldSection title="Production">
         <ColorBar
           counts={production}
           label="Cards that make each color"
@@ -180,10 +184,9 @@ export function DeckStats({
           selected={filter.produces}
           onToggle={(code) => toggle('produces', code)}
         />
-      </View>
+      </FoldSection>
 
-      <View style={styles.section}>
-        <Title>Status</Title>
+      <FoldSection title="Status">
         {statusRows.length === 0 ? (
           <Text style={[styles.note, { color: colors.textMuted }]}>No card statuses yet. Tap a card to set one.</Text>
         ) : (
@@ -191,41 +194,25 @@ export function DeckStats({
             <StatusButton key={row.id} status={row} count={row.count} chosen={filter.statuses} onPress={() => toggle('statuses', row.id)} />
           ))
         )}
-      </View>
+      </FoldSection>
 
-      <View style={styles.section}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showRoles }}
-          onPress={() => setShowRoles(!showRoles)}
-          style={styles.disclosure}>
-          {showRoles ? <ChevronDown size={20} color={colors.text} /> : <ChevronRight size={20} color={colors.text} />}
-          <Title>Card roles</Title>
-        </Pressable>
-        {showRoles && (
-          <>
-            {!roleIndex && <Text style={[styles.note, { color: colors.textMuted }]}>Default roles load from Scryfall when online.</Text>}
-            {roleRows.length === 0 && <Text style={[styles.note, { color: colors.textMuted }]}>No cards have roles yet.</Text>}
-            {roleRows.map((row) => (
-              <RoleButton
-                key={row.id}
-                id={row.id}
-                label={row.label}
-                count={row.count}
-                chosen={filter.roles}
-                onPress={() => toggle('roles', row.id)}
-              />
-            ))}
-          </>
-        )}
-      </View>
+      {/* Folded away at first, unless the cards are being filtered by a role. */}
+      <FoldSection title="Card roles" startOpen={filter.roles.length > 0}>
+        {!roleIndex && <Text style={[styles.note, { color: colors.textMuted }]}>Default roles load from Scryfall when online.</Text>}
+        {roleRows.length === 0 && <Text style={[styles.note, { color: colors.textMuted }]}>No cards have roles yet.</Text>}
+        {roleRows.map((row) => (
+          <RoleButton
+            key={row.id}
+            id={row.id}
+            label={row.label}
+            count={row.count}
+            chosen={filter.roles}
+            onPress={() => toggle('roles', row.id)}
+          />
+        ))}
+      </FoldSection>
     </View>
   );
-}
-
-function Title({ children }: { children: string }) {
-  const colors = usePalette();
-  return <Text style={[styles.title, { color: colors.text }]}>{children}</Text>;
 }
 
 /**
@@ -295,19 +282,9 @@ function ColorBar({
 const curveBarSpace = 96;
 
 const styles = StyleSheet.create({
+  unchosen: { opacity: 0.4, filter: 'grayscale(1)' } as object,
   pane: { gap: spacing.xl },
-  heading: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    paddingBottom: spacing.xs,
-  },
-  headingText: { fontSize: 20, fontWeight: '700' },
-  headingCount: { fontSize: 17, fontWeight: '600' },
   commanders: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  section: { gap: spacing.sm },
-  title: { fontSize: 20, fontWeight: '700' },
   overview: { fontSize: 15, lineHeight: 22 },
   note: { fontSize: 14 },
   curve: { flexDirection: 'row', gap: 4 },
@@ -356,5 +333,4 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   legendText: { fontSize: 16, fontWeight: '500' },
-  disclosure: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

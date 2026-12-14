@@ -10,3 +10,5 @@ export * from './tracker';
 export * from './plugin-tracker';
 export * from './deck-import';
 export * from './deck-export';
+export * from './plugin-games';
+export * from './spotlight';

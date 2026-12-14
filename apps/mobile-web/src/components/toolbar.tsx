@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { HeartPulse, House, Layers, type LucideIcon, Settings, Users } from 'lucide-react-native';
+import { HeartPulse, House, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
@@ -12,10 +12,10 @@ import { usePalette } from '@/theme/use-palette';
 
 /** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
 const buttons: { route?: string; label: string; Icon: LucideIcon }[] = [
-  { label: 'Home', Icon: House },
+  { route: 'index', label: 'Home', Icon: House },
   { route: 'decks', label: 'Decks', Icon: Layers },
-  { route: 'games', label: 'Games', Icon: Users },
-  { route: 'index', label: 'Tracker', Icon: HeartPulse },
+  { route: 'games', label: 'Games', Icon: ChessKnight },
+  { route: 'tracker', label: 'Tracker', Icon: HeartPulse },
   { route: 'settings', label: 'Settings', Icon: Settings },
 ];
 
@@ -50,7 +50,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   // status bar. Where the system still draws its clock and battery over the top
   // right (Expo Go can't hide them on iPhone Duo; a development build can), the
   // status text keeps clear of that corner. The sizes come from Duo screenshots.
-  const fullScreen = focused === 'index';
+  const fullScreen = focused === 'tracker';
   // The space to the top, left and right of the bar, all the same. On a wide window it leaves room for a
   // page's scroll bar to sit visibly beside the bar; the tracker and small screens keep it tight.
   const edge = window.width < 700 ? spacing.sm : toolbarEdge;

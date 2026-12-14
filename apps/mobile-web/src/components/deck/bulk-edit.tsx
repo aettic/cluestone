@@ -1,6 +1,6 @@
 import type { CardAnnotation } from '@cluestone/db';
 import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } from '@cluestone/domain';
-import { ArrowRightLeft, CircleCheck, type LucideIcon, Tags, Trash, X } from 'lucide-react-native';
+import { ArrowRightLeft, CircleCheck, FolderInput, type LucideIcon, Tags, Trash, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AddLabel } from '@/components/deck/card-labels';
@@ -45,6 +45,7 @@ export function SelectionBar({
   onStatuses,
   onRoles,
   onMove,
+  onCategory,
   onRemove,
   onSelectAll,
   onDone,
@@ -56,6 +57,8 @@ export function SelectionBar({
   onStatuses: () => void;
   onRoles: () => void;
   onMove: () => void;
+  /** Offered when every selected card is in the maybeboard: move them to a category. */
+  onCategory?: () => void;
   onRemove: () => void;
   onSelectAll: () => void;
   onDone: () => void;
@@ -69,6 +72,7 @@ export function SelectionBar({
       <BarButton label="Statuses" Icon={CircleCheck} disabled={none} onPress={onStatuses} />
       <BarButton label="Roles" Icon={Tags} disabled={none} onPress={onRoles} />
       <BarButton label={allInMaybeboard ? 'Move to deck' : 'Move to maybeboard'} Icon={ArrowRightLeft} disabled={none} onPress={onMove} />
+      {onCategory && <BarButton label="Category" Icon={FolderInput} onPress={onCategory} />}
       <BarButton label="Remove" Icon={Trash} danger disabled={none} onPress={onRemove} />
       <Pressable
         accessibilityRole="button"

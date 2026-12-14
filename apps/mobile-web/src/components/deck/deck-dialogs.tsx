@@ -293,7 +293,7 @@ export function MoreMenu({
   onClose,
 }: {
   views?: { label: string; selected: boolean; onPress: () => void }[];
-  onChoose: (action: 'settings' | 'import' | 'export' | 'delete') => void;
+  onChoose: (action: 'settings' | 'log' | 'import' | 'export' | 'delete') => void;
   onClose: () => void;
 }) {
   return (
@@ -309,9 +309,8 @@ export function MoreMenu({
         <DialogButton label="Deck settings" onPress={() => onChoose('settings')} />
       </DialogActions>
       <DialogActions>
-        <DialogButton label="Log game" disabled onPress={() => {}} />
+        <DialogButton label="Log game" onPress={() => onChoose('log')} />
       </DialogActions>
-      <DialogText muted>Logging a game comes with the game history, next milestone.</DialogText>
       <DialogActions>
         <DialogButton label="Import" onPress={() => onChoose('import')} />
         <DialogButton label="Export" onPress={() => onChoose('export')} />
@@ -365,7 +364,8 @@ const styles = StyleSheet.create({
 });
 
 /** The deck's art across the top of Deck settings. Hovering dims it and offers to change it. */
-function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void }) {
+/** A dialog's banner: the deck's art, tapped to choose other art. */
+export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void }) {
   const colors = usePalette();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Choose artwork" onPress={onPress} style={styles.bannerPress}>

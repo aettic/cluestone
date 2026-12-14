@@ -1,0 +1,261 @@
+import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
+import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
+import { useSQLiteContext } from 'expo-sqlite';
+import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { TextField } from '@/components/text-field';
+import { loadTableOptions } from '@/data/games';
+import { useQuery } from '@/data/use-query';
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+const ids = { newId: randomUUID, now: () => new Date() };
+const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+/**
+ * Chooses who sits in a seat and which deck they play, in two steps: first
+ * the player, from a grid of you and your friends; then one of that player's
+ * decks, as tiles with their art. Choosing a deck finishes. A new friend, or a
+ * friend's new deck, can be added by name along the way.
+ */
+export function SeatPlayerDialog({
+  title,
+  current,
+  onChoose,
+  onClose,
+}: {
+  title: string;
+  current?: SeatPlayer | null;
+  /** Null clears the seat. */
+  onChoose: (player: SeatPlayer | null) => void;
+  onClose: () => void;
+}) {
+  const db = useSQLiteContext();
+  const colors = usePalette();
+  const { data, error, reload } = useQuery(() => loadTableOptions(db), 'table-options');
+  /** The player whose decks are showing; undefined while choosing the player. */
+  const [player, setPlayer] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [problem, setProblem] = useState<string>();
+
+  const people = data ? [data.self, ...data.friends] : [];
+  const chosen = people.find((profile) => profile.id === player);
+  const own = !!data && player === data.self.id;
+
+  const add = async () => {
+    try {
+      setProblem(undefined);
+      if (!player) {
+        const friend = await createFriend(db, newName, ids);
+        setPlayer(friend.id);
+      } else {
+        const deck = await createOpponentDeck(db, player, { name: newName, commander: null, bracketLevel: null }, ids);
+        onChoose({ profileId: player, opponentDeckId: deck });
+        return;
+      }
+      setNewName('');
+      setAdding(false);
+      reload();
+    } catch (reason) {
+      setProblem(message(reason));
+    }
+  };
+  const showPlayers = () => {
+    setPlayer(undefined);
+    setAdding(false);
+    setNewName('');
+  };
+
+  const decks =
+    !data || !player
+      ? []
+      : own
+        ? data.decks
+            .filter((deck) => deck.status !== 'archived' || deck.id === current?.deckId)
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((deck) => ({ id: deck.id, name: deck.name, detail: deck.commander_names, selected: current?.deckId === deck.id }))
+        : data.opponentDecks
+            .filter((deck) => deck.guest_profile_id === player)
+            .map((deck) => ({ id: deck.id, name: deck.name, detail: null, selected: current?.opponentDeckId === deck.id }));
+
+  return (
+    <Dialog title={chosen ? `${title} · ${chosen.display_name}` : title} onClose={onClose} maxWidth={620}>
+      {error && <DialogText muted>Couldn’t load the players: {error}</DialogText>}
+      {data && !player && (
+        <>
+          <DialogText muted>Who’s sitting here?</DialogText>
+          <View style={styles.grid}>
+            {people.map((profile) => (
+              <PlayerTile
+                key={profile.id}
+                name={profile.display_name}
+                selected={current?.profileId === profile.id}
+                onPress={() => setPlayer(profile.id)}
+              />
+            ))}
+            <Tile label="Add friend" onPress={() => setAdding(true)} style={styles.playerTile}>
+              <View style={[styles.avatar, { backgroundColor: colors.surfaceRaised }]}>
+                <UserPlus size={24} color={colors.textMuted} />
+              </View>
+              <Text style={[styles.playerName, { color: colors.textMuted }]}>Add friend</Text>
+            </Tile>
+          </View>
+        </>
+      )}
+      {data && player && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to players" onPress={showPlayers} style={styles.back} hitSlop={8}>
+            <ChevronLeft size={18} color={colors.tint} />
+            <Text style={[styles.backText, { color: colors.tint }]}>Players</Text>
+          </Pressable>
+          <DialogText muted>{own ? 'Which of your decks?' : `Which of ${chosen?.display_name ?? 'their'}’s decks?`}</DialogText>
+          {own && decks.length === 0 && <DialogText muted>You have no decks yet. Make one in Decks.</DialogText>}
+          <View style={styles.grid}>
+            {decks.map((deck) => (
+              <DeckTile
+                key={deck.id}
+                name={deck.name}
+                detail={deck.detail}
+                art={data.art.get(deck.id)}
+                selected={deck.selected}
+                onPress={() => onChoose(own ? { profileId: player, deckId: deck.id } : { profileId: player, opponentDeckId: deck.id })}
+              />
+            ))}
+            <Tile label="No deck" onPress={() => onChoose({ profileId: player })} style={styles.deckTile}>
+              <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
+                <Layers size={26} color={colors.textMuted} />
+              </View>
+              <Text style={[styles.deckName, { color: colors.textMuted }]}>No deck</Text>
+            </Tile>
+            {!own && (
+              <Tile label="Add deck" onPress={() => setAdding(true)} style={styles.deckTile}>
+                <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
+                  <Plus size={26} color={colors.textMuted} />
+                </View>
+                <Text style={[styles.deckName, { color: colors.textMuted }]}>Add deck</Text>
+              </Tile>
+            )}
+          </View>
+        </>
+      )}
+      {adding && (
+        <View style={styles.row}>
+          <View style={styles.grow}>
+            <TextField
+              label={player ? 'Deck name' : 'New friend’s name'}
+              value={newName}
+              onChangeText={setNewName}
+              onSubmitEditing={() => void add()}
+              autoFocus
+              error={problem}
+            />
+          </View>
+          <DialogButton label="Add" disabled={!newName.trim()} onPress={() => void add()} />
+        </View>
+      )}
+      <DialogActions>
+        <DialogButton label="Nobody" disabled={!current} onPress={() => onChoose(null)} />
+        <DialogButton label="Cancel" onPress={onClose} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function Tile({
+  label,
+  onPress,
+  selected,
+  style,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  selected?: boolean;
+  style: object;
+  children: ReactNode;
+}) {
+  const colors = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tile, style, { borderColor: selected ? colors.accent : 'transparent' }, pressed && styles.pressed]}>
+      {children}
+    </Pressable>
+  );
+}
+
+function PlayerTile({ name, selected, onPress }: { name: string; selected: boolean; onPress: () => void }) {
+  const colors = usePalette();
+  return (
+    <Tile label={name} selected={selected} onPress={onPress} style={styles.playerTile}>
+      <View style={[styles.avatar, { backgroundColor: selected ? colors.accent : colors.surfaceRaised }]}>
+        <Text style={[styles.initial, { color: selected ? colors.background : colors.text }]}>{name.trim().charAt(0).toUpperCase()}</Text>
+      </View>
+      <Text numberOfLines={1} style={[styles.playerName, { color: colors.text }]}>
+        {name}
+      </Text>
+    </Tile>
+  );
+}
+
+function DeckTile({
+  name,
+  detail,
+  art,
+  selected,
+  onPress,
+}: {
+  name: string;
+  detail: string | null;
+  art?: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = usePalette();
+  return (
+    <Tile label={name} selected={selected} onPress={onPress} style={styles.deckTile}>
+      {art ? (
+        <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" />
+      ) : (
+        <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
+          <Layers size={26} color={colors.textMuted} />
+        </View>
+      )}
+      <Text numberOfLines={2} style={[styles.deckName, { color: colors.text }]}>
+        {name}
+      </Text>
+      {detail ? (
+        <Text numberOfLines={1} style={[styles.deckDetail, { color: colors.textMuted }]}>
+          {detail}
+        </Text>
+      ) : null}
+    </Tile>
+  );
+}
+
+const styles = StyleSheet.create({
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  tile: { borderRadius: radius.md, borderWidth: 2, padding: spacing.xs, gap: spacing.xs },
+  pressed: { opacity: 0.7 },
+  playerTile: { width: 92, alignItems: 'center' },
+  avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
+  initial: { fontSize: 24, fontWeight: '700' },
+  playerName: { fontSize: 14, fontWeight: '600', textAlign: 'center', maxWidth: '100%' },
+  deckTile: { width: 168 },
+  art: { width: '100%', aspectRatio: 1.45, borderRadius: radius.sm },
+  empty: { alignItems: 'center', justifyContent: 'center' },
+  deckName: { fontSize: 14, fontWeight: '700' },
+  deckDetail: { fontSize: 12 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-start' },
+  backText: { fontSize: 15, fontWeight: '600' },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  grow: { flex: 1 },
+});

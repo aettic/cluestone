@@ -43,6 +43,7 @@ describe('migrate', () => {
       'deck',
       'deck_card_annotation',
       'deck_entry',
+      'deck_maybeboard_category',
       'deck_revision',
       'game',
       'game_seat',

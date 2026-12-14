@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
   top: { alignItems: 'center', paddingHorizontal: spacing.md },
   content: { width: '100%', maxWidth: maxContentWidth, gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: 28, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
+  title: { fontSize: 28, fontWeight: '700' },
   kinds: { flexDirection: 'row', gap: spacing.xs },
   kind: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg, borderWidth: 1 },
   kindText: { fontSize: 14, fontWeight: '600' },

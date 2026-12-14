@@ -36,9 +36,11 @@ export function winRate(record: Pick<GameRecord, 'wins' | 'losses'>): number | u
 
 /**
  * A seat's outcome in a finished game. In multiplayer a loss means "did not
- * win": one winner, everyone else lost.
+ * win": one winner, everyone else lost. A completed game with no winner seat
+ * is one where the winner wasn't recorded (an imported note that only says
+ * "Loss"), so every seat in it lost.
  */
 export function seatOutcome(game: { status: string; winnerSeat?: number | null }, seat: number): GameOutcome {
-  if (game.status !== 'completed' || game.winnerSeat === undefined || game.winnerSeat === null) return 'other';
+  if (game.status !== 'completed') return 'other';
   return game.winnerSeat === seat ? 'win' : 'loss';
 }

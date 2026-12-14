@@ -1,6 +1,8 @@
+import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { noHover } from '@/components/hover';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -31,7 +33,7 @@ export function Dialog({
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         {/* The backdrop is a sibling of the panel, not its parent, so the panel's buttons aren't nested in a button. */}
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} {...noHover} />
         <View
           aria-modal
           role="dialog"
@@ -73,10 +75,16 @@ export function DialogButton({
   selected,
   disabled,
   accessibilityLabel,
+  icon: Icon,
+  fit,
 }: {
   label: string;
   onPress: () => void;
   kind?: 'normal' | 'primary' | 'warning';
+  /** Shown before the label. */
+  icon?: LucideIcon;
+  /** Sized to its label instead of sharing a row evenly, for a lone button beside a heading. */
+  fit?: boolean;
   selected?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -93,10 +101,12 @@ export function DialogButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        fit && styles.fit,
         { backgroundColor: fill, borderColor: colors.border },
         pressed && styles.pressed,
         disabled && styles.disabled,
       ]}>
+      {Icon && <Icon size={18} color={text} />}
       <Text style={[styles.buttonText, { color: text }]}>{label}</Text>
     </Pressable>
   );
@@ -137,12 +147,16 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     flexBasis: 0,
     minWidth: 64,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     paddingVertical: 12,
     paddingHorizontal: spacing.md,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  fit: { flexGrow: 0, flexBasis: 'auto' },
   buttonText: { fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.4 },

@@ -1,3 +1,5 @@
+import { isSpotlightCard } from '@cluestone/domain';
+
 import type { SqlDatabase, SqlValue } from './migrate';
 import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
 
@@ -47,6 +49,7 @@ export interface DeckSummary extends DeckRow {
   /** Finished games this deck's owner played with it (any revision): won, lost, and all including draws. */
   wins: number;
   losses: number;
+  draws: number;
   games: number;
 }
 
@@ -124,12 +127,15 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
          ORDER BY entry.id)) AS commander_names,
        COALESCE(record.wins, 0) AS wins,
        COALESCE(record.losses, 0) AS losses,
+       COALESCE(record.draws, 0) AS draws,
        COALESCE(record.games, 0) AS games
      FROM deck
      LEFT JOIN (
        SELECT revision.deck_id,
          SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
-         SUM(game.status = 'completed' AND game.winner_seat IS NOT NULL AND game.winner_seat <> seat.seat) AS losses,
+         -- A completed game without a winner seat is one whose winner wasn't recorded: a loss.
+         SUM(game.status = 'completed' AND (game.winner_seat IS NULL OR game.winner_seat <> seat.seat)) AS losses,
+         SUM(game.status = 'drawn') AS draws,
          COUNT(*) AS games
        FROM game_seat seat
        JOIN deck_revision revision ON revision.id = seat.deck_revision_id
@@ -195,6 +201,7 @@ export async function deleteDeck(db: SqlDatabase, deckId: string): Promise<void>
     await db.runAsync('DELETE FROM deck_entry WHERE revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)', [deckId]);
     await db.runAsync('DELETE FROM deck_revision WHERE deck_id = ?', [deckId]);
     await db.runAsync('DELETE FROM deck_card_annotation WHERE deck_id = ?', [deckId]);
+    await db.runAsync('DELETE FROM deck_maybeboard_category WHERE deck_id = ?', [deckId]);
     await db.runAsync('DELETE FROM deck WHERE id = ?', [deckId]);
     await db.execAsync('COMMIT;');
   } catch (error) {
@@ -238,10 +245,25 @@ export type EntryEdit =
   | { kind: 'remove'; entryId: string };
 
 /**
+ * Whether these edits only touch the maybeboard: adding to it, changing or
+ * removing cards that are in it and stay there. Those don't change the deck
+ * that was played, so they never start a new revision.
+ */
+function onlyMaybeboard(edits: readonly EntryEdit[], entries: readonly DeckEntryRow[]): boolean {
+  const sectionOf = new Map(entries.map((entry) => [entry.id, entry.section]));
+  return edits.every((edit) => {
+    if (edit.kind === 'add') return edit.section === 'maybeboard';
+    if (sectionOf.get(edit.entryId) !== 'maybeboard') return false;
+    return edit.kind === 'remove' || edit.changes.section === undefined || edit.changes.section === 'maybeboard';
+  });
+}
+
+/**
  * Changes a deck's card list. If the current revision has been played, the
  * list is first copied into a new revision, and the edits apply to the copy;
- * entry ids from the old revision are matched to their copies. Returns the
- * revision that was changed.
+ * entry ids from the old revision are matched to their copies. Edits that
+ * only touch the maybeboard apply in place. Returns the revision that was
+ * changed.
  */
 export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
   const at = timestamp(ids);
@@ -250,7 +272,7 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     let revision = await currentRevision(db, deckId);
     if (!revision) throw new Error('This deck has no revision.');
     const copies = new Map<string, string>();
-    if (await isRevisionPlayed(db, revision.id)) {
+    if (!onlyMaybeboard(edits, await listEntries(db, revision.id)) && (await isRevisionPlayed(db, revision.id))) {
       const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
       await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,
@@ -317,4 +339,43 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     await db.execAsync('ROLLBACK;');
     throw error;
   }
+}
+
+/** A card in one of your decks' current lists, for the home page's Card spotlight. */
+export interface SpotlightEntry {
+  entry_id: string;
+  printing_id: string;
+  deck_id: string;
+  deck_name: string;
+  name: string;
+}
+
+/**
+ * The main-deck cards (commanders included) in the current list of each of a
+ * player's decks, one entry per card name, except basic lands and staples
+ * (isSpotlightCard). Archived decks are left out.
+ */
+export async function listSpotlightCards(db: SqlDatabase, profileId: string): Promise<SpotlightEntry[]> {
+  const rows = await db.getAllAsync<SpotlightEntry & { type_line: string | null }>(
+    `SELECT entry.id AS entry_id, entry.printing_id, deck.id AS deck_id, deck.name AS deck_name,
+       oracle_card.name, oracle_card.type_line
+     FROM deck
+     JOIN deck_revision revision ON revision.deck_id = deck.id
+       AND revision.number = (SELECT MAX(number) FROM deck_revision latest WHERE latest.deck_id = deck.id)
+     JOIN deck_entry entry ON entry.revision_id = revision.id AND entry.section = 'main'
+     JOIN card_printing ON card_printing.id = entry.printing_id
+     JOIN oracle_card ON oracle_card.id = card_printing.oracle_id
+     WHERE deck.profile_id = ? AND deck.status <> 'archived'
+     ORDER BY deck.name COLLATE NOCASE, entry.id`,
+    [profileId],
+  );
+  const seen = new Set<string>();
+  const cards: SpotlightEntry[] = [];
+  for (const { type_line: typeLine, ...row } of rows) {
+    const key = row.name.toLowerCase();
+    if (seen.has(key) || !isSpotlightCard({ name: row.name, typeLine })) continue;
+    seen.add(key);
+    cards.push(row);
+  }
+  return cards;
 }

@@ -1,4 +1,4 @@
-import type { SeatColor } from '@cluestone/domain';
+import { type SeatColor, defaultSeatColors } from '@cluestone/domain';
 
 /**
  * Cluestone's colors. The look follows images/home-mockup.png: stone greys
@@ -48,6 +48,11 @@ export const seatColorValues: Record<SeatColor, string> = {
   blue: '#2f6fb3',
   purple: '#7146a6',
 };
+
+/** The color a seat gets in a new game, as a value. */
+export function defaultSeatColorValue(seat: number): string {
+  return seatColorValues[defaultSeatColors[seat] ?? 'red'];
+}
 
 /** A #rrggbb color with transparency, for see-through surfaces. */
 export function withAlpha(hex: string, alpha: number): string {

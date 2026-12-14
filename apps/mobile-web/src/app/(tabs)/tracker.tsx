@@ -1,0 +1,416 @@
+import {
+  type SeatCount,
+  type TrackerGame,
+  advanceTurn,
+  changeCommanderDamage,
+  changeLife,
+  endGame,
+  endingOffer,
+  isSeatOut,
+  newGame,
+  pauseGame,
+  resumeGame,
+  rewindTo,
+  setActiveSeat,
+  setPartner,
+  setSyncCommanderDamage,
+  turnOrder,
+} from '@cluestone/domain';
+import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
+import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
+import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+
+import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
+import { DialogActions, DialogButton } from '@/components/dialog';
+import { GameRecordDialog } from '@/components/games/game-record-dialog';
+import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
+import { type GameMenuAction, GameMenu } from '@/components/game-menu';
+import { LifeTapZones } from '@/components/life-tap-zones';
+import { Body, Card } from '@/components/screen';
+import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { seatTitle } from '@/data/games';
+import { useSavedGame } from '@/data/use-saved-game';
+import { useTrackerSettings } from '@/components/tracker-settings';
+import { useTrackerStatus } from '@/components/tracker-status';
+import { type Point, TurnButton } from '@/components/turn-button';
+import { radius, seatColorValues, spacing, withAlpha } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+function describeEnding(game: TrackerGame, names: readonly string[]): string {
+  switch (game.status) {
+    case 'completed':
+      return `Game over · ${names[game.winnerSeat!] ?? `Seat ${game.winnerSeat! + 1}`} won`;
+    case 'drawn':
+      return 'Game over · Draw';
+    case 'abandoned':
+      return 'Game abandoned';
+    case 'paused':
+      return 'Game paused';
+    default:
+      return '';
+  }
+}
+
+/**
+ * The life tracker, filling the window below the toolbar, which shows the
+ * round, turn and active player. The center button passes the turn on a tap
+ * and opens the game menu when held. The game is saved on the device as it
+ * changes, so it survives the app closing.
+ */
+export default function TrackerScreen() {
+  const [settings] = useTrackerSettings();
+  const saved = useSavedGame(() =>
+    newGame({ seatCount: 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
+  );
+  const colors = usePalette();
+  if (!saved.game) {
+    return (
+      <View style={[styles.screen, styles.loading, { backgroundColor: colors.background }]}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  return (
+    <Tracker
+      id={saved.id!}
+      game={saved.game}
+      setGame={saved.setGame}
+      startOver={saved.startOver}
+      withGame={saved.withGame}
+    />
+  );
+}
+
+/** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
+type Panel = { kind: 'record' } | { kind: 'seat'; seat: number; back?: 'record' | 'players' };
+
+function Tracker({
+  id,
+  game,
+  setGame,
+  startOver,
+  withGame,
+}: {
+  id: string;
+  game: TrackerGame;
+  setGame: (update: (game: TrackerGame) => TrackerGame) => void;
+  startOver: (game: TrackerGame, options?: { keepSeats?: boolean }) => void;
+  withGame: (task: (id: string) => Promise<void>) => Promise<void>;
+}) {
+  const db = useSQLiteContext();
+  const [panel, setPanel] = useState<Panel>();
+  // Each seat's player and deck, from the game's record.
+  const [seats, setSeats] = useState<GameSeatDetail[]>([]);
+  const [seatArt, setSeatArt] = useState<ReadonlyMap<number, string>>(new Map());
+  const reloadSeats = useCallback(() => {
+    withGame(async (gameId) => {
+      const loaded = await listGameSeats(db, gameId);
+      // Each seat's background: the art of its deck (chosen artwork or commander).
+      const cards = await getCards(
+        db,
+        loaded.flatMap((entry) => (entry.cover_printing_id ? [entry.cover_printing_id] : [])),
+      );
+      if (gameId !== id) return;
+      setSeats(loaded);
+      setSeatArt(new Map(loaded.flatMap((entry) => {
+        const art = entry.cover_printing_id ? cards.get(entry.cover_printing_id)?.artCrop : undefined;
+        return art ? [[entry.seat, art] as const] : [];
+      })));
+    }).catch((error: unknown) => console.warn('Could not load the players', error));
+  }, [db, id, withGame]);
+  // Again when the tracker comes back into view, as a deck may have been renamed.
+  useFocusEffect(reloadSeats);
+  const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
+  const changeSeats = (task: (gameId: string) => Promise<void>) =>
+    withGame(task)
+      .catch((error: unknown) => console.warn('Could not save the players', error))
+      .then(reloadSeats);
+  const [settings, setSettings] = useTrackerSettings();
+  const [menuAt, setMenuAt] = useState<Point>();
+  const [dialog, setDialog] = useState<GameMenuAction>();
+  /** The commander damage each seat is editing, if any. */
+  const [editing, setEditing] = useState<Partial<Record<number, DamageSource>>>({});
+  const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
+  const colors = usePalette();
+  const [, setStatus] = useTrackerStatus();
+  const inset = useToolbarInset();
+  const focused = useIsFocused();
+  // Everything on the board scales with its size, so small screens fit.
+  const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
+
+  const playing = game.status === 'in_progress';
+  const paused = game.status === 'paused';
+  const order = turnOrder(game.seatCount);
+  const far = Math.floor(game.seatCount / 2);
+  const rows = [order.slice(0, far), order.slice(far).reverse()];
+  const columns = Math.max(...rows.map((row) => row.length));
+  const metrics = seatMetrics(
+    (boardSize.width - spacing.sm * (columns - 1)) / columns,
+    (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length,
+  );
+  const centerSize = centerButtonSize(boardSize.width, boardSize.height);
+  const offer = endingOffer(game);
+  const close = () => setDialog(undefined);
+  const startNewGame = (seatCount: SeatCount = game.seatCount) => {
+    // The same table keeps its Partner toggles; a different number of players starts fresh.
+    const partner = seatCount === game.seatCount ? game.partner : undefined;
+    // The same table also keeps its players and decks, for the next game with the same group.
+    setSeats(seatCount === game.seatCount ? seats : []);
+    if (seatCount !== game.seatCount) setSeatArt(new Map());
+    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
+      keepSeats: seatCount === game.seatCount,
+    });
+    close();
+    setPanel(undefined);
+  };
+
+  const choose = (action: GameMenuAction) => {
+    setMenuAt(undefined);
+    if (action === 'extra') setGame((current) => advanceTurn(current, { extra: true }));
+    else if (action === 'pause') setGame((current) => (current.status === 'paused' ? resumeGame(current) : pauseGame(current)));
+    else setDialog(action);
+  };
+
+  const status = playing ? `Round ${game.round}, Turn ${game.turn} · ${names[game.activeSeat]}` : describeEnding(game, names);
+  useEffect(() => setStatus(status), [status, setStatus]);
+
+  // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: inset }]}>
+      {/*
+        Full screen while the tracker is open, like a game: the status bar is hidden.
+        On iPhone Duo the status bar sits in a vertical bar beside the app, which
+        `hidden` alone doesn't affect; turning the vertical bar off moves it back to
+        the top, where `hidden` applies.
+      */}
+      {focused && <StatusBar hidden verticalBarBehaviorIOS="disabled" />}
+      {(offer || !playing) && (
+        <Card>
+          {playing && offer && (
+            <>
+              <Body muted>
+                {offer.winnerSeat === undefined ? 'No players are left in.' : `Only ${names[offer.winnerSeat]} is left in.`} End the game?
+              </Body>
+              <DialogActions>
+                <DialogButton label="End game" onPress={() => setDialog('end')} />
+              </DialogActions>
+            </>
+          )}
+          {paused && (
+            <>
+              <Body muted>The game is paused. Life and turns are locked until you resume.</Body>
+              <DialogActions>
+                <DialogButton label="Resume" kind="primary" onPress={() => setGame(resumeGame)} />
+              </DialogActions>
+            </>
+          )}
+          {!playing && !paused && (
+            <DialogActions>
+              <DialogButton label="Players and notes" onPress={() => setPanel({ kind: 'record' })} />
+              <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
+            </DialogActions>
+          )}
+        </Card>
+      )}
+      <View
+        style={[styles.board, paused && styles.locked]}
+        onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
+        {rows.map((row, index) => (
+          <View key={index} style={styles.row}>
+            {row.map((seat) => {
+              const damage = editing[seat];
+              // A partner's damage can't be edited once that seat's Partner toggle is off.
+              const open = damage && (damage.slot === 0 || game.partner[damage.source]) ? damage : undefined;
+              return (
+                <View
+                  key={seat}
+                  testID={`seat-${seat + 1}`}
+                  style={[
+                    styles.seat,
+                    { backgroundColor: seatColorValues[game.colors[seat]!] },
+                    isSeatOut(game, seat) && styles.out,
+                    playing && game.activeSeat === seat && { borderColor: colors.accent },
+                  ]}>
+                  {seatArt.get(seat) && (
+                    // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
+                    <View style={styles.art}>
+                      <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
+                      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+                    </View>
+                  )}
+                  {open ? (
+                    <CommanderDamageEditor
+                      game={game}
+                      seat={seat}
+                      damage={open}
+                      metrics={metrics}
+                      // The sync setting lives in Settings (tab or menu); apply it as damage changes.
+                      onChange={(delta) =>
+                        setGame((current) =>
+                          changeCommanderDamage(
+                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            seat,
+                            open.source,
+                            open.slot,
+                            delta,
+                          ),
+                        )
+                      }
+                      onSelect={(next) => edit(seat, next)}
+                      onClose={() => edit(seat, undefined)}
+                    />
+                  ) : (
+                    <>
+                      <LifeTapZones
+                        label={names[seat]!}
+                        iconSize={metrics.iconSize}
+                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                      />
+                      {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
+                      <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
+                        {game.life[seat]}
+                      </Text>
+                      <SeatLabel
+                        text={names[seat]!}
+                        metrics={metrics}
+                        accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
+                        onPress={() => setPanel({ kind: 'seat', seat })}
+                      />
+                      <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
+                    </>
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        ))}
+        <View style={styles.center}>
+          <TurnButton
+            size={centerSize}
+            disabled={!playing}
+            onAdvance={() => setGame((current) => advanceTurn(current))}
+            onOpenMenu={setMenuAt}
+          />
+        </View>
+      </View>
+
+      {menuAt && (
+        <GameMenu
+          center={menuAt}
+          centerSize={centerSize}
+          disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
+          paused={paused}
+          onChoose={choose}
+          onClose={() => setMenuAt(undefined)}
+        />
+      )}
+      {dialog === 'random' && <RandomDialog game={game} onClose={close} />}
+      {dialog === 'settings' && <SettingsDialog settings={settings} onChange={setSettings} onClose={close} />}
+      {dialog === 'players' && (
+        <PlayersDialog
+          game={game}
+          names={names}
+          onPickSeat={(seat) => {
+            close();
+            setPanel({ kind: 'seat', seat, back: 'players' });
+          }}
+          onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
+          onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
+          onNewGame={startNewGame}
+          onClose={close}
+        />
+      )}
+      {dialog === 'rewind' && (
+        <RewindDialog
+          game={game}
+          onRestore={(turn) => {
+            setGame((current) => rewindTo(current, turn));
+            close();
+          }}
+          onClose={close}
+        />
+      )}
+      {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
+      {dialog === 'end' && (
+        <EndGameDialog
+          game={game}
+          names={names}
+          suggestedWinner={offer?.winnerSeat}
+          onEnd={(ending) => {
+            setGame((current) => endGame(current, ending));
+            close();
+            // Straight on to who played what, and notes: the moment a game gets recorded.
+            setPanel({ kind: 'record' });
+          }}
+          onClose={close}
+        />
+      )}
+      {panel?.kind === 'record' && !playing && !paused && (
+        <GameRecordDialog
+          game={game}
+          seats={seats}
+          onPickSeat={(seat) => setPanel({ kind: 'seat', seat, back: 'record' })}
+          onJournal={(seat, journal) => void changeSeats((gameId) => setSeatJournal(db, gameId, seat, journal))}
+          onNewGame={() => startNewGame()}
+          onClose={() => setPanel(undefined)}
+        />
+      )}
+      {panel?.kind === 'seat' && (
+        <SeatPlayerDialog
+          title={`Seat ${panel.seat + 1}`}
+          current={(() => {
+            const detail = seats.find((entry) => entry.seat === panel.seat);
+            return detail
+              ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id }
+              : undefined;
+          })()}
+          onChoose={(player) => {
+            const seat = panel.seat;
+            void changeSeats((gameId) =>
+              setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
+            );
+            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
+            if (panel.back === 'players') setDialog('players');
+          }}
+          onClose={() => {
+            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
+            if (panel.back === 'players') setDialog('players');
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
+  board: { flex: 1, position: 'relative', gap: spacing.sm },
+  row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
+  center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
+  seat: {
+    flex: 1,
+    position: 'relative',
+    overflow: 'hidden',
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
+  out: { opacity: 0.35 },
+  art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
+  shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
+  loading: { alignItems: 'center', justifyContent: 'center' },
+  // The board stays visible while paused, but taps do nothing.
+  locked: { opacity: 0.6 },
+  // Taps pass through the text to the tap zones underneath.
+  life: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
+});

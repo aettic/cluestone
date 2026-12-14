@@ -77,6 +77,15 @@ export function choiceStyle<T>(state: PressableStateCallbackType, chosen: readon
   return out;
 }
 
+/** Whether a pressable is under the pointer or pressed (web), for brightening just part of it. */
+export function isLit(state: PressableStateCallbackType): boolean {
+  const { hovered, pressed } = state as PressableStateCallbackType & { hovered?: boolean };
+  return Platform.OS === 'web' && (hovered === true || pressed);
+}
+
+/** A bar in a chart, brightened while its column is hovered. */
+export const litBar = { filter: 'brightness(1.25)' } as ViewStyle;
+
 /** A status as a tinted row with its colored icon square, label and (in the sidebar) count. */
 export function StatusButton({
   status,
