@@ -1,3 +1,4 @@
+import { type Href, usePathname, useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { HeartPulse, House, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
@@ -11,12 +12,13 @@ import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
-const buttons: { route?: string; label: string; Icon: LucideIcon }[] = [
-  { route: 'index', label: 'Home', Icon: House },
-  { route: 'decks', label: 'Decks', Icon: Layers },
-  { route: 'games', label: 'Games', Icon: ChessKnight },
-  { route: 'tracker', label: 'Tracker', Icon: HeartPulse },
-  { route: 'settings', label: 'Settings', Icon: Settings },
+// `path` is the tab's main page: pressing the tab you're already on goes back to it.
+const buttons: { route?: string; path: Href; label: string; Icon: LucideIcon }[] = [
+  { route: 'index', path: '/', label: 'Home', Icon: House },
+  { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers },
+  { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight },
+  { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse },
+  { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings },
 ];
 
 /** Button size for a window: 44 on big screens, down to 34 on a phone in landscape. */
@@ -39,6 +41,8 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   const [status] = useTrackerStatus();
   const actions = useToolbarActionList();
   const focused = state.routes[state.index]?.name;
+  const router = useRouter();
+  const pathname = usePathname();
   const setInset = useSetToolbarInset();
   // The device's safe area: the status bar, clock and battery, and camera cutouts.
   const insets = useSafeAreaInsets();
@@ -74,7 +78,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         {/* Darkens the blur so the icons and text stay readable over busy art. */}
         <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.3) }]} />
         <View style={styles.buttons}>
-          {buttons.map(({ route, label, Icon }) => {
+          {buttons.map(({ route, path, label, Icon }) => {
             const target = route ? state.routes.find((r) => r.name === route) : undefined;
             const active = route !== undefined && route === focused;
             return (
@@ -83,7 +87,15 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
                 accessibilityRole="tab"
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
-                onPress={target ? () => navigateToTab(target.key) : undefined}
+                onPress={
+                  target
+                    ? () => {
+                        // Already on this tab but deeper in it (a deck's page, say): back to the tab's main page.
+                        if (active && pathname !== path) router.dismissTo(path);
+                        else navigateToTab(target.key);
+                      }
+                    : undefined
+                }
                 style={({ pressed }) => [
                   styles.button,
                   { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },

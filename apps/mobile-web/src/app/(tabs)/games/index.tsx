@@ -3,7 +3,7 @@ import { gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Trophy, X } from 'lucide-react-native';
+import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DialogButton } from '@/components/dialog';
@@ -50,7 +50,7 @@ export default function GamesScreen() {
               <View style={styles.record}>
                 <Stat Icon={ChessKnight} count={record.played} label="played" color={colors.text} />
                 <Stat Icon={Trophy} count={record.wins} label="won" color={winColor} />
-                <Stat Icon={X} count={record.losses} label="lost" color={lossColor} />
+                <Stat Icon={Swords} count={record.losses} label="lost" color={lossColor} />
                 {record.other > 0 && <Stat Icon={Handshake} count={record.other} label="drawn" color={colors.textMuted} />}
               </View>
               <Body muted>{describeWinRate(record)}</Body>

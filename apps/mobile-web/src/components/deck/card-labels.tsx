@@ -3,7 +3,7 @@ import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } fr
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { StatusButton, statusChoices } from '@/components/deck/filter-choices';
+import { StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
 import { DialogButton, DialogText } from '@/components/dialog';
 import { radius } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -33,10 +33,11 @@ export function CardLabels({
   customStatuses: readonly string[];
   onChange: (changes: Partial<CardAnnotation>) => void;
 }) {
+  const choices = useStatusChoices();
   const defaults = [...(roleIndex?.rolesFor(name) ?? [])];
   const roles = rolesForCard({ card: { name }, ...annotation }, roleIndex);
   // Game Changer comes from Scryfall, so it isn't a switch here: the card dialog shows it as a fixed tag.
-  const statusOptions = statusChoices([...new Set([...customStatuses, ...annotation.statuses])]).filter(
+  const statusOptions = choices([...customStatuses, ...annotation.statuses], true).filter(
     (status) => status.id !== gameChangerStatus.id,
   );
   const toggleStatus = (id: string) =>

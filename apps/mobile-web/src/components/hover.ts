@@ -22,7 +22,7 @@ export const hoverCss = `@media (hover: hover) {
     inset: 0;
     z-index: -1;
     border-radius: inherit;
-    background: rgba(255, 255, 255, 0.09);
+    background: rgba(255, 255, 255, 0.06);
     opacity: 0;
     pointer-events: none;
     transition: opacity 120ms ease-out;
@@ -30,5 +30,5 @@ export const hoverCss = `@media (hover: hover) {
   ${lit} { opacity: 1; }
 }
 @media (hover: hover) and (prefers-color-scheme: light) {
-  ${layers} { background: rgba(0, 0, 0, 0.06); }
+  ${layers} { background: rgba(0, 0, 0, 0.045); }
 }`;

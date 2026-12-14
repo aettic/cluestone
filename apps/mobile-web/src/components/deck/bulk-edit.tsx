@@ -4,7 +4,7 @@ import { ArrowRightLeft, CircleCheck, FolderInput, type LucideIcon, Tags, Trash,
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AddLabel } from '@/components/deck/card-labels';
-import { RoleButton, StatusButton, statusChoices } from '@/components/deck/filter-choices';
+import { RoleButton, StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing } from '@/theme/colors';
@@ -136,7 +136,8 @@ export function BulkStatusesDialog({
   onClose: () => void;
 }) {
   const cards = labelledCards(entries);
-  const options = statusChoices(customStatuses).filter((status) => status.id !== gameChangerStatus.id);
+  const choices = useStatusChoices();
+  const options = choices(customStatuses, true).filter((status) => status.id !== gameChangerStatus.id);
   const having = (id: string) => cards.filter((card) => card.annotation.statuses.includes(id)).length;
   const toggle = (id: string) => {
     const all = having(id) === cards.length;

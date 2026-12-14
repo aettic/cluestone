@@ -1,8 +1,12 @@
+import type { CustomCardStatus } from '@cluestone/db';
 import { type Pip, cardStatuses, gameChangerStatus } from '@cluestone/domain';
 import { Ban, Check, Copy, type LucideIcon, Scissors, Star, Tag, Truck, Zap } from 'lucide-react-native';
 import { Platform, Pressable, type PressableStateCallbackType, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { useCallback } from 'react';
 import { SvgXml } from 'react-native-svg';
 
+import { useCustomStatuses } from '@/components/custom-statuses';
+import { lucideIcons } from '@/components/lucide-icons';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -29,11 +33,11 @@ const statusIcons: Record<string, LucideIcon> = {
   scissors: Scissors,
   zap: Zap,
 };
-const customStatusColor = '#6b6b6b';
+export const customStatusColor = '#6b6b6b';
 
-/** A status's Lucide icon by its icon name; custom statuses get a tag. */
+/** A status's Lucide icon by its icon name (any Lucide icon); a tag when it has none. */
 export function StatusIcon({ icon, size, color }: { icon: string; size: number; color: string }) {
-  const Icon = statusIcons[icon] ?? Tag;
+  const Icon = statusIcons[icon] ?? lucideIcons[icon] ?? Tag;
   return <Icon size={size} color={color} strokeWidth={2.3} />;
 }
 
@@ -42,25 +46,46 @@ export interface StatusChoice {
   label: string;
   color: string;
   icon: string;
-  /** The icon's color on its square: white, or dark on Game Changer's gold. */
+  /** The icon's color on its square: white, or dark on a light color such as Game Changer's gold. */
   ink: string;
 }
 
-/** Every status, in the sidebar's order: the built-in ones, custom ones, then Game Changer. */
-export function statusChoices(custom: readonly string[]): StatusChoice[] {
+/** White or near-black, whichever reads better on a #rrggbb color. */
+export function inkFor(hex: string): string {
+  const value = parseInt(hex.slice(1), 16);
+  if (Number.isNaN(value)) return '#fff';
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+  return 0.299 * r + 0.587 * g + 0.114 * b > 170 ? '#281f08' : '#fff';
+}
+
+/**
+ * Every status, in the sidebar's order: the built-in ones, custom ones, then
+ * Game Changer. `styles` gives custom statuses their chosen color and icon.
+ */
+export function statusChoices(custom: readonly string[], styles?: readonly CustomCardStatus[]): StatusChoice[] {
   return [
     ...cardStatuses.map((status) => ({ ...status, ink: '#fff' })),
-    ...custom
+    ...[...new Set(custom)]
       .filter((status) => !cardStatuses.some((builtIn) => builtIn.id === status))
-      .map((status) => ({
-        id: status,
-        label: status,
-        color: customStatusColor,
-        icon: 'tag',
-        ink: '#fff',
-      })),
+      .map((status) => {
+        const style = styles?.find((entry) => entry.label === status);
+        const color = style?.color ?? customStatusColor;
+        return { id: status, label: status, color, icon: style?.icon ?? 'tag', ink: inkFor(color) };
+      }),
     { ...gameChangerStatus, ink: '#281f08' },
   ];
+}
+
+/**
+ * `statusChoices` with your custom statuses' colors and icons. With
+ * `includeAll`, every custom status you've made is offered, used or not.
+ */
+export function useStatusChoices(): (custom: readonly string[], includeAll?: boolean) => StatusChoice[] {
+  const { statuses } = useCustomStatuses();
+  return useCallback(
+    (custom, includeAll) => statusChoices(includeAll ? [...custom, ...statuses.map((status) => status.label)] : custom, statuses),
+    [statuses],
+  );
 }
 
 /**

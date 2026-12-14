@@ -16,7 +16,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -177,6 +177,11 @@ export default function DecksScreen() {
 /** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
 /** The tallest bar's height. */
 const barSpace = 170;
+const barLabel = 22;
+const barGap = 12;
+const pipSize = 22;
+/** The smallest the ring and color chart get, for a short Recent games list. */
+const minChartHeight = 160;
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
 /** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
@@ -213,6 +218,11 @@ function CollectionStats({
     tags: readTagList(deck.tags),
   }));
   const counts = deckColorCounts(summaries);
+  // The ring and the color bars are as tall as the Recent games list, so all three end on one line;
+  // the ring's legend and the bars' pips hang below it.
+  const [listHeight, setListHeight] = useState(0);
+  const chartHeight = listHeight > 0 ? Math.max(minChartHeight, listHeight) : barSpace + barLabel;
+  const barHeight = chartHeight - barLabel;
   const tags = topDeckTags(summaries);
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
@@ -232,7 +242,7 @@ function CollectionStats({
     <View style={styles.stats}>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
+        <WinDonut size={chartHeight} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
         <Text style={[styles.statTitle, { color: colors.text }]}>
@@ -241,7 +251,7 @@ function CollectionStats({
         {recent.length === 0 ? (
           <Body muted>Games you play with your decks will show here.</Body>
         ) : (
-          <View style={styles.recent}>
+          <View style={styles.recent} onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}>
             {recent.map((game) => (
               <GameTile key={game.id} game={game} art={gameArt} compact onPress={() => onOpenGame(game.id)} />
             ))}
@@ -265,11 +275,11 @@ function CollectionStats({
                   onPress={() => onTag(label)}
                   style={({ pressed }) => [
                     styles.statTag,
-                    { backgroundColor: selected ? colors.tint : colors.surfaceRaised },
+                    { backgroundColor: selected ? colors.tint : mixColors(colors.surfaceRaised, colors.background, 0.3) },
                     pressed && styles.pressed,
                   ]}>
                   <Text style={[styles.tagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
-                  <View style={[styles.statTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : colors.border }]}>
+                  <View style={[styles.statTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
                     <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
                   </View>
                 </Pressable>
@@ -280,7 +290,7 @@ function CollectionStats({
       </View>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Colors across decks</Text>
-        <View style={styles.bars}>
+        <View style={[styles.bars, { height: chartHeight + barGap + pipSize }]}>
           {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
             const selected = selectedColors.includes(color);
             const dimmed = selectedColors.length > 0 && !selected;
@@ -295,14 +305,14 @@ function CollectionStats({
                 style={styles.barColumn}>
                 {(state) => (
                   <>
-                    <View style={styles.barTrack}>
+                    <View style={[styles.barTrack, { height: barHeight + barLabel }]}>
                       <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
                       {/* Only the bar brightens under the pointer, not the whole column. */}
                       <View
                         style={[
                           styles.bar,
                           {
-                            height: (counts[color] / mostDecks) * barSpace,
+                            height: (counts[color] / mostDecks) * barHeight,
                             backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
                             borderColor: selected ? '#e6e6e6' : 'transparent',
                           },
@@ -311,7 +321,7 @@ function CollectionStats({
                       />
                     </View>
                     <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                      <ManaPips identity={[color]} size={22} />
+                      <ManaPips identity={[color]} size={pipSize} />
                     </View>
                   </>
                 )}
@@ -331,18 +341,20 @@ function WinDonut({
   losses,
   selected,
   onSelect,
+  size,
 }: {
   wins: number;
   draws: number;
   losses: number;
   selected: Result[];
   onSelect: (result: Result) => void;
+  /** The ring's width and height. */
+  size: number;
 }) {
   const colors = usePalette();
   const decided = wins + losses;
   const total = wins + draws + losses;
-  const size = 243;
-  const stroke = 36;
+  const stroke = Math.round(size * 0.15);
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
@@ -445,10 +457,10 @@ function WinDonut({
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
           {/* Draws don't count toward the win rate (docs/stats.md). */}
-          <Text style={[styles.donutText, { color: colors.text }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
+          <Text style={[styles.donutText, { color: colors.text, fontSize: Math.round(size * 0.16) }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
       </Pressable>
-      <View style={styles.donutLegend}>
+      <View style={[styles.donutLegend, { maxWidth: Math.max(size, 200) }]}>
         {(
           [
             ['wins', `${wins} wins`, winColor],
@@ -663,7 +675,7 @@ function DeckTile({
         <View style={styles.tally} accessible accessibilityLabel={`${deck.wins} wins, ${deck.losses} losses`}>
           <Trophy size={16} color={winColor} />
           <Text style={[styles.tallyText, { color: winColor }]}>{deck.wins}</Text>
-          <X size={16} color={lossColor} style={styles.lossIcon} />
+          <Swords size={16} color={lossColor} style={styles.lossIcon} />
           <Text style={[styles.tallyText, { color: lossColor }]}>{deck.losses}</Text>
         </View>
         <Text style={[styles.games, { color: colors.textMuted }]}>
@@ -767,7 +779,7 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
   moreTags: { justifyContent: 'center' },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 8 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 16 },
   statPanel: { gap: 14 },
   recent: { gap: spacing.sm },
   statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
@@ -775,16 +787,16 @@ const styles = StyleSheet.create({
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
   statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   statTagCountText: { fontSize: 13, fontWeight: '700' },
-  bars: { flexDirection: 'row', gap: 12, alignItems: 'flex-end' },
-  barColumn: { alignItems: 'center', gap: 12, width: 38 },
-  barTrack: { height: barSpace + 22, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+  bars: { flexDirection: 'row', gap: 18, alignItems: 'flex-end' },
+  barColumn: { alignItems: 'center', gap: barGap, width: 52 },
+  barTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '100%', borderRadius: 6, borderWidth: 2, minHeight: 2 },
   barCount: { fontSize: 14, marginBottom: 2, fontVariant: ['tabular-nums'] },
   donutBox: { gap: 10 },
   donut: { transform: [{ rotate: '-90deg' }] },
   donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   donutText: { fontSize: 39, fontWeight: '600' },
-  donutLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, justifyContent: 'center', maxWidth: 243 },
+  donutLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, justifyContent: 'center' },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',

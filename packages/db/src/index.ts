@@ -11,3 +11,4 @@ export * from './players';
 export * from './settings';
 export * from './game-history';
 export * from './plugin-import';
+export * from './card-statuses';
