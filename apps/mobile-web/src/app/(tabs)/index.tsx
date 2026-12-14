@@ -108,5 +108,5 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm, marginTop: spacing.md },
   heading: { fontSize: 22, fontWeight: '700' },
   games: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  game: { flexGrow: 1, flexBasis: 220, maxWidth: 400 },
+  game: { flexGrow: 1, flexBasis: 220, maxWidth: 400, alignSelf: 'stretch' },
 });

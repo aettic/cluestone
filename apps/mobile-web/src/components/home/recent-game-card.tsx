@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { Flag, Handshake, Swords, Trophy, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { describeLength, formatPlayedOn, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
+import { formatPlayedOn, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -27,9 +27,9 @@ export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art:
           ? { label: 'Draw', Icon: Handshake, color: colors.textMuted }
           : { label: 'Abandoned', Icon: Flag, color: colors.textMuted };
   const others = game.seats.filter((seat) => seat.player_kind !== 'self').map((seat) => seat.player_name);
-  const details = [formatPlayedOn(game.played_on), describeLength(game), others.length > 0 ? `with ${others.join(', ')}` : undefined]
-    .filter(Boolean)
-    .join(' · ');
+  const date = formatPlayedOn(game.played_on);
+  const opponents = others.length > 0 ? `vs ${others.join(', ')}` : 'No opponents recorded';
+  const details = `${date}. ${opponents}`;
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,14 +49,16 @@ export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art:
           <Text style={[styles.resultText, { color: result.color }]}>{result.label}</Text>
         </View>
         <Text style={[styles.deck, { color: colors.text }]}>{mine?.deck_name ?? 'No deck chosen'}</Text>
-        <Text style={[styles.details, { color: colors.textMuted }]}>{details}</Text>
+        <Text style={[styles.details, { color: colors.textMuted }]}>{date}</Text>
+        <Text style={[styles.details, { color: colors.textMuted }]}>{opponents}</Text>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  // Every card in the row is as tall as the tallest one.
+  card: { flexGrow: 1, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   pressed: { opacity: 0.8 },
   banner: { width: '100%', aspectRatio: 2.4 },
   noArt: { alignItems: 'center', justifyContent: 'center' },
