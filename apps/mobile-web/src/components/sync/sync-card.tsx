@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
@@ -113,6 +113,7 @@ function SyncCardContent() {
       setProblem('Type your email address, like name@example.com.');
       return;
     }
+    Keyboard.dismiss();
     setBusy(true);
     const { error } = await supabase.auth.signInWithOtp({ email: address.trim(), options: { shouldCreateUser: true } });
     setBusy(false);
@@ -133,6 +134,9 @@ function SyncCardContent() {
       setProblem('Type the whole code from the email.');
       return;
     }
+    // Put the keyboard away before the screen changes: iOS's keyboard code crashed when it was still
+    // open as the card switched to the signed-in view.
+    Keyboard.dismiss();
     setBusy(true);
     const { error } = await supabase.auth.verifyOtp({ email: sentTo, token: code, type: 'email' });
     setBusy(false);
@@ -186,7 +190,6 @@ function SyncCardContent() {
         autoComplete="off"
         autoCorrect={false}
         autoCapitalize="none"
-        autoFocus
         maxLength={maxCodeLength + 4}
         returnKeyType="done"
         onSubmitEditing={verify}
