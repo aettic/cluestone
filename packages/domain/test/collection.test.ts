@@ -45,5 +45,7 @@ describe('game record', () => {
     expect(seatOutcome({ status: 'drawn' }, 0)).toBe('other');
     expect(seatOutcome({ status: 'abandoned', winnerSeat: null }, 0)).toBe('other');
     expect(seatOutcome({ status: 'in_progress' }, 0)).toBe('other');
+    // A loss imported without its winner.
+    expect(seatOutcome({ status: 'completed', winnerSeat: null }, 0)).toBe('loss');
   });
 });

@@ -129,7 +129,8 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
      LEFT JOIN (
        SELECT revision.deck_id,
          SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
-         SUM(game.status = 'completed' AND game.winner_seat IS NOT NULL AND game.winner_seat <> seat.seat) AS losses,
+         -- A completed game without a winner seat is one whose winner wasn't recorded: a loss.
+         SUM(game.status = 'completed' AND (game.winner_seat IS NULL OR game.winner_seat <> seat.seat)) AS losses,
          COUNT(*) AS games
        FROM game_seat seat
        JOIN deck_revision revision ON revision.id = seat.deck_revision_id

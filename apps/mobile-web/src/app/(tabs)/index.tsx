@@ -16,19 +16,25 @@ import {
   setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
-import { useIsFocused } from 'expo-router';
+import { type GameSeatDetail, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
+import { randomUUID } from 'expo-crypto';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
+import { GameRecordDialog } from '@/components/games/game-record-dialog';
+import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerStatus } from '@/components/tracker-status';
@@ -36,10 +42,10 @@ import { type Point, TurnButton } from '@/components/turn-button';
 import { radius, seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-function describeEnding(game: TrackerGame): string {
+function describeEnding(game: TrackerGame, names: readonly string[]): string {
   switch (game.status) {
     case 'completed':
-      return `Game over · Seat ${game.winnerSeat! + 1} won`;
+      return `Game over · ${names[game.winnerSeat!] ?? `Seat ${game.winnerSeat! + 1}`} won`;
     case 'drawn':
       return 'Game over · Draw';
     case 'abandoned':
@@ -70,18 +76,51 @@ export default function TrackerScreen() {
       </View>
     );
   }
-  return <Tracker game={saved.game} setGame={saved.setGame} startOver={saved.startOver} />;
+  return (
+    <Tracker
+      id={saved.id!}
+      game={saved.game}
+      setGame={saved.setGame}
+      startOver={saved.startOver}
+      withGame={saved.withGame}
+    />
+  );
 }
 
+/** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
+type Panel = { kind: 'record' } | { kind: 'seat'; seat: number; back?: 'record' | 'players' };
+
 function Tracker({
+  id,
   game,
   setGame,
   startOver,
+  withGame,
 }: {
+  id: string;
   game: TrackerGame;
   setGame: (update: (game: TrackerGame) => TrackerGame) => void;
-  startOver: (game: TrackerGame) => void;
+  startOver: (game: TrackerGame, options?: { keepSeats?: boolean }) => void;
+  withGame: (task: (id: string) => Promise<void>) => Promise<void>;
 }) {
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const [panel, setPanel] = useState<Panel>();
+  // Each seat's player and deck, from the game's record.
+  const [seats, setSeats] = useState<GameSeatDetail[]>([]);
+  const reloadSeats = useCallback(() => {
+    withGame(async (gameId) => {
+      const loaded = await listGameSeats(db, gameId);
+      if (gameId === id) setSeats(loaded);
+    }).catch((error: unknown) => console.warn('Could not load the players', error));
+  }, [db, id, withGame]);
+  // Again when the tracker comes back into view, as a deck may have been renamed.
+  useFocusEffect(reloadSeats);
+  const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
+  const changeSeats = (task: (gameId: string) => Promise<void>) =>
+    withGame(task)
+      .catch((error: unknown) => console.warn('Could not save the players', error))
+      .then(reloadSeats);
   const [settings, setSettings] = useTrackerSettings();
   const [menuAt, setMenuAt] = useState<Point>();
   const [dialog, setDialog] = useState<GameMenuAction>();
@@ -111,8 +150,13 @@ function Tracker({
   const startNewGame = (seatCount: SeatCount = game.seatCount) => {
     // The same table keeps its Partner toggles; a different number of players starts fresh.
     const partner = seatCount === game.seatCount ? game.partner : undefined;
-    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }));
+    // The same table also keeps its players and decks, for the next game with the same group.
+    setSeats(seatCount === game.seatCount ? seats : []);
+    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
+      keepSeats: seatCount === game.seatCount,
+    });
     close();
+    setPanel(undefined);
   };
 
   const choose = (action: GameMenuAction) => {
@@ -122,7 +166,7 @@ function Tracker({
     else setDialog(action);
   };
 
-  const status = playing ? `Round ${game.round}, Turn ${game.turn} · Seat ${game.activeSeat + 1}` : describeEnding(game);
+  const status = playing ? `Round ${game.round}, Turn ${game.turn} · Seat ${game.activeSeat + 1}` : describeEnding(game, names);
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
@@ -140,7 +184,7 @@ function Tracker({
           {playing && offer && (
             <>
               <Body muted>
-                {offer.winnerSeat === undefined ? 'No players are left in.' : `Only Seat ${offer.winnerSeat + 1} is left in.`} End the game?
+                {offer.winnerSeat === undefined ? 'No players are left in.' : `Only ${names[offer.winnerSeat]} is left in.`} End the game?
               </Body>
               <DialogActions>
                 <DialogButton label="End game" onPress={() => setDialog('end')} />
@@ -157,6 +201,7 @@ function Tracker({
           )}
           {!playing && !paused && (
             <DialogActions>
+              <DialogButton label="Players and notes" onPress={() => setPanel({ kind: 'record' })} />
               <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
             </DialogActions>
           )}
@@ -205,7 +250,7 @@ function Tracker({
                   ) : (
                     <>
                       <LifeTapZones
-                        label={`Seat ${seat + 1}`}
+                        label={names[seat]!}
                         iconSize={metrics.iconSize}
                         onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
                       />
@@ -213,7 +258,7 @@ function Tracker({
                       <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
-                      <SeatLabel text={`Seat ${seat + 1}`} metrics={metrics} />
+                      <SeatLabel text={names[seat]!} metrics={metrics} />
                       <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
                     </>
                   )}
@@ -247,6 +292,11 @@ function Tracker({
       {dialog === 'players' && (
         <PlayersDialog
           game={game}
+          names={names}
+          onPickSeat={(seat) => {
+            close();
+            setPanel({ kind: 'seat', seat, back: 'players' });
+          }}
           onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
           onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
           onNewGame={startNewGame}
@@ -267,12 +317,52 @@ function Tracker({
       {dialog === 'end' && (
         <EndGameDialog
           game={game}
+          names={names}
           suggestedWinner={offer?.winnerSeat}
           onEnd={(ending) => {
             setGame((current) => endGame(current, ending));
             close();
+            // Straight on to who played what, and notes: the moment a game gets recorded.
+            setPanel({ kind: 'record' });
           }}
           onClose={close}
+        />
+      )}
+      {panel?.kind === 'record' && !playing && !paused && (
+        <GameRecordDialog
+          game={game}
+          seats={seats}
+          onPickSeat={(seat) => setPanel({ kind: 'seat', seat, back: 'record' })}
+          onJournal={(seat, journal) => void changeSeats((gameId) => setSeatJournal(db, gameId, seat, journal))}
+          onOpenHistory={() => {
+            setPanel(undefined);
+            void withGame(async () => {}).then(() => router.push(`/games/${id}`));
+          }}
+          onNewGame={() => startNewGame()}
+          onClose={() => setPanel(undefined)}
+        />
+      )}
+      {panel?.kind === 'seat' && (
+        <SeatPlayerDialog
+          title={`Seat ${panel.seat + 1}`}
+          current={(() => {
+            const detail = seats.find((entry) => entry.seat === panel.seat);
+            return detail
+              ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id }
+              : undefined;
+          })()}
+          onChoose={(player) => {
+            const seat = panel.seat;
+            void changeSeats((gameId) =>
+              setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
+            );
+            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
+            if (panel.back === 'players') setDialog('players');
+          }}
+          onClose={() => {
+            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
+            if (panel.back === 'players') setDialog('players');
+          }}
         />
       )}
     </View>

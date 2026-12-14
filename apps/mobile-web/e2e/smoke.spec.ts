@@ -57,6 +57,29 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Seat 3 won' }).click();
   await page.getByRole('button', { name: 'End game', exact: true }).click();
   await expect(page.getByTestId('toolbar-status')).toHaveText('Game over · Seat 3 won');
+
+  // Then straight on to who played what, and notes; the game goes into the history.
+  await page.getByRole('button', { name: 'Choose the player and deck for seat 1' }).click();
+  await page.getByRole('button', { name: 'You', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByLabel('Your notes').fill('Seat 3 drew every card.');
+  await page.getByRole('button', { name: 'See in Games' }).click();
+  await expect(page.getByText('Seat 3 won')).toBeVisible();
+  await expect(page.getByLabel('Your notes')).toHaveValue('Seat 3 drew every card.');
+  await expect(page.getByText('Replay')).toBeVisible();
+});
+
+test('logs a game played without the tracker', async ({ page }) => {
+  await page.goto('/games');
+  await page.getByRole('button', { name: 'Log game' }).click();
+  await page.getByRole('button', { name: '3 players' }).click();
+  await page.getByRole('button', { name: 'Choose the player and deck for seat 2' }).click();
+  await page.getByRole('button', { name: 'You', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'You won' }).click();
+  await page.getByRole('button', { name: 'Save game' }).click();
+  await expect(page.getByText('You won')).toBeVisible();
+  await expect(page.getByText('Logged by hand')).toBeVisible();
 });
 
 test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {
@@ -89,7 +112,7 @@ test('commander damage syncs with life and splits for partners', async ({ page }
   await page.getByTestId('turn-button').click({ delay: 900 });
   await page.getByTestId('game-menu').getByRole('button', { name: 'Players' }).click();
   await page.getByRole('button', { name: 'Seat 2 partner on' }).click();
-  await page.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   const pill = page.getByLabel('Seat 1 damage from Seat 2', { exact: true });
   await expect(pill).toHaveText('110');
   await pill.click();
@@ -98,4 +121,19 @@ test('commander damage syncs with life and splits for partners', async ({ page }
   await expect(page.getByLabel('Seat 1 commander damage from Seat 2 commander 2', { exact: true })).toHaveText('1');
   await page.getByRole('button', { name: 'Close commander damage' }).click();
   await expect(pill).toHaveText('111');
+});
+
+test('imports games from an Obsidian vault folder', async ({ page }) => {
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  // Relative to this app's folder, where Playwright runs.
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await expect(page.getByText('Found 2 games in 2 notes (1 with a replay).')).toBeVisible();
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  await expect(page.getByText('Added friends: Mike, Cody, Amy.')).toBeVisible();
+  await page.goto('/games');
+  await expect(page.getByText('Lost · winner not recorded')).toBeVisible();
+  await expect(page.getByText('You won')).toBeVisible();
 });

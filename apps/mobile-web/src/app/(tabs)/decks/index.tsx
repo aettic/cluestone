@@ -1,5 +1,16 @@
 import { deckColorCounts, topDeckTags } from '@cluestone/domain';
-import { type DeckStatus, type DeckSummary, createDeck, deckNameLimit, deckStatuses, getCards, listDecks, updateDeck } from '@cluestone/db';
+import {
+  type DeckStatus,
+  type DeckSummary,
+  type GameSummary,
+  createDeck,
+  deckNameLimit,
+  deckStatuses,
+  getCards,
+  listDecks,
+  listGames,
+  updateDeck,
+} from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
@@ -13,9 +24,11 @@ import { useAppSettings } from '@/components/app-settings';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { readTagList } from '@/components/deck/deck-dialogs';
 import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
+import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { mixColors, radius, spacing } from '@/theme/colors';
@@ -41,7 +54,9 @@ export default function DecksScreen() {
       decks.flatMap((deck) => (deck.cover_printing_id ? [deck.cover_printing_id] : [])),
     );
     const art = new Map(decks.map((deck) => [deck.id, cards.get(deck.cover_printing_id ?? '')?.artCrop]));
-    return { decks, art };
+    // Recent games you played with one of your decks, for the Statistics panel.
+    const games = (await listGames(db, { limit: 50 })).filter((game) => yourSeat(game)?.deck_id);
+    return { decks, art, games, gameArt: await loadSeatArt(db, games) };
   }, profileId ?? '');
   const decks = data?.decks;
   const [creating, setCreating] = useState(false);
@@ -115,6 +130,9 @@ export default function DecksScreen() {
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
             <CollectionStats
               decks={decks ?? []}
+              games={data?.games ?? []}
+              gameArt={data?.gameArt ?? new Map()}
+              onOpenGame={(game) => router.push(`/games/${game}`)}
               selectedTags={selectedTags}
               onTag={(chosen) => setSelectedTags(toggled(selectedTags, chosen))}
               selectedColors={selectedColors}
@@ -174,8 +192,14 @@ const barSpace = 170;
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
 /** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
+/** How many games the Recent games panel lists. */
+const recentGames = 5;
+
 function CollectionStats({
   decks,
+  games,
+  gameArt,
+  onOpenGame,
   selectedTags,
   onTag,
   selectedColors,
@@ -184,6 +208,9 @@ function CollectionStats({
   onResult,
 }: {
   decks: DeckSummary[];
+  games: GameSummary[];
+  gameArt: ReadonlyMap<string, string>;
+  onOpenGame: (id: string) => void;
   selectedTags: string[];
   onTag: (tag: string) => void;
   selectedColors: string[];
@@ -202,6 +229,14 @@ function CollectionStats({
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
+  // Tapping wins or losses on the ring narrows this list too, as in the plugin.
+  const recent = games
+    .filter((game) => {
+      if (selectedResults.length === 0) return true;
+      const outcome = yourOutcome(game);
+      return selectedResults.some((result) => (result === 'wins' ? outcome === 'win' : outcome === 'loss'));
+    })
+    .slice(0, recentGames);
   return (
     <View style={styles.stats}>
       <View style={styles.statPanel}>
@@ -209,8 +244,18 @@ function CollectionStats({
         <WinDonut wins={wins} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>Recent games</Text>
-        <Body muted>Games you log with a deck will show here.</Body>
+        <Text style={[styles.statTitle, { color: colors.text }]}>
+          {selectedResults.length === 1 ? (selectedResults[0] === 'wins' ? 'Recent wins' : 'Recent losses') : 'Recent games'}
+        </Text>
+        {recent.length === 0 ? (
+          <Body muted>Games you play with your decks will show here.</Body>
+        ) : (
+          <View style={styles.recent}>
+            {recent.map((game) => (
+              <GameTile key={game.id} game={game} art={gameArt} compact onPress={() => onOpenGame(game.id)} />
+            ))}
+          </View>
+        )}
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Top deck tags</Text>
@@ -649,6 +694,7 @@ const styles = StyleSheet.create({
   moreTags: { justifyContent: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 8 },
   statPanel: { gap: 14 },
+  recent: { gap: spacing.sm },
   statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
   statTitle: { fontSize: 20, fontWeight: '700' },
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },

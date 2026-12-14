@@ -38,6 +38,7 @@ import {
 } from '@/components/deck/deck-dialogs';
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
+import { DeckGames } from '@/components/games/deck-games';
 import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { useCardRoleIndex } from '@/data/card-roles';
@@ -190,6 +191,7 @@ export default function DeckScreen() {
     reload();
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
+  const logGame = () => router.push(`/games/log?deck=${id}`);
 
   const deck = data?.deck;
   const status = deck?.status as keyof typeof statusIcons | undefined;
@@ -287,6 +289,7 @@ export default function DeckScreen() {
                     onFilter={setFilter}
                   />
                 )}
+                {!wide && <DeckGames deckId={id} onLogGame={logGame} />}
               </View>
             )}
           </View>
@@ -305,6 +308,7 @@ export default function DeckScreen() {
               filter={filter}
               onFilter={setFilter}
             />
+            <DeckGames deckId={id} onLogGame={logGame} />
           </ScrollView>
         )}
       </View>
@@ -410,7 +414,12 @@ export default function DeckScreen() {
                 }))
               : undefined
           }
-          onChoose={setEditing}
+          onChoose={(action) => {
+            if (action === 'log') {
+              close();
+              logGame();
+            } else setEditing(action);
+          }}
           onClose={close}
         />
       )}

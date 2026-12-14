@@ -1,0 +1,253 @@
+import { type GameSeatDetail, deleteGame, getGame, setGameSeat, setSeatJournal, updateGame } from '@cluestone/db';
+import type { GameEnding } from '@cluestone/domain';
+import { randomUUID } from 'expo-crypto';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Chip } from '@/components/games/chip';
+import { journalPrompt } from '@/components/games/game-record-dialog';
+import { Replay } from '@/components/games/replay';
+import { ResultDialog } from '@/components/games/result-dialog';
+import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
+import { Body, Card, Screen } from '@/components/screen';
+import { TextField } from '@/components/text-field';
+import { describeLength, describeResult, formatPlayedOn, seatTitle, winColor } from '@/data/games';
+import { useQuery } from '@/data/use-query';
+import { seatColorValues, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+type Editing = { kind: 'result' } | { kind: 'seat'; seat: number } | { kind: 'delete' };
+
+const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+
+/**
+ * One game: its result, who played which deck, each player's notes, and a
+ * turn-by-turn replay for games tracked in the app. The result, date, players
+ * and notes can all be corrected here.
+ */
+export default function GameScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const db = useSQLiteContext();
+  const router = useRouter();
+  const colors = usePalette();
+  const { data: game, error, reload } = useQuery(() => getGame(db, id), id);
+  const [editing, setEditing] = useState<Editing>();
+  const [problem, setProblem] = useState<string>();
+  const close = () => setEditing(undefined);
+  const change = (task: () => Promise<void>) =>
+    task().then(
+      () => {
+        setProblem(undefined);
+        reload();
+      },
+      (reason: unknown) => setProblem(message(reason)),
+    );
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+
+  if (error) {
+    return (
+      <Screen title="Game">
+        <Body muted>Couldn’t load this game: {error}</Body>
+      </Screen>
+    );
+  }
+  if (game === null) {
+    return (
+      <Screen title="Game">
+        <Body muted>This game was deleted.</Body>
+        <DialogActions>
+          <DialogButton label="Back to Games" onPress={() => router.replace('/games')} />
+        </DialogActions>
+      </Screen>
+    );
+  }
+  if (!game) return <Screen title="Game">{null}</Screen>;
+
+  const seatCount = game.seat_count ?? game.final?.life.length ?? 4;
+  const seatNumbers = Array.from({ length: seatCount }, (_, seat) => seat);
+  const bySeat = new Map(game.seats.map((seat) => [seat.seat, seat]));
+  const names = seatNumbers.map((seat) => bySeat.get(seat)?.player_name ?? `Seat ${seat + 1}`);
+  const ending: GameEnding | undefined =
+    game.status === 'completed' && game.winner_seat !== null
+      ? { kind: 'win', seat: game.winner_seat }
+      : game.status === 'drawn'
+        ? { kind: 'draw' }
+        : game.status === 'abandoned'
+          ? { kind: 'abandon' }
+          : undefined;
+  const unfinished = game.status === 'in_progress' || game.status === 'paused';
+
+  return (
+    <Screen title={formatPlayedOn(game.played_on)}>
+      <DialogActions>
+        <DialogButton label="‹ Games" onPress={back} />
+      </DialogActions>
+      {problem && <Body muted>{problem}</Body>}
+      <Card>
+        <Text style={[styles.result, { color: colors.text }]}>{describeResult(game)}</Text>
+        <Body muted>{[describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
+        {unfinished ? (
+          <Body muted>This game is still going in the tracker.</Body>
+        ) : (
+          <DialogActions>
+            <DialogButton label="Change result" onPress={() => setEditing({ kind: 'result' })} />
+          </DialogActions>
+        )}
+        <PlayedOn date={game.played_on} onSave={(date) => change(() => updateGame(db, game.id, { playedOn: date }))} />
+      </Card>
+
+      <Card>
+        <Text style={[styles.heading, { color: colors.text }]}>Players</Text>
+        {seatNumbers.map((seat) => (
+          <SeatRow
+            key={seat}
+            seat={seat}
+            detail={bySeat.get(seat)}
+            color={seatColorValues[game.colors[seat] ?? 'red']}
+            won={game.status === 'completed' && game.winner_seat === seat}
+            onPick={() => setEditing({ kind: 'seat', seat })}
+            onOpenDeck={(deckId) => router.push(`/decks/${deckId}`)}
+            onJournal={(text) => change(() => setSeatJournal(db, game.id, seat, text))}
+          />
+        ))}
+      </Card>
+
+      {game.snapshots.length > 0 && (
+        <Card>
+          <Text style={[styles.heading, { color: colors.text }]}>Replay</Text>
+          <Replay game={game} />
+        </Card>
+      )}
+
+      <DialogActions>
+        <DialogButton label="Delete game" kind="warning" onPress={() => setEditing({ kind: 'delete' })} />
+      </DialogActions>
+
+      {editing?.kind === 'result' && (
+        <ResultDialog
+          names={names}
+          current={ending}
+          onSave={(next) => {
+            close();
+            void change(() => updateGame(db, game.id, { ending: next }));
+          }}
+          onClose={close}
+        />
+      )}
+      {editing?.kind === 'seat' && (
+        <SeatPlayerDialog
+          title={`Seat ${editing.seat + 1}`}
+          current={(() => {
+            const detail = bySeat.get(editing.seat);
+            return detail ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id } : undefined;
+          })()}
+          onChoose={(player) => {
+            const seat = editing.seat;
+            close();
+            void change(() =>
+              setGameSeat(db, game.id, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
+            );
+          }}
+          onClose={close}
+        />
+      )}
+      {editing?.kind === 'delete' && (
+        <Dialog title="Delete game" onClose={close}>
+          <DialogText>Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone.</DialogText>
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={close} />
+            <DialogButton
+              label="Delete game"
+              kind="warning"
+              onPress={() => {
+                close();
+                void deleteGame(db, game.id).then(() => router.replace('/games'), (reason: unknown) => setProblem(message(reason)));
+              }}
+            />
+          </DialogActions>
+        </Dialog>
+      )}
+    </Screen>
+  );
+}
+
+function SeatRow({
+  seat,
+  detail,
+  color,
+  won,
+  onPick,
+  onOpenDeck,
+  onJournal,
+}: {
+  seat: number;
+  detail?: GameSeatDetail;
+  color: string;
+  won: boolean;
+  onPick: () => void;
+  onOpenDeck: (deckId: string) => void;
+  onJournal: (text: string) => void;
+}) {
+  const colors = usePalette();
+  const [journal, setJournal] = useState(detail?.journal ?? '');
+  // Other players' notes stay folded away until there's something in them.
+  const [writing, setWriting] = useState(false);
+  const showNotes = detail && (detail.player_kind === 'self' || detail.journal || writing);
+  return (
+    <View style={styles.seat}>
+      <View style={styles.seatLine}>
+        <View style={[styles.dot, { backgroundColor: color }]} />
+        <Chip label={`${won ? '🏆 ' : ''}${seatTitle(detail, seat)}`} accessibilityLabel={`Change seat ${seat + 1}`} onPress={onPick} />
+        {detail?.deck_id && (
+          <Chip label={`Open deck${detail.revision_number ? ` (v${detail.revision_number})` : ''}`} onPress={() => onOpenDeck(detail.deck_id!)} />
+        )}
+        {detail && !showNotes && <Chip label="Add notes" onPress={() => setWriting(true)} />}
+        {won && <Text style={{ color: winColor, fontWeight: '700' }}>Winner</Text>}
+      </View>
+      {detail && showNotes && (
+        <TextField
+          label={detail.player_kind === 'self' ? 'Your notes' : `${detail.player_name}’s notes`}
+          placeholder={journalPrompt}
+          multiline
+          numberOfLines={3}
+          // Tall enough to read the notes without scrolling inside the box.
+          style={[styles.journal, { minHeight: Math.min(480, 72 + 22 * Math.ceil(journal.length / 90 + journal.split('\n').length)) }]}
+          value={journal}
+          onChangeText={setJournal}
+          autoFocus={writing}
+          onBlur={() => {
+            if (journal.trim() !== (detail.journal ?? '')) onJournal(journal);
+          }}
+        />
+      )}
+      {!detail && <Text style={{ color: colors.textMuted }}>Nobody chosen. Tap the seat to add who played and their deck.</Text>}
+    </View>
+  );
+}
+
+function PlayedOn({ date, onSave }: { date: string; onSave: (date: string) => Promise<void> }) {
+  const [value, setValue] = useState(date);
+  return (
+    <TextField
+      label="Played on (YYYY-MM-DD)"
+      value={value}
+      onChangeText={setValue}
+      inputMode="numeric"
+      onBlur={() => {
+        if (value !== date) void onSave(value.trim()).then(undefined, () => setValue(date));
+      }}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  result: { fontSize: 24, fontWeight: '700' },
+  heading: { fontSize: 18, fontWeight: '700' },
+  seat: { gap: spacing.sm, paddingVertical: spacing.xs },
+  seatLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  dot: { width: 14, height: 14, borderRadius: 7 },
+  journal: { minHeight: 72, textAlignVertical: 'top' },
+});

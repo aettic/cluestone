@@ -4,6 +4,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { ObsidianGamesImport } from '@/components/games/obsidian-import';
 import { NameDialog } from '@/components/players/friends';
 import { useAppSettings } from '@/components/app-settings';
 import { Body, Card, Screen } from '@/components/screen';
@@ -77,6 +78,7 @@ export default function SettingsScreen() {
           )}
         </View>
       </Card>
+      <ObsidianGamesImport />
       <Card>
         <Body>
           {error
