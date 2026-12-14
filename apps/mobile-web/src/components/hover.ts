@@ -1,29 +1,34 @@
 /**
- * Hover brightening on the web (src/app/_layout.tsx): every button, link and
- * tab brightens a little under the pointer, but the card art inside one keeps
- * its own brightness. These props mark the exceptions.
+ * Hover brightening on the web (src/app/_layout.tsx): under the pointer, a
+ * button's own background lightens a little. The light is a layer between the
+ * button's background and its content, so text, icons and card art inside
+ * stay exactly as they are, and nothing flickers.
  */
 
 /** Spread on a button that shouldn't brighten, such as a seat's life zones or a dialog's backdrop. */
 export const noHover = { dataSet: { hover: 'none' } } as object;
 
-/** Spread on a view to brighten it as if hovered, for a tile whose button lies behind its content. */
-export function hoverLit(lit: boolean): object {
-  return lit ? { dataSet: { hover: 'lit' } } : {};
-}
+const roles = ['button', 'link', 'tab', 'checkbox', 'switch', 'menuitem'];
+const buttons = roles.map((role) => `[role="${role}"]:not([data-hover="none"])`);
+const layers = buttons.map((selector) => `${selector}::before`).join(', ');
+const lit = buttons.map((selector) => `${selector}:not([aria-disabled="true"]):hover::before`).join(', ');
 
 /** The CSS for the rules above (web only). */
 export const hoverCss = `@media (hover: hover) {
-  [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="switch"], [role="menuitem"], [data-hover="lit"] {
-    transition: filter 120ms ease-out;
+  ${buttons.join(', ')} { isolation: isolate; }
+  ${layers} {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: rgba(255, 255, 255, 0.09);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-out;
   }
-  [role="button"]:not([data-hover="none"]):not(:disabled):not([aria-disabled="true"]):hover,
-  [role="link"]:hover, [role="tab"]:hover, [role="checkbox"]:hover, [role="switch"]:hover, [role="menuitem"]:hover,
-  [data-hover="lit"] {
-    filter: brightness(1.2);
-  }
-  /* Card art keeps its brightness: undo the button's. */
-  [role="button"]:not([data-hover="none"]):hover img, [role="link"]:hover img, [data-hover="lit"] img {
-    filter: brightness(0.834);
-  }
+  ${lit} { opacity: 1; }
+}
+@media (hover: hover) and (prefers-color-scheme: light) {
+  ${layers} { background: rgba(0, 0, 0, 0.06); }
 }`;

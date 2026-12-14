@@ -28,7 +28,6 @@ import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
-import { hoverLit } from '@/components/hover';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
@@ -517,7 +516,6 @@ function DeckTile({
   // which lets taps through everywhere except on the tags.
   return (
     <View
-      {...hoverLit(hovered)}
       style={[
         styles.tile,
         { backgroundColor: colors.surface, borderColor: hovered ? colors.tint : colors.border },
