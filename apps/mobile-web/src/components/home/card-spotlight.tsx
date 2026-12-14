@@ -63,6 +63,8 @@ export function CardSpotlight() {
 
 function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; printing: PrintedCard; onOpen: () => void }) {
   const colors = usePalette();
+  // The art crop's own shape, so the whole crop shows; most are about 626 by 457.
+  const [aspect, setAspect] = useState(626 / 457);
   return (
     <View style={styles.card}>
       <Pressable
@@ -73,11 +75,18 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
         // Hovering (web) or pressing grows the whole picture a little and brightens it, as in the plugin.
         style={(state) => [
           styles.art,
-          { backgroundColor: colors.surfaceRaised },
+          { aspectRatio: aspect, backgroundColor: colors.surfaceRaised },
           ((state as { hovered?: boolean }).hovered || state.pressed) && styles.artLit,
         ]}>
         {printing.artCrop && (
-          <Image source={{ uri: printing.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <Image
+            source={{ uri: printing.artCrop }}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            cachePolicy="disk"
+            accessibilityIgnoresInvertColors
+            onLoad={({ source }) => source.width > 0 && source.height > 0 && setAspect(source.width / source.height)}
+          />
         )}
       </Pressable>
       <CardRules name={printing.name} oracleText={printing.oracleText} />
@@ -105,7 +114,6 @@ const styles = StyleSheet.create({
   card: { gap: spacing.sm },
   art: {
     width: '100%',
-    aspectRatio: 1.6,
     borderRadius: radius.md,
     overflow: 'hidden',
     zIndex: 1,
