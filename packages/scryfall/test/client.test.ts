@@ -77,6 +77,19 @@ describe('Scryfall', () => {
     expect((await page.next!()).cards).toHaveLength(1);
   });
 
+  it('includes tokens and other extras when asked', async () => {
+    const urls: string[] = [];
+    const fetch: Fetch = async (url) => {
+      urls.push(url);
+      return respond(200, { data: [valgavoth] });
+    };
+    const client = new Scryfall(fetch, {}, 0);
+    await client.search('t:dragon');
+    await client.search('t:dragon', { extras: true });
+    expect(urls[0]).not.toContain('include_extras');
+    expect(urls[1]).toContain('include_extras=true');
+  });
+
   it('treats no results as an empty page', async () => {
     const page = await new Scryfall(async () => respond(404, {}), {}, 0).search('zzzz');
     expect(page.cards).toEqual([]);

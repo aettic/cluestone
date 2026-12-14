@@ -69,7 +69,7 @@ export function ArtworkPicker({
       setBusy(true);
       setError(undefined);
       try {
-        const page = await scryfall.search(query);
+        const page = await scryfall.search(query, { extras: true });
         if (request === latest.current) setCards(page.cards);
       } catch (reason) {
         if (request === latest.current) {
@@ -179,7 +179,11 @@ export function ArtworkPicker({
       {busy && <ActivityIndicator />}
       {error && <DialogText muted>{error}</DialogText>}
       {shownCards?.length === 0 && !busy && !error && <DialogText muted>No cards found.</DialogText>}
-      {!shownCards && !busy && <DialogText muted>The art of the card you choose shows on the deck’s tile in the gallery.</DialogText>}
+      {!shownCards && !busy && (
+        <DialogText muted>
+          The art of the card you choose shows on the deck’s tile. Tokens count too, and Scryfall’s search syntax works: t:dragon, set:mh3, a:&quot;rebecca guay&quot;, is:token.
+        </DialogText>
+      )}
       <View style={styles.grid}>
         {shownCards?.map((card) => (
           <ArtTile key={card.id} card={card} label={card.name} onPress={() => void showPrintings(card)} />

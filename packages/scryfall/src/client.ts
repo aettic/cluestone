@@ -144,9 +144,12 @@ export class Scryfall {
   /**
    * Cards matching a search, one paper printing each (avoiding Universes Beyond art where there is a choice),
    * using Scryfall's search syntax: "sol ring", "t:legendary c:bg", ...
+   * With extras, tokens, emblems, art cards and the like are included too (for picking a deck's artwork).
    */
-  search(text: string): Promise<CardPage> {
-    return this.page(`${api}/cards/search?${query({ q: `(${text}) game:paper prefer:notub`, unique: 'cards' })}`);
+  search(text: string, { extras = false }: { extras?: boolean } = {}): Promise<CardPage> {
+    const params: Record<string, string> = { q: `(${text}) game:paper prefer:notub`, unique: 'cards' };
+    if (extras) params.include_extras = 'true';
+    return this.page(`${api}/cards/search?${query(params)}`);
   }
 
   /**
