@@ -15,7 +15,7 @@ import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import Svg, { Circle } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
 import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, Plus, Trophy, Wrench, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -345,33 +345,50 @@ function WinDonut({
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const winLength = decided ? (wins / decided) * circumference : 0;
-  // A gap between the wins and losses, when there are both.
-  const gap = wins > 0 && losses > 0 ? 8 : 0;
+  // Where wins meet losses, a gap of even width is cut through the ring (a mask, so the panel shows through).
+  const gap = 8;
+  const split = wins > 0 && losses > 0;
   const winStroke = selected.length > 0 && !selected.includes('wins') ? dimColor : winColor;
   const lossStroke = selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor;
-  const arc = (start: number, length: number, color: string) => (
-    <Circle
-      cx={size / 2}
-      cy={size / 2}
-      r={radius}
-      stroke={color}
-      strokeWidth={stroke}
-      fill="none"
-      strokeDasharray={`${Math.max(0, length - gap)} ${circumference}`}
-      strokeDashoffset={-(start + gap / 2)}
+  const center = size / 2;
+  const cut = (angle: number) => (
+    <Line
+      key={angle}
+      x1={center}
+      y1={center}
+      x2={center + Math.cos(angle) * size}
+      y2={center + Math.sin(angle) * size}
+      stroke="black"
+      strokeWidth={gap}
     />
   );
   return (
     <View style={styles.donutBox}>
       <View style={{ width: size, height: size }} accessible accessibilityLabel={`${wins} wins, ${losses} losses`}>
         <Svg width={size} height={size} style={styles.donut}>
+          <Defs>
+            <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
+              <Rect x={0} y={0} width={size} height={size} fill="white" />
+              {split && [cut(0), cut((winLength / circumference) * 2 * Math.PI)]}
+            </Mask>
+          </Defs>
           {decided === 0 ? (
-            <Circle cx={size / 2} cy={size / 2} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
+            <Circle cx={center} cy={center} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
           ) : (
-            <>
-              {wins > 0 && arc(0, winLength, winStroke)}
-              {losses > 0 && arc(winLength, circumference - winLength, lossStroke)}
-            </>
+            <G mask="url(#win-loss-gaps)">
+              <Circle cx={center} cy={center} r={radius} stroke={losses > 0 ? lossStroke : winStroke} strokeWidth={stroke} fill="none" />
+              {split && (
+                <Circle
+                  cx={center}
+                  cy={center}
+                  r={radius}
+                  stroke={winStroke}
+                  strokeWidth={stroke}
+                  fill="none"
+                  strokeDasharray={`${winLength} ${circumference}`}
+                />
+              )}
+            </G>
           )}
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
