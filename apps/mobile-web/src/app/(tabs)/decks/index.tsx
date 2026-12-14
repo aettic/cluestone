@@ -345,28 +345,33 @@ function WinDonut({
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
   const winLength = decided ? (wins / decided) * circumference : 0;
+  // A gap between the wins and losses, when there are both.
+  const gap = wins > 0 && losses > 0 ? 8 : 0;
+  const winStroke = selected.length > 0 && !selected.includes('wins') ? dimColor : winColor;
+  const lossStroke = selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor;
+  const arc = (start: number, length: number, color: string) => (
+    <Circle
+      cx={size / 2}
+      cy={size / 2}
+      r={radius}
+      stroke={color}
+      strokeWidth={stroke}
+      fill="none"
+      strokeDasharray={`${Math.max(0, length - gap)} ${circumference}`}
+      strokeDashoffset={-(start + gap / 2)}
+    />
+  );
   return (
     <View style={styles.donutBox}>
       <View style={{ width: size, height: size }} accessible accessibilityLabel={`${wins} wins, ${losses} losses`}>
         <Svg width={size} height={size} style={styles.donut}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={decided ? (selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor) : colors.surfaceRaised}
-            strokeWidth={stroke}
-            fill="none"
-          />
-          {decided > 0 && (
-            <Circle
-              cx={size / 2}
-              cy={size / 2}
-              r={radius}
-              stroke={selected.length > 0 && !selected.includes('wins') ? dimColor : winColor}
-              strokeWidth={stroke}
-              fill="none"
-              strokeDasharray={`${winLength} ${circumference}`}
-            />
+          {decided === 0 ? (
+            <Circle cx={size / 2} cy={size / 2} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
+          ) : (
+            <>
+              {wins > 0 && arc(0, winLength, winStroke)}
+              {losses > 0 && arc(winLength, circumference - winLength, lossStroke)}
+            </>
           )}
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
