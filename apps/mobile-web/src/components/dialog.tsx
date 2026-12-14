@@ -14,6 +14,7 @@ export function Dialog({
   children,
   maxWidth = 440,
   showTitle = true,
+  banner,
 }: {
   title: string;
   onClose: () => void;
@@ -22,6 +23,8 @@ export function Dialog({
   maxWidth?: number;
   /** Off when the content shows its own heading; the title still names the dialog for screen readers. */
   showTitle?: boolean;
+  /** Content across the top of the dialog, edge to edge (an image, say), clipped to the dialog's rounded corners. */
+  banner?: ReactNode;
 }) {
   const colors = usePalette();
   return (
@@ -40,7 +43,9 @@ export function Dialog({
               backgroundColor: colors.surface,
               borderColor: colors.border,
             },
+            banner ? styles.clipped : undefined,
           ]}>
+          {banner && <View style={styles.banner}>{banner}</View>}
           {showTitle && (
             <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
               {title}
@@ -111,6 +116,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0,0,0,0.6)',
     cursor: 'auto',
   },
+  // A banner at the top sits flush with the panel's edges, so the panel clips it to its rounded corners.
+  clipped: { overflow: 'hidden' },
+  banner: { aspectRatio: 32 / 19, marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
   panel: {
     width: '100%',
     borderRadius: radius.lg,

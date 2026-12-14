@@ -1,12 +1,15 @@
+import { deckColorCounts, topDeckTags } from '@cluestone/domain';
 import { type DeckStatus, type DeckSummary, createDeck, deckNameLimit, deckStatuses, getCards, listDecks, updateDeck } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { Archive, ChevronDown, ChevronRight, CircleCheck, Layers, Plus, Trophy, Wrench, X } from 'lucide-react-native';
+import Svg, { Circle } from 'react-native-svg';
+import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, Plus, Trophy, Wrench, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { useAppSettings } from '@/components/app-settings';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { readTagList } from '@/components/deck/deck-dialogs';
 import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
@@ -42,16 +45,32 @@ export default function DecksScreen() {
   }, profileId ?? '');
   const decks = data?.decks;
   const [creating, setCreating] = useState(false);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showWip, setShowWip] = useState(true);
+  const [showArchived, setShowArchived] = useState(true);
+  const { showArchivedDecks } = useAppSettings();
   const [showStats, setShowStats] = useState(screenWidth >= 768);
-  const [tag, setTag] = useState<string>();
+  // Every filter can hold several choices, and they all apply together: a deck has to match every one.
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [selectedColors, setSelectedColors] = useState<string[]>([]);
+  const [selectedResults, setSelectedResults] = useState<Result[]>([]);
   const [view, setView] = useState<'mine' | 'friends'>('mine');
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
 
-  const matching = (decks ?? []).filter((deck) => !tag || readTagList(deck.tags).includes(tag));
-  const active = matching.filter((deck) => deck.status !== 'archived');
+  const matching = (decks ?? []).filter(
+    (deck) =>
+      selectedTags.every((tag) => readTagList(deck.tags).includes(tag)) &&
+      selectedColors.every((color) => readColorIdentity(deck.color_identity).includes(color)) &&
+      selectedResults.every((result) => (result === 'wins' ? deck.wins : deck.losses) > 0),
+  );
+  const filters = [
+    ...selectedTags,
+    ...selectedColors.map((color) => colorNames[color]),
+    ...selectedResults.map((result) => `has ${result}`),
+  ].join(' · ');
+  const ready = matching.filter((deck) => deck.status !== 'wip' && deck.status !== 'archived');
+  const wip = matching.filter((deck) => deck.status === 'wip');
   const archived = matching.filter((deck) => deck.status === 'archived');
   const columns = Math.max(1, Math.floor((width + tileGap) / (minTileWidth + tileGap)));
   const tile = (deck: DeckSummary) => (
@@ -59,8 +78,8 @@ export default function DecksScreen() {
       key={deck.id}
       deck={deck}
       art={data?.art.get(deck.id)}
-      selectedTag={tag}
-      onTag={(chosen) => setTag(chosen === tag ? undefined : chosen)}
+      selectedTags={selectedTags}
+      onTag={(chosen) => setSelectedTags(toggled(selectedTags, chosen))}
       onPress={() => open(deck.id)}
     />
   );
@@ -94,23 +113,40 @@ export default function DecksScreen() {
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
-            <Body muted>Statistics across your decks will show here.</Body>
+            <CollectionStats
+              decks={decks ?? []}
+              selectedTags={selectedTags}
+              onTag={(chosen) => setSelectedTags(toggled(selectedTags, chosen))}
+              selectedColors={selectedColors}
+              onColor={(chosen) => setSelectedColors(toggled(selectedColors, chosen))}
+              selectedResults={selectedResults}
+              onResult={(chosen) => setSelectedResults(toggled(selectedResults, chosen))}
+            />
           </Disclosure>
           {error && <Body muted>Couldn’t load your decks: {error}</Body>}
           {decks?.length === 0 && <Body muted>No decks yet. Make your first one to start tracking it.</Body>}
-          {tag && (
+          {filters !== '' && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => setTag(undefined)}
+              onPress={() => {
+                setSelectedTags([]);
+                setSelectedColors([]);
+                setSelectedResults([]);
+              }}
               style={({ pressed }) => [styles.clearTag, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
               <X size={14} color={colors.text} />
-              <Text style={[styles.clearTagText, { color: colors.text }]}>Clear tag · {tag}</Text>
+              <Text style={[styles.clearTagText, { color: colors.text }]}>Clear filter · {filters}</Text>
             </Pressable>
           )}
           {width > 0 && (
-            <Masonry columns={columns}>{[...active.map(tile), <NewDeckTile key="new" onPress={() => setCreating(true)} />]}</Masonry>
+            <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" onPress={() => setCreating(true)} />]}</Masonry>
           )}
-          {width > 0 && archived.length > 0 && (
+          {width > 0 && wip.length > 0 && (
+            <Disclosure label="Work in progress" open={showWip} onToggle={() => setShowWip(!showWip)}>
+              <Masonry columns={columns}>{wip.map(tile)}</Masonry>
+            </Disclosure>
+          )}
+          {width > 0 && showArchivedDecks && archived.length > 0 && (
             <Disclosure label={`Archived (${archived.length})`} open={showArchived} onToggle={() => setShowArchived(!showArchived)}>
               <Masonry columns={columns}>{archived.map(tile)}</Masonry>
             </Disclosure>
@@ -132,13 +168,216 @@ export default function DecksScreen() {
   );
 }
 
+/** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
+/** The tallest bar's height. */
+const barSpace = 170;
+const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
+
+/** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
+function CollectionStats({
+  decks,
+  selectedTags,
+  onTag,
+  selectedColors,
+  onColor,
+  selectedResults,
+  onResult,
+}: {
+  decks: DeckSummary[];
+  selectedTags: string[];
+  onTag: (tag: string) => void;
+  selectedColors: string[];
+  onColor: (color: string) => void;
+  selectedResults: Result[];
+  onResult: (result: Result) => void;
+}) {
+  const colors = usePalette();
+  const summaries = decks.map((deck) => ({
+    status: deck.status,
+    colorIdentity: readColorIdentity(deck.color_identity),
+    tags: readTagList(deck.tags),
+  }));
+  const counts = deckColorCounts(summaries);
+  const tags = topDeckTags(summaries);
+  const mostDecks = Math.max(1, ...Object.values(counts));
+  const wins = decks.reduce((total, deck) => total + deck.wins, 0);
+  const losses = decks.reduce((total, deck) => total + deck.losses, 0);
+  return (
+    <View style={styles.stats}>
+      <View style={styles.statPanel}>
+        <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
+        <WinDonut wins={wins} losses={losses} selected={selectedResults} onSelect={onResult} />
+      </View>
+      <View style={[styles.statPanel, styles.statWide]}>
+        <Text style={[styles.statTitle, { color: colors.text }]}>Recent games</Text>
+        <Body muted>Games you log with a deck will show here.</Body>
+      </View>
+      <View style={[styles.statPanel, styles.statWide]}>
+        <Text style={[styles.statTitle, { color: colors.text }]}>Top deck tags</Text>
+        {tags.length === 0 ? (
+          <Body muted>Tag your decks to see the ones you use most.</Body>
+        ) : (
+          <View style={styles.tags}>
+            {tags.map(({ label, count }) => {
+              const selected = selectedTags.includes(label);
+              return (
+                <Pressable
+                  key={label}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show decks tagged ${label}, ${count}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => onTag(label)}
+                  style={({ pressed }) => [
+                    styles.statTag,
+                    { backgroundColor: selected ? colors.tint : colors.surfaceRaised },
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={[styles.tagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
+                  <View style={[styles.statTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : colors.border }]}>
+                    <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+      </View>
+      <View style={styles.statPanel}>
+        <Text style={[styles.statTitle, { color: colors.text }]}>Colors across decks</Text>
+        <View style={styles.bars}>
+          {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
+            const selected = selectedColors.includes(color);
+            const dimmed = selectedColors.length > 0 && !selected;
+            return (
+              <Pressable
+                key={color}
+                accessibilityRole="button"
+                accessibilityLabel={`Show decks using ${colorNames[color]}, ${counts[color]}`}
+                accessibilityState={{ selected }}
+                onPress={() => onColor(color)}
+                style={({ pressed }) => [styles.barColumn, pressed && styles.pressed]}>
+                <View style={styles.barTrack}>
+                  <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
+                  <View
+                    style={[
+                      styles.bar,
+                      {
+                        height: (counts[color] / mostDecks) * barSpace,
+                        backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
+                        borderColor: selected ? '#e6e6e6' : 'transparent',
+                      },
+                    ]}
+                  />
+                </View>
+                <View style={{ opacity: dimmed ? 0.4 : 1 }}>
+                  <ManaPips identity={[color]} size={22} />
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** A ring split between wins and losses, with the win rate in the middle (wins / (wins + losses), docs/stats.md). */
+function WinDonut({
+  wins,
+  losses,
+  selected,
+  onSelect,
+}: {
+  wins: number;
+  losses: number;
+  selected: Result[];
+  onSelect: (result: Result) => void;
+}) {
+  const colors = usePalette();
+  const decided = wins + losses;
+  const size = 243;
+  const stroke = 36;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const winLength = decided ? (wins / decided) * circumference : 0;
+  return (
+    <View style={styles.donutBox}>
+      <View style={{ width: size, height: size }} accessible accessibilityLabel={`${wins} wins, ${losses} losses`}>
+        <Svg width={size} height={size} style={styles.donut}>
+          <Circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={decided ? (selected.length > 0 && !selected.includes('losses') ? dimColor : lossColor) : colors.surfaceRaised}
+            strokeWidth={stroke}
+            fill="none"
+          />
+          {decided > 0 && (
+            <Circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              stroke={selected.length > 0 && !selected.includes('wins') ? dimColor : winColor}
+              strokeWidth={stroke}
+              fill="none"
+              strokeDasharray={`${winLength} ${circumference}`}
+            />
+          )}
+        </Svg>
+        <View style={styles.donutCenter} pointerEvents="none">
+          <Text style={[styles.donutText, { color: colors.text }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
+        </View>
+      </View>
+      <View style={styles.donutLegend}>
+        {(
+          [
+            ['wins', `${wins} wins`, winColor],
+            ['losses', `${losses} losses`, lossColor],
+          ] as const
+        ).map(([result, label, color]) => {
+          const active = selected.includes(result);
+          const dimmed = selected.length > 0 && !active;
+          return (
+            <Pressable
+              key={result}
+              accessibilityRole="button"
+              accessibilityLabel={`Show decks with ${result}`}
+              accessibilityState={{ selected: active }}
+              onPress={() => onSelect(result)}
+              style={({ pressed }) => [
+                styles.legendItem,
+                { borderColor: active ? colors.tint : 'transparent' },
+                pressed && styles.pressed,
+              ]}>
+              <View style={[styles.legendDot, { backgroundColor: dimmed ? dimColor : color }]} />
+              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+type Result = 'wins' | 'losses';
+
+/** The list with the value added, or taken out if it was already there. */
+function toggled<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+}
+
 const minTileWidth = 300;
 const tileGap = 16;
 /** The space inside a deck tile, at its sides and between its parts. */
 const tilePadding = 14;
+/** How many tags a tile shows before the ellipsis button. */
+const maxTags = 3;
 const statusIcons = { ready: CircleCheck, wip: Wrench, archived: Archive } as const;
 const statusLabels = { ready: 'Ready', wip: 'Work in progress', archived: 'Archived' } as const;
 const winColor = '#5cc96b';
+/** What the unselected part of a filtered chart turns to. */
+const dimColor = '#666';
+const colorNames: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 const lossColor = '#e5534b';
 
 /**
@@ -203,13 +442,13 @@ function NewDeckTile({ onPress }: { onPress: () => void }) {
 function DeckTile({
   deck,
   art,
-  selectedTag,
+  selectedTags,
   onTag,
   onPress,
 }: {
   deck: DeckSummary;
   art?: string;
-  selectedTag?: string;
+  selectedTags: string[];
   onTag: (tag: string) => void;
   onPress: () => void;
 }) {
@@ -217,6 +456,8 @@ function DeckTile({
   const StatusIcon = statusIcons[deck.status as keyof typeof statusIcons] ?? Wrench;
   const [hovered, setHovered] = useState(false);
   const tags = readTagList(deck.tags);
+  const [allTags, setAllTags] = useState(false);
+  const shownTags = allTags ? tags : tags.slice(0, maxTags);
   // The whole tile opens the deck, but its tags are buttons of their own, and a
   // button can't hold buttons. So the tile's button lies behind its content,
   // which lets taps through everywhere except on the tags.
@@ -260,8 +501,8 @@ function DeckTile({
         </View>
         {tags.length > 0 && (
           <View style={styles.tags} pointerEvents="box-none">
-            {tags.map((tag) => {
-              const selected = tag === selectedTag;
+            {shownTags.map((tag) => {
+              const selected = selectedTags.includes(tag);
               return (
                 <Pressable
                   key={tag}
@@ -278,6 +519,20 @@ function DeckTile({
                 </Pressable>
               );
             })}
+            {tags.length > maxTags && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={allTags ? 'Show fewer tags' : `Show all ${tags.length} tags`}
+                onPress={() => setAllTags(!allTags)}
+                style={({ pressed }) => [
+                  styles.tag,
+                  styles.moreTags,
+                  { backgroundColor: colors.surfaceRaised },
+                  pressed && styles.pressed,
+                ]}>
+                {allTags ? <ChevronUp size={16} color={colors.text} /> : <Ellipsis size={16} color={colors.text} />}
+              </Pressable>
+            )}
           </View>
         )}
       </View>
@@ -391,6 +646,35 @@ const styles = StyleSheet.create({
   overview: { fontSize: 15, lineHeight: 21 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
+  moreTags: { justifyContent: 'center' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 8 },
+  statPanel: { gap: 14 },
+  statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
+  statTitle: { fontSize: 20, fontWeight: '700' },
+  statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
+  statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  statTagCountText: { fontSize: 13, fontWeight: '700' },
+  bars: { flexDirection: 'row', gap: 12, alignItems: 'flex-end' },
+  barColumn: { alignItems: 'center', gap: 12, width: 38 },
+  barTrack: { height: barSpace + 22, width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
+  bar: { width: '100%', borderRadius: 6, borderWidth: 2, minHeight: 2 },
+  barCount: { fontSize: 14, marginBottom: 2, fontVariant: ['tabular-nums'] },
+  donutBox: { gap: 10 },
+  donut: { transform: [{ rotate: '-90deg' }] },
+  donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  donutText: { fontSize: 39, fontWeight: '600' },
+  donutLegend: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  legendDot: { width: 10, height: 10, borderRadius: 5 },
+  legendText: { fontSize: 15 },
   tagText: { fontSize: 14, fontWeight: '500' },
   record: {
     flexDirection: 'row',

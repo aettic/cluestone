@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { NameDialog } from '@/components/players/friends';
+import { useAppSettings } from '@/components/app-settings';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { readSelfProfile } from '@/data/database';
@@ -16,6 +17,7 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
+  const { showArchivedDecks, setShowArchivedDecks } = useAppSettings();
   const colors = usePalette();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
@@ -47,8 +49,26 @@ export default function SettingsScreen() {
       <Card>
         <View style={styles.row}>
           <View style={styles.rowText}>
+            <Body>Show archived decks</Body>
+            <Body muted>Decks you mark as Archived stay out of the Decks gallery unless this is on. Off by default.</Body>
+          </View>
+          <Switch
+            accessibilityLabel="Show archived decks"
+            value={showArchivedDecks}
+            onValueChange={setShowArchivedDecks}
+            trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+            thumbColor="#fff"
+            {...{ activeThumbColor: '#fff' }}
+          />
+        </View>
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
             <Body>Your name: {status?.profile?.display_name ?? '…'}</Body>
-            <Body muted>Shown on your seat and in your games. Everything is stored on this device. Sign-in and sync come later and stay optional.</Body>
+            <Body muted>
+              Shown on your seat and in your games. Everything is stored on this device. Sign-in and sync come later and stay optional.
+            </Body>
           </View>
           {status?.profile && (
             <Pressable accessibilityRole="button" accessibilityLabel="Change your name" onPress={() => setRenaming(true)} hitSlop={8}>

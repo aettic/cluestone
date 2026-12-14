@@ -1,4 +1,4 @@
-import { type DeckChanges, type DeckRow, deckNameLimit, deckStatuses } from '@cluestone/db';
+import { type DeckChanges, type DeckRow, deckNameLimit, deckStatuses, getCards, saveCards } from '@cluestone/db';
 import {
   type CardRoleIndex,
   type DeckCard,
@@ -11,13 +11,18 @@ import {
   roleDefinitions,
   rolesForCard,
 } from '@cluestone/domain';
-import { useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { useSQLiteContext } from 'expo-sqlite';
+import { Archive, ChevronDown, CircleCheckBig, Hammer, Image as ImageIcon } from 'lucide-react-native';
+import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { PipButton, RoleButton, StatusButton, statusChoices } from '@/components/deck/filter-choices';
+import type { ListEntry } from '@/data/deck-list';
 import { TextField } from '@/components/text-field';
-import { spacing } from '@/theme/colors';
+import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
@@ -35,11 +40,14 @@ export function readTagList(value: string): string[] {
 
 export function DeckSettingsDialog({
   deck,
+  commanders,
   onChange,
   onDelete,
   onClose,
 }: {
   deck: DeckRow;
+  /** The deck's commanders: their art shows on the tile unless other art is chosen. */
+  commanders: readonly ListEntry[];
   onChange: (changes: DeckChanges) => Promise<void>;
   onDelete: () => void;
   onClose: () => void;
@@ -49,6 +57,21 @@ export function DeckSettingsDialog({
   const [overview, setOverview] = useState(deck.overview ?? '');
   const [tags, setTags] = useState(readTagList(deck.tags).join(', '));
   const [error, setError] = useState<string>();
+  const db = useSQLiteContext();
+  const [choosingArt, setChoosingArt] = useState(false);
+  // The art chosen for the tile, if any; without one the tile uses the first commander's.
+  const [chosenArt, setChosenArt] = useState<string>();
+  useEffect(() => {
+    let cancelled = false;
+    if (!deck.artwork) return;
+    getCards(db, [deck.artwork]).then((cards) => {
+      if (!cancelled) setChosenArt(cards.get(deck.artwork!)?.artCrop);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [db, deck.artwork]);
+  const bannerArt = deck.artwork ? chosenArt : commanders[0]?.card?.artCrop;
   const done = async () => {
     try {
       const changes: DeckChanges = {};
@@ -66,7 +89,7 @@ export function DeckSettingsDialog({
     }
   };
   return (
-    <Dialog title="Deck settings" onClose={done}>
+    <Dialog title="Deck settings" onClose={done} maxWidth={640} banner={<ArtBanner uri={bannerArt} onPress={() => setChoosingArt(true)} />}>
       <TextField
         label="Name"
         value={name}
@@ -88,17 +111,19 @@ export function DeckSettingsDialog({
         style={styles.overview}
       />
       <TextField label="Tags, separated by commas" value={tags} onChangeText={setTags} placeholder="Graveyard, Recursion, Angels" />
+      {choosingArt && (
+        <ArtworkPicker
+          commanders={commanders}
+          onChoose={async (printing) => {
+            await saveCards(db, [printing]);
+            await onChange({ artwork: printing.id });
+          }}
+          onUseCommander={(printingId) => onChange({ artwork: printingId })}
+          onClose={() => setChoosingArt(false)}
+        />
+      )}
       <DialogText muted>Status</DialogText>
-      <DialogActions>
-        {deckStatuses.map((status) => (
-          <DialogButton
-            key={status.id}
-            label={status.label}
-            selected={deck.status === status.id}
-            onPress={() => onChange({ status: status.id })}
-          />
-        ))}
-      </DialogActions>
+      <DeckStatusMenu status={deck.status} onChange={(status) => onChange({ status })} />
       <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
       <DialogActions>
         {[1, 2, 3, 4, 5].map((level) => (
@@ -299,6 +324,37 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
+  bannerPress: { flex: 1 },
+  bannerImage: { width: '100%', height: '100%' },
+  bannerShade: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+  },
+  bannerLabel: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  fade: Platform.select({
+    web: { transitionProperty: 'opacity', transitionDuration: '180ms', transitionTimingFunction: 'ease' } as object,
+    default: {},
+  }),
+  menu: { gap: spacing.xs },
+  menuButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: radius.md,
+    borderWidth: 1,
+  },
+  menuList: { borderRadius: radius.md, borderWidth: 1, overflow: 'hidden' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 10, paddingHorizontal: 14 },
+  menuText: { flex: 1, fontSize: 15, fontWeight: '600' },
   overview: { minHeight: 96, textAlignVertical: 'top' },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   pips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
@@ -307,3 +363,85 @@ const styles = StyleSheet.create({
   roles: { gap: 6 },
   switchText: { flex: 1, gap: spacing.xs },
 });
+
+/** The deck's art across the top of Deck settings. Hovering dims it and offers to change it. */
+function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void }) {
+  const colors = usePalette();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Choose artwork" onPress={onPress} style={styles.bannerPress}>
+      {(state) => {
+        const hovered = (state as { hovered?: boolean }).hovered === true;
+        return (
+          <>
+            {uri ? (
+              <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+            ) : (
+              <View style={[styles.bannerImage, { backgroundColor: colors.surfaceRaised }]} />
+            )}
+            <View pointerEvents="none" style={[styles.bannerShade, styles.fade, { opacity: hovered || !uri ? 1 : 0 }]}>
+              <ImageIcon size={32} color="#fff" />
+              <Text style={styles.bannerLabel}>Choose artwork</Text>
+            </View>
+          </>
+        );
+      }}
+    </Pressable>
+  );
+}
+
+const statusIcons = { ready: CircleCheckBig, wip: Hammer, archived: Archive } as const;
+
+/** The deck's status as a drop-down: the current one shows, and the list opens below it. */
+function DeckStatusMenu({ status, onChange }: { status: DeckRow['status']; onChange: (status: DeckRow['status']) => void }) {
+  const colors = usePalette();
+  const [open, setOpen] = useState(false);
+  const current = deckStatuses.find((option) => option.id === status) ?? deckStatuses[0];
+  const Icon = statusIcons[current.id];
+  const choose = (id: DeckRow['status']) => {
+    setOpen(false);
+    if (id !== status) onChange(id);
+  };
+  return (
+    <View style={styles.menu}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Status: ${current.label}`}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={[styles.menuButton, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+        <Icon size={18} color={colors.text} />
+        <Text style={[styles.menuText, { color: colors.text }]}>{current.label}</Text>
+        <ChevronDown size={18} color={colors.textMuted} />
+      </Pressable>
+      {open && (
+        <View style={[styles.menuList, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {deckStatuses.map((option) => {
+            const OptionIcon = statusIcons[option.id];
+            const selected = option.id === status;
+            return (
+              <Pressable
+                key={option.id}
+                accessibilityRole="button"
+                accessibilityLabel={option.label}
+                accessibilityState={{ selected }}
+                onPress={() => choose(option.id)}
+                style={(state) => [
+                  styles.menuItem,
+                  {
+                    backgroundColor: selected
+                      ? withAlpha(colors.tint, 0.3)
+                      : (state as { hovered?: boolean }).hovered
+                        ? colors.surfaceRaised
+                        : 'transparent',
+                  },
+                ]}>
+                <OptionIcon size={18} color={colors.text} />
+                <Text style={[styles.menuText, { color: colors.text }]}>{option.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}

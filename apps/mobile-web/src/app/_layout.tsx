@@ -5,6 +5,7 @@ import { Suspense } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 
 import { databaseName, initDatabase } from '@/data/database';
+import { AppSettingsProvider } from '@/components/app-settings';
 import { palette } from '@/theme/colors';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
@@ -17,6 +18,14 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     user-select: none;
   }`;
   document.head.appendChild(style);
+
+  // The tab icon. Expo's dev server shows its own default, so the page names ours (public/favicon.png).
+  document.querySelectorAll('link[rel~="icon"]').forEach((link) => link.remove());
+  const icon = document.createElement('link');
+  icon.rel = 'icon';
+  icon.type = 'image/png';
+  icon.href = '/favicon.png';
+  document.head.appendChild(icon);
 }
 
 export default function RootLayout() {
@@ -25,13 +34,22 @@ export default function RootLayout() {
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const theme = {
     ...base,
-    colors: { ...base.colors, background: colors.background, card: colors.surface, text: colors.text, border: colors.border, primary: colors.accent },
+    colors: {
+      ...base.colors,
+      background: colors.background,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      primary: colors.accent,
+    },
   };
   return (
     <ThemeProvider value={theme}>
       <Suspense fallback={<Loading background={colors.background} />}>
         <SQLiteProvider databaseName={databaseName} onInit={initDatabase} useSuspense>
-          <Stack screenOptions={{ headerShown: false }} />
+          <AppSettingsProvider>
+            <Stack screenOptions={{ headerShown: false }} />
+          </AppSettingsProvider>
         </SQLiteProvider>
       </Suspense>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />

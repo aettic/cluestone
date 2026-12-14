@@ -35,6 +35,7 @@ describe('migrate', () => {
       [],
     );
     expect(tables.map((table) => table.name)).toEqual([
+      'app_setting',
       'card_printing',
       'card_role_list',
       'custom_card_role',
@@ -55,7 +56,8 @@ describe('migrate', () => {
   it('gives every table a text id primary key, for sync later', async () => {
     await migrate(db);
     const tables = await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'", []);
-    for (const { name } of tables) {
+    // Settings stay on this device and never sync, so they are keyed by name instead.
+    for (const { name } of tables.filter((table) => table.name !== 'app_setting')) {
       const columns = await db.getAllAsync<{ name: string; type: string; pk: number }>(`PRAGMA table_info(${name})`, []);
       expect(columns.filter((column) => column.pk)).toEqual([expect.objectContaining({ name: 'id', type: 'TEXT' })]);
     }
