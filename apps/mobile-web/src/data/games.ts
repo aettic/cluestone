@@ -20,13 +20,28 @@ export interface TableOptions {
   friends: ProfileRow[];
   decks: DeckSummary[];
   opponentDecks: OpponentDeckRow[];
+  /** Art crops for the decks' tiles, by deck id (yours and your friends'). */
+  art: Map<string, string>;
 }
 
 export async function loadTableOptions(db: SQLiteDatabase): Promise<TableOptions> {
   const self = await readSelfProfile(db);
   if (!self) throw new Error('Your profile is not ready yet.');
   const [friends, decks, opponentDecks] = await Promise.all([listFriends(db), listDecks(db, self.id), listOpponentDecks(db)]);
-  return { self, friends, decks, opponentDecks };
+  const covers = new Map<string, string>([
+    ...decks.flatMap((deck) => (deck.cover_printing_id ? [[deck.id, deck.cover_printing_id] as const] : [])),
+    ...opponentDecks.flatMap((deck) => {
+      const printing = deck.artwork ?? deck.commander;
+      return printing ? [[deck.id, printing] as const] : [];
+    }),
+  ]);
+  const cards = await getCards(db, [...new Set(covers.values())]);
+  const art = new Map<string, string>();
+  for (const [deck, printing] of covers) {
+    const crop = cards.get(printing)?.artCrop;
+    if (crop) art.set(deck, crop);
+  }
+  return { self, friends, decks, opponentDecks, art };
 }
 
 /** Art crops for the decks on a list of games' seats, by printing id. */

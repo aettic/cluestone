@@ -61,7 +61,7 @@ test('holding the center button opens the game menu', async ({ page }) => {
   // Then straight on to who played what, and notes; the game goes into the history.
   await page.getByRole('button', { name: 'Choose the player and deck for seat 1' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await page.getByLabel('Your notes').fill('Seat 3 drew every card.');
   await page.getByRole('button', { name: 'See in Games' }).click();
   await expect(page.getByText('Seat 3 won')).toBeVisible();
@@ -75,7 +75,7 @@ test('logs a game played without the tracker', async ({ page }) => {
   await page.getByRole('button', { name: '3 players' }).click();
   await page.getByRole('button', { name: 'Choose the player and deck for seat 2' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await page.getByRole('button', { name: 'You won' }).click();
   await page.getByRole('button', { name: 'Save game' }).click();
   await expect(page.getByText('You won')).toBeVisible();
@@ -142,7 +142,7 @@ test('a seat’s name picks its player, and the ended game is saved with them', 
   await page.goto('/');
   await page.getByRole('button', { name: 'Choose who sits in seat 2' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await expect(page.getByTestId('seat-2').getByText('You', { exact: true })).toBeVisible();
   await page.goto('/games');
   await expect(page.getByText('No games yet.')).toBeVisible();
