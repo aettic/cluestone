@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 test('opens the tracker and changes life', async ({ page }) => {
   const errors: string[] = [];
@@ -228,8 +228,8 @@ function fakeSession(email: string) {
   };
 }
 
-test('signs in with an email code and signs out', async ({ page }) => {
-  // The sync server is replaced by a fake that accepts the code 123456.
+/** The sync server's sign-in is replaced by a fake that accepts the code 123456. */
+async function fakeSignIn(page: Page): Promise<string[]> {
   const requests: string[] = [];
   await page.route('https://*.supabase.co/auth/v1/**', async (route) => {
     const request = route.request();
@@ -248,6 +248,11 @@ test('signs in with an email code and signs out', async ({ page }) => {
     if (path.endsWith('/logout')) return route.fulfill({ status: 204, headers: cors });
     return route.fulfill({ status: 404, headers: cors, json: {} });
   });
+  return requests;
+}
+
+test('signs in with an email code and signs out', async ({ page }) => {
+  const requests = await fakeSignIn(page);
 
   // The account has no data yet, so signing in uploads this device's (accepted and ignored here);
   // the PowerSync service is out of reach, so the sync status stays at "Connecting".
@@ -289,4 +294,49 @@ test('signs in with an email code and signs out', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Email')).toBeVisible();
   expect(requests).toContain('POST /auth/v1/logout');
+});
+
+test('first sign-in on a device whose account has the same deck asks what to do', async ({ page }) => {
+  await fakeSignIn(page);
+  // The account already has a deck called Atraxa (and a profile of its own), so signing in must merge.
+  const at = '2026-12-14T00:00:00.000Z';
+  await page.route('https://*.supabase.co/rest/v1/**', async (route) => {
+    const request = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    const table = new URL(request.url()).pathname.split('/').pop();
+    if (request.method() === 'HEAD') return route.fulfill({ status: 200, headers: { ...cors, 'content-range': '0-0/3' } });
+    if (request.method() !== 'GET') return route.fulfill({ status: 201, headers: cors, json: [] });
+    if ((request.headers().accept ?? '').includes('vnd.pgrst.object')) return route.fulfill({ status: 200, headers: cors, json: { id: 'account-profile' } });
+    const rows: Record<string, unknown[]> = {
+      profile: [{ id: 'account-profile', kind: 'account', display_name: 'Taylor' }],
+      deck: [{ id: 'account-deck', name: 'Atraxa', profile_id: 'account-profile', status: 'wip', theorycrafted: false, tags: '[]', created_at: at, updated_at: at }],
+      deck_revision: [{ id: 'account-revision', deck_id: 'account-deck', number: 1, created_at: at }],
+    };
+    return route.fulfill({ status: 200, headers: { ...cors, 'content-range': '0-0/3' }, json: rows[table ?? ''] ?? [] });
+  });
+  await page.route('https://*.powersync.journeyapps.com/**', (route) => route.abort());
+
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).click();
+  await page.getByLabel('Name').fill('atraxa');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByText('atraxa').first()).toBeVisible();
+
+  await page.goto('/settings');
+  await page.getByLabel('Email').fill('taylor@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('Code from the email').fill('123456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+
+  await expect(page.getByText('Your account already has these decks')).toBeVisible();
+  await expect(page.getByText('atraxa', { exact: true })).toBeVisible();
+  await expect(page.getByText('Account: 3 cards.')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep both atraxa' }).click();
+
+  // Cancelling signs out and changes nothing on this device.
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await page.goto('/decks');
+  await expect(page.getByText('atraxa')).toBeVisible();
 });

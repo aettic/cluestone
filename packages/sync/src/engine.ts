@@ -15,6 +15,7 @@ import { Schema } from '@powersync/common';
 import type { CommonPowerSyncDatabase, PowerSyncBackendConnector } from '@powersync/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { type DeckChoice, type MergeReport, applyMerge } from './merge';
 import { toServerRow } from './upload';
 
 const userKey = 'sync_user';
@@ -113,6 +114,19 @@ export async function turnOnSync(parts: SyncParts, userId: string, signal?: Abor
   // everything needed is already here and the account's other changes arrive in the background.
   if (plan.kind === 'download') await powersync.waitForFirstSync(signal);
   return 'done';
+}
+
+/**
+ * Finishes first sign-in on a device that and the account both have data for: merges this
+ * device into the account (see merge.ts), sends what the account lacks, and connects.
+ */
+export async function finishMerge(parts: SyncParts, userId: string, choices: Record<string, DeckChoice>, signal?: AbortSignal): Promise<MergeReport> {
+  const { sql, supabase, powersync } = parts;
+  const report = await applyMerge(sql, supabase, userId, choices);
+  await uploadEverything(sql, supabase, userId, true);
+  await connectSync(parts, userId);
+  await powersync.waitForFirstSync(signal);
+  return report;
 }
 
 /** What a sign-out does with this device's copy of the data. */
