@@ -180,9 +180,13 @@ function SyncCardContent() {
         value={code}
         onChangeText={(text) => setCode(cleanCode(text))}
         placeholder="Digits from the email"
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
+        // A plain numeric keyboard, and no "fill from email" hook: on iPad the number-pad keyboard
+        // and one-time-code autofill left the box without a keyboard and crashed when coming back from Mail.
+        keyboardType="numbers-and-punctuation"
+        autoComplete="off"
+        autoCorrect={false}
+        autoCapitalize="none"
+        autoFocus
         maxLength={maxCodeLength + 4}
         returnKeyType="done"
         onSubmitEditing={verify}
