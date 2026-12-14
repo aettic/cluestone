@@ -212,7 +212,7 @@ Signing in also turns sync on. The first time on a device, a "Setting up sync" s
 * **A new account** (the first device you sign in on): everything on this device is sent to your account.
 * **A device with no data of its own** (your second device): the account's decks and games are downloaded.
 * **A device that was signed in before:** anything the account doesn't have yet is sent.
-* **Both the account and this device have decks and games:** nothing happens yet. Settings › Sync says so. Merging the two arrives in the next update. Until then, sign out and choose **Remove from this device**, then sign in again to start this device from the account.
+* **Both the account and this device have decks and games:** a screen lists the decks that have the same name on both (a deck called "Atraxa" here and "atraxa" in your account, say). For each one choose **Merge** (keep the account's card list, move this device's games onto it, combine notes and tags) or **Keep both**. Friends with the same name are treated as one friend, and so are their deck shortcuts and custom card tags. Settings take the account's value. Everything else on this device is added to your account, and Settings › Sync shows a short report like "12 games added, 2 decks merged".
 
 To check it worked: after signing in on the web, open the Supabase dashboard, **Table Editor**, and look at `deck` and `game`. They list your decks and games. Then change a deck name in the app and refresh the table: the new name appears within seconds. Settings › Sync shows how it's going ("Synced 12:41 PM", "Uploading 3 changes…", or "Can't reach the sync server right now").
 

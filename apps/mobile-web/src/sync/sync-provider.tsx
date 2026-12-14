@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { notifyDataChanged } from '@/data/data-changes';
@@ -9,7 +9,19 @@ import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
 
 import { CluestoneConnector } from './connector';
-import { type SignOutChoice, connectSync, fillCardCache, readSyncUser, turnOffSync, turnOnSync } from '@cluestone/sync';
+import {
+  type DeckChoice,
+  type MergePlan,
+  type SignOutChoice,
+  connectSync,
+  describeMerge,
+  fillCardCache,
+  finishMerge,
+  planMerge,
+  readSyncUser,
+  turnOffSync,
+  turnOnSync,
+} from '@cluestone/sync';
 import { getSupabase } from './supabase';
 import { useSession } from './use-session';
 
@@ -19,8 +31,8 @@ export type SyncPhase =
   /** First sign-in on this device: uploading or downloading everything. */
   | 'setting-up'
   | 'on'
-  /** The account and this device both have data; merging them comes in a later update. */
-  | 'merge-needed'
+  /** The account and this device both have decks: the person picks what to do with the ones that match. */
+  | 'merge-review'
   | 'error';
 
 export interface SyncStatus {
@@ -41,6 +53,9 @@ export interface SyncStatus {
 interface SyncContextValue {
   phase: SyncPhase;
   message?: string;
+  /** What the last first-sign-in merge did, to tell the person once. */
+  notice?: string;
+  dismissNotice: () => void;
   status: SyncStatus;
   signOut: (choice: SignOutChoice) => Promise<void>;
   cancelSetup: () => Promise<void>;
@@ -51,6 +66,7 @@ const emptyStatus: SyncStatus = { connected: false, hasSynced: false, uploading:
 
 const SyncContext = createContext<SyncContextValue>({
   phase: 'off',
+  dismissNotice: () => {},
   status: emptyStatus,
   signOut: async () => {},
   cancelSetup: async () => {},
@@ -74,6 +90,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const [phase, setPhase] = useState<SyncPhase>('off');
   const [message, setMessage] = useState<string>();
+  const [notice, setNotice] = useState<string>();
+  const [mergePlan, setMergePlan] = useState<MergePlan>();
   const [status, setStatus] = useState<SyncStatus>(emptyStatus);
   const [generation, setGeneration] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -137,7 +155,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         const result = await turnOnSync(parts, userId, controller.signal);
         if (controller.signal.aborted || !active) return;
         if (result === 'merge-needed') {
-          setPhase('merge-needed');
+          const plan = await planMerge(sql, parts.supabase, userId);
+          if (controller.signal.aborted || !active) return;
+          if (plan.pairs.length === 0) {
+            const report = await finishMerge(parts, userId, {}, controller.signal);
+            if (controller.signal.aborted || !active) return;
+            setNotice(describeMerge(report));
+            setGeneration((value) => value + 1);
+            setPhase('on');
+            return;
+          }
+          setMergePlan(plan);
+          setPhase('merge-review');
           return;
         }
         setGeneration((value) => value + 1);
@@ -194,6 +223,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [parts, phase, supabase],
   );
 
+  const confirmMerge = useCallback(
+    async (choices: Record<string, DeckChoice>) => {
+      if (!parts || !userId) return;
+      setPhase('setting-up');
+      try {
+        const report = await finishMerge(parts, userId, choices);
+        setNotice(describeMerge(report));
+        setMergePlan(undefined);
+        setGeneration((value) => value + 1);
+        setPhase('on');
+      } catch (error) {
+        setMessage(error instanceof Error ? error.message : 'The merge failed.');
+        setPhase('error');
+      }
+    },
+    [parts, userId],
+  );
+
   const cancelSetup = useCallback(async () => {
     setupAbort.current?.abort();
     if (!parts || !supabase) return;
@@ -206,20 +253,76 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     () => ({
       phase,
       message,
+      notice,
+      dismissNotice: () => setNotice(undefined),
       status: { ...status, refused },
       signOut,
       cancelSetup,
       retry: () => setAttempt((count) => count + 1),
     }),
-    [phase, message, status, refused, signOut, cancelSetup],
+    [phase, message, notice, status, refused, signOut, cancelSetup],
   );
 
   return (
     <SyncContext value={value}>
       <Fragment key={generation}>{children}</Fragment>
       {phase === 'setting-up' ? <SettingUp onCancel={cancelSetup} downloading={status.downloading} /> : null}
+      {phase === 'merge-review' && mergePlan ? <MergeReview plan={mergePlan} onConfirm={confirmMerge} onCancel={cancelSetup} /> : null}
       {phase !== 'setting-up' && cardsBusy && !hidden ? <GettingCards onHide={() => setHidden(true)} /> : null}
     </SyncContext>
+  );
+}
+
+function MergeReview({
+  plan,
+  onConfirm,
+  onCancel,
+}: {
+  plan: MergePlan;
+  onConfirm: (choices: Record<string, DeckChoice>) => void;
+  onCancel: () => void;
+}) {
+  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const [choices, setChoices] = useState<Record<string, DeckChoice>>({});
+  return (
+    <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Merge decks">
+      <Text style={[styles.title, { color: colors.text }]}>Your account already has these decks</Text>
+      <Text style={[styles.body, { color: colors.textMuted }]}>
+        These decks have the same name on this device and in your account. Merge keeps the account&apos;s card list, moves this device&apos;s games onto it and
+        combines notes and tags. Keep both leaves two decks. Everything else on this device is added to your account.
+      </Text>
+      <ScrollView style={styles.list} contentContainerStyle={styles.listContent}>
+        {plan.pairs.map((pair) => {
+          const choice = choices[pair.localId] ?? 'merge';
+          return (
+            <View key={pair.localId} style={[styles.pair, { borderColor: colors.border }]}>
+              <Text style={[styles.pairName, { color: colors.text }]}>{pair.name}</Text>
+              <Text style={[styles.body, { color: colors.textMuted }]}>
+                This device: {pair.localCards} cards, {pair.localGames} {pair.localGames === 1 ? 'game' : 'games'}. Account: {pair.accountCards} cards.
+              </Text>
+              <DialogActions>
+                <DialogButton
+                  label="Merge"
+                  accessibilityLabel={`Merge ${pair.name}`}
+                  kind={choice === 'merge' ? 'primary' : undefined}
+                  onPress={() => setChoices({ ...choices, [pair.localId]: 'merge' })}
+                />
+                <DialogButton
+                  label="Keep both"
+                  accessibilityLabel={`Keep both ${pair.name}`}
+                  kind={choice === 'keep-both' ? 'primary' : undefined}
+                  onPress={() => setChoices({ ...choices, [pair.localId]: 'keep-both' })}
+                />
+              </DialogActions>
+            </View>
+          );
+        })}
+      </ScrollView>
+      <DialogActions>
+        <DialogButton label="Merge and sync" kind="primary" onPress={() => onConfirm(choices)} />
+        <DialogButton label="Cancel" onPress={onCancel} />
+      </DialogActions>
+    </View>
   );
 }
 
@@ -265,4 +368,8 @@ const styles = StyleSheet.create({
     bottom: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
   title: { fontSize: 20, fontWeight: '600' },
   body: { fontSize: 15, textAlign: 'center', maxWidth: 420 },
+  list: { maxWidth: 520, width: '100%', flexGrow: 0 },
+  listContent: { gap: spacing.sm },
+  pair: { borderWidth: 1, borderRadius: 12, padding: spacing.md, gap: spacing.sm, alignItems: 'center' },
+  pairName: { fontSize: 17, fontWeight: '600' },
 });

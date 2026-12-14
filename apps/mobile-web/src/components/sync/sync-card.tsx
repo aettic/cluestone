@@ -16,6 +16,12 @@ import { useSession } from '@/sync/use-session';
  * (Apple and Google sign-in, and the syncing itself, come in later steps.)
  */
 export function SyncCard() {
+  const session = useSession();
+  // Starts over when the person signs in or out, so a cancelled or ended session doesn't keep an old code form.
+  return <SyncCardContent key={session?.user.id ?? 'signed-out'} />;
+}
+
+function SyncCardContent() {
   const supabase = getSupabase();
   const session = useSession();
   const sync = useSync();
@@ -80,6 +86,14 @@ export function SyncCard() {
       <Card>
         <Body>Signed in as {session.user.email}</Body>
         <Body muted>{describeSync(sync)}</Body>
+        {sync.notice ? (
+          <>
+            <Body muted>Merged this device into your account: {sync.notice}</Body>
+            <DialogActions>
+              <DialogButton label="OK" onPress={sync.dismissNotice} />
+            </DialogActions>
+          </>
+        ) : null}
         {sync.status.refused > 0 ? (
           <Body muted>
             {sync.status.refused} {sync.status.refused === 1 ? 'change was' : 'changes were'} refused by the server and not saved to your account.
@@ -206,9 +220,7 @@ const styles = StyleSheet.create({ actions: { gap: spacing.sm } });
 function describeSync(sync: ReturnType<typeof useSync>): string {
   const { phase, status, message } = sync;
   if (phase === 'setting-up') return 'Setting up sync…';
-  if (phase === 'merge-needed') {
-    return 'This account already has decks and games, and so does this device. Merging the two is coming in the next update, so nothing is syncing yet and nothing was changed. To sync this device sooner, sign out and choose "Remove from this device", then sign in again.';
-  }
+  if (phase === 'merge-review') return 'Choose what to do with the decks this account and this device both have.';
   if (phase === 'error') return message ?? 'Sync hit a problem.';
   if (phase === 'off') return 'Not syncing.';
   if (status.problem && !status.connected) return `Can't reach the sync server right now (${status.problem}). Changes are saved here and will upload when it's back.`;
