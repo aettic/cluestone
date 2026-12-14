@@ -1,0 +1,109 @@
+import type { SqlDatabase } from './migrate';
+
+/**
+ * The tables that sync with the account, in an order where a row's parents come first (so rows
+ * can be uploaded one at a time without breaking a foreign key). Columns are the ones on the
+ * device; the server has a few more (owner_id and the like) that it fills in itself.
+ *
+ * Not synced: the Scryfall card cache, card_role_list, sync_state, and game.live_state (the
+ * in-progress game on this device).
+ */
+export interface SyncTable {
+  name: string;
+  /** Columns that sync, `id` first. */
+  columns: readonly string[];
+}
+
+export const syncTables: readonly SyncTable[] = [
+  { name: 'profile', columns: ['id', 'account_id', 'kind', 'display_name', 'profile_icon', 'created_at', 'updated_at'] },
+  { name: 'custom_card_status', columns: ['id', 'profile_id', 'label', 'icon', 'color'] },
+  { name: 'custom_card_role', columns: ['id', 'profile_id', 'label'] },
+  { name: 'app_setting', columns: ['id', 'key', 'value'] },
+  {
+    name: 'deck',
+    columns: ['id', 'profile_id', 'name', 'status', 'theorycrafted', 'bracket_level', 'artwork', 'tags', 'color_identity', 'overview', 'primer', 'created_at', 'updated_at'],
+  },
+  { name: 'deck_revision', columns: ['id', 'deck_id', 'number', 'created_at'] },
+  { name: 'deck_entry', columns: ['id', 'revision_id', 'printing_id', 'quantity', 'finish', 'section', 'commander'] },
+  { name: 'deck_maybeboard_category', columns: ['id', 'deck_id', 'name', 'position'] },
+  { name: 'deck_card_annotation', columns: ['id', 'deck_id', 'oracle_id', 'statuses', 'added_roles', 'removed_roles', 'note', 'maybeboard_category_id'] },
+  { name: 'opponent_deck', columns: ['id', 'guest_profile_id', 'name', 'commander', 'bracket_level', 'artwork', 'linked_deck_id', 'created_at', 'updated_at'] },
+  {
+    name: 'game',
+    columns: ['id', 'played_on', 'started_at', 'ended_at', 'status', 'winner_seat', 'starting_life', 'sync_commander_damage', 'starting_seat', 'seat_count', 'created_at', 'updated_at'],
+  },
+  { name: 'game_seat', columns: ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'] },
+  { name: 'game_snapshot', columns: ['id', 'game_id', 'turn', 'round', 'active_seat', 'life', 'commander_damage'] },
+];
+
+/** Columns that are 0/1 on the device and true/false on the server. */
+export const booleanColumns: Readonly<Record<string, readonly string[]>> = {
+  deck: ['theorycrafted'],
+  deck_entry: ['commander'],
+  game: ['sync_commander_damage'],
+  game_seat: ['partner'],
+};
+
+/** The names of the tables, parents first. Deleting goes the other way. */
+export const syncTableNames: readonly string[] = syncTables.map((table) => table.name);
+
+/**
+ * What PowerSync runs to store a row that came down from the account. It updates in place
+ * rather than replacing, so a row's children are never deleted along the way and columns that
+ * stay on this device (game.live_state) survive.
+ *
+ * The one translation: the account's own profile is kind 'account' on the server, and 'self'
+ * on the device.
+ */
+export function putStatement(table: SyncTable): { sql: string; params: ({ Column: string } | 'Id')[] } {
+  const columns = table.columns;
+  const value = (column: string) => (table.name === 'profile' && column === 'kind' ? "CASE ? WHEN 'account' THEN 'self' ELSE ? END" : '?');
+  const params = columns.flatMap((column) => (table.name === 'profile' && column === 'kind' ? [{ Column: column }, { Column: column }] : [{ Column: column }]));
+  const updates = columns.filter((column) => column !== 'id').map((column) => `${column} = excluded.${column}`);
+  return {
+    sql: `INSERT INTO ${table.name} (${columns.join(', ')}) VALUES (${columns.map(value).join(', ')}) ON CONFLICT (id) DO UPDATE SET ${updates.join(', ')}`,
+    params,
+  };
+}
+
+export function deleteStatement(table: SyncTable): { sql: string; params: 'Id'[] } {
+  return { sql: `DELETE FROM ${table.name} WHERE id = ?`, params: ['Id'] };
+}
+
+/** The raw-table declarations for PowerSync's schema: `schema.withRawTables(rawTables())`. */
+export function rawTables() {
+  return Object.fromEntries(
+    syncTables.map((table) => [
+      table.name,
+      {
+        schema: { tableName: table.name, syncedColumns: [...table.columns] },
+        put: putStatement(table),
+        delete: deleteStatement(table),
+      },
+    ]),
+  );
+}
+
+const writes = ['INSERT', 'UPDATE', 'DELETE'] as const;
+
+/**
+ * Starts recording every local change to the synced tables, for upload. Only done while sync is
+ * on, so a device that never signs in queues nothing. `toJson` is PowerSync's
+ * `(table) => Schema.rawTableToJson(table)`, passed in so this package needn't depend on PowerSync.
+ */
+export async function startRecordingChanges(db: SqlDatabase, toJson: (table: { name: string; schema: unknown }) => unknown): Promise<void> {
+  await stopRecordingChanges(db);
+  for (const table of syncTables) {
+    const declaration = JSON.stringify(toJson({ name: table.name, schema: { tableName: table.name, syncedColumns: [...table.columns] } }));
+    for (const write of writes) {
+      await db.runAsync('SELECT powersync_create_raw_table_crud_trigger(?, ?, ?)', [declaration, `sync_${table.name}_${write.toLowerCase()}`, write]);
+    }
+  }
+}
+
+/** Stops recording local changes (sign out). */
+export async function stopRecordingChanges(db: SqlDatabase): Promise<void> {
+  for (const table of syncTables) {
+    for (const write of writes) await db.execAsync(`DROP TRIGGER IF EXISTS sync_${table.name}_${write.toLowerCase()}`);
+  }
+}

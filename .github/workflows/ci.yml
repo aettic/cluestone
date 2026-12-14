@@ -60,3 +60,8 @@ jobs:
         run: npx supabase test db
       - name: Check the PowerSync sync streams against the tables
         run: npm run check:sync-config
+      - name: Check the app's synced columns against the tables
+        run: npx vitest run test/columns.test.ts
+        working-directory: packages/sync
+        env:
+          SYNC_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres

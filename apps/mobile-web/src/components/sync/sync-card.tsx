@@ -7,6 +7,7 @@ import { TextField } from '@/components/text-field';
 import { spacing } from '@/theme/colors';
 import { cleanCode, describeSignInError, isEmailAddress, maxCodeLength, minCodeLength, resendSeconds } from '@/sync/email-code';
 import { getSupabase } from '@/sync/supabase';
+import { useSync } from '@/sync/sync-provider';
 import { useSession } from '@/sync/use-session';
 
 /**
@@ -17,6 +18,8 @@ import { useSession } from '@/sync/use-session';
 export function SyncCard() {
   const supabase = getSupabase();
   const session = useSession();
+  const sync = useSync();
+  const [askingSignOut, setAskingSignOut] = useState(false);
   const [email, setEmail] = useState('');
   // The address a code was sent to, once it has been.
   const [sentTo, setSentTo] = useState<string>();
@@ -43,26 +46,48 @@ export function SyncCard() {
   if (session === undefined) return null;
 
   if (session) {
+    const signOut = async (choice: 'keep' | 'remove') => {
+      setBusy(true);
+      try {
+        await sync.signOut(choice);
+      } finally {
+        setBusy(false);
+        setAskingSignOut(false);
+        setSentTo(undefined);
+        setCode('');
+        setEmail('');
+      }
+    };
+    if (askingSignOut) {
+      return (
+        <Card>
+          <Body>Sign out of {session.user.email}?</Body>
+          <Body muted>
+            Everything stays safe in your account. Choose what to do with the copy on this device.
+            {sync.status.pending > 0
+              ? ` ${sync.status.pending} recent changes haven't reached your account yet: stay online for a moment first, or they won't be saved.`
+              : ''}
+          </Body>
+          <DialogActions>
+            <DialogButton label="Keep a copy here" kind="primary" disabled={busy} onPress={() => signOut('keep')} />
+            <DialogButton label="Remove from this device" disabled={busy} onPress={() => signOut('remove')} />
+            <DialogButton label="Cancel" disabled={busy} onPress={() => setAskingSignOut(false)} />
+          </DialogActions>
+        </Card>
+      );
+    }
     return (
       <Card>
         <Body>Signed in as {session.user.email}</Body>
-        <Body muted>
-          Your account is ready. Syncing your decks and games between devices arrives in an upcoming update; until then everything stays on
-          this device.
-        </Body>
+        <Body muted>{describeSync(sync)}</Body>
+        {sync.status.refused > 0 ? (
+          <Body muted>
+            {sync.status.refused} {sync.status.refused === 1 ? 'change was' : 'changes were'} refused by the server and not saved to your account.
+          </Body>
+        ) : null}
         <DialogActions>
-          <DialogButton
-            label="Sign out"
-            disabled={busy}
-            onPress={async () => {
-              setBusy(true);
-              await supabase.auth.signOut();
-              setBusy(false);
-              setSentTo(undefined);
-              setCode('');
-              setEmail('');
-            }}
-          />
+          {sync.phase === 'error' ? <DialogButton label="Try again" kind="primary" onPress={sync.retry} /> : null}
+          <DialogButton label="Sign out" disabled={busy} onPress={() => setAskingSignOut(true)} />
         </DialogActions>
       </Card>
     );
@@ -176,3 +201,19 @@ export function SyncCard() {
 }
 
 const styles = StyleSheet.create({ actions: { gap: spacing.sm } });
+
+/** One plain sentence about how sync is going. */
+function describeSync(sync: ReturnType<typeof useSync>): string {
+  const { phase, status, message } = sync;
+  if (phase === 'setting-up') return 'Setting up sync…';
+  if (phase === 'merge-needed') {
+    return 'This account already has decks and games, and so does this device. Merging the two is coming in the next update, so nothing is syncing yet and nothing was changed. To sync this device sooner, sign out and choose "Remove from this device", then sign in again.';
+  }
+  if (phase === 'error') return message ?? 'Sync hit a problem.';
+  if (phase === 'off') return 'Not syncing.';
+  if (status.problem && !status.connected) return `Can't reach the sync server right now (${status.problem}). Changes are saved here and will upload when it's back.`;
+  if (!status.connected) return 'Connecting…';
+  if (!status.hasSynced || status.downloading) return 'Syncing…';
+  if (status.uploading || status.pending > 0) return `Uploading ${status.pending} ${status.pending === 1 ? 'change' : 'changes'}…`;
+  return status.lastSyncedAt ? `Synced ${status.lastSyncedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Synced.';
+}

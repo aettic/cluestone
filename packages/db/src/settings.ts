@@ -12,8 +12,9 @@ export async function readSetting<T>(db: SqlDatabase, key: string, fallback: T):
   }
 }
 
-export async function writeSetting(db: SqlDatabase, key: string, value: unknown): Promise<void> {
-  await db.runAsync('INSERT INTO app_setting (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+export async function writeSetting(db: SqlDatabase, key: string, value: unknown, newId: () => string = () => crypto.randomUUID()): Promise<void> {
+  await db.runAsync('INSERT INTO app_setting (id, key, value) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', [
+    newId(),
     key,
     JSON.stringify(value),
   ]);

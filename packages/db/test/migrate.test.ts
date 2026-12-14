@@ -51,14 +51,15 @@ describe('migrate', () => {
       'opponent_deck',
       'oracle_card',
       'profile',
+      'sync_state',
     ]);
   });
 
   it('gives every table a text id primary key, for sync later', async () => {
     await migrate(db);
     const tables = await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'ps!_%' ESCAPE '!' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'", []);
-    // Settings stay on this device and never sync, so they are keyed by name instead.
-    for (const { name } of tables.filter((table) => table.name !== 'app_setting')) {
+    // sync_state stays on this device and never syncs, so it is keyed by name instead.
+    for (const { name } of tables.filter((table) => table.name !== 'sync_state')) {
       const columns = await db.getAllAsync<{ name: string; type: string; pk: number }>(`PRAGMA table_info(${name})`, []);
       expect(columns.filter((column) => column.pk)).toEqual([expect.objectContaining({ name: 'id', type: 'TEXT' })]);
     }

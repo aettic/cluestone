@@ -17,7 +17,150 @@ export interface Migration {
   version: number;
   name: string;
   sql: string;
+  /** Set when the migration rebuilds tables: foreign keys are switched off while it runs, then checked. */
+  withoutForeignKeys?: boolean;
 }
+
+/**
+ * Rebuilds a table so its definition can change (SQLite can't alter constraints): the new table is
+ * filled from the old one, which is then dropped and the new one renamed. Only used by migrations
+ * that set `withoutForeignKeys`, so nothing cascades while the old table is dropped.
+ */
+function rebuild(table: string, columns: string[], createBody: string, indexes: string[] = []): string {
+  return `
+CREATE TABLE ${table}_new (${createBody});
+INSERT INTO ${table}_new (${columns.join(', ')}) SELECT ${columns.join(', ')} FROM ${table};
+DROP TABLE ${table};
+ALTER TABLE ${table}_new RENAME TO ${table};
+${indexes.join('\n')}
+`;
+}
+
+const deferred = 'DEFERRABLE INITIALLY DEFERRED';
+
+/** The tables that sync, with foreign keys that may be checked at the end of a transaction. Synced rows arrive in any order. */
+const deferredForeignKeys = [
+  rebuild(
+    'custom_card_status',
+    ['id', 'profile_id', 'label', 'icon', 'color'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE ${deferred},
+  label TEXT NOT NULL,
+  icon TEXT,
+  color TEXT`,
+  ),
+  rebuild(
+    'custom_card_role',
+    ['id', 'profile_id', 'label'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE ${deferred},
+  label TEXT NOT NULL`,
+  ),
+  rebuild(
+    'deck',
+    ['id', 'profile_id', 'name', 'status', 'theorycrafted', 'bracket_level', 'artwork', 'tags', 'color_identity', 'overview', 'primer', 'created_at', 'updated_at'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE ${deferred},
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+  status TEXT NOT NULL DEFAULT 'wip' CHECK (status IN ('wip', 'ready', 'archived')),
+  theorycrafted INTEGER NOT NULL DEFAULT 0,
+  bracket_level INTEGER CHECK (bracket_level BETWEEN 1 AND 5),
+  artwork TEXT,
+  tags TEXT NOT NULL DEFAULT '[]',
+  color_identity TEXT,
+  overview TEXT,
+  primer TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL`,
+    ['CREATE INDEX deck_profile ON deck (profile_id);'],
+  ),
+  rebuild(
+    'deck_revision',
+    ['id', 'deck_id', 'number', 'created_at'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  deck_id TEXT NOT NULL REFERENCES deck (id) ON DELETE CASCADE ${deferred},
+  number INTEGER NOT NULL CHECK (number >= 1),
+  created_at TEXT NOT NULL,
+  UNIQUE (deck_id, number)`,
+  ),
+  rebuild(
+    'deck_entry',
+    ['id', 'revision_id', 'printing_id', 'quantity', 'finish', 'section', 'commander'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  revision_id TEXT NOT NULL REFERENCES deck_revision (id) ON DELETE CASCADE ${deferred},
+  printing_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity >= 1),
+  finish TEXT NOT NULL DEFAULT 'nonfoil' CHECK (finish IN ('nonfoil', 'foil', 'etched')),
+  section TEXT NOT NULL DEFAULT 'main' CHECK (section IN ('main', 'maybeboard', 'tokens')),
+  commander INTEGER NOT NULL DEFAULT 0`,
+    ['CREATE INDEX deck_entry_revision ON deck_entry (revision_id);'],
+  ),
+  rebuild(
+    'deck_card_annotation',
+    ['id', 'deck_id', 'oracle_id', 'statuses', 'added_roles', 'removed_roles', 'note', 'maybeboard_category_id'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  deck_id TEXT NOT NULL REFERENCES deck (id) ON DELETE CASCADE ${deferred},
+  oracle_id TEXT NOT NULL,
+  statuses TEXT NOT NULL DEFAULT '[]',
+  added_roles TEXT NOT NULL DEFAULT '[]',
+  removed_roles TEXT NOT NULL DEFAULT '[]',
+  note TEXT,
+  maybeboard_category_id TEXT,
+  UNIQUE (deck_id, oracle_id)`,
+  ),
+  rebuild(
+    'deck_maybeboard_category',
+    ['id', 'deck_id', 'name', 'position'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  deck_id TEXT NOT NULL REFERENCES deck (id) ON DELETE CASCADE ${deferred},
+  name TEXT NOT NULL,
+  position INTEGER NOT NULL`,
+    ['CREATE INDEX deck_maybeboard_category_deck ON deck_maybeboard_category (deck_id);'],
+  ),
+  rebuild(
+    'opponent_deck',
+    ['id', 'guest_profile_id', 'name', 'commander', 'bracket_level', 'artwork', 'linked_deck_id', 'created_at', 'updated_at'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  guest_profile_id TEXT NOT NULL REFERENCES profile (id) ON DELETE CASCADE ${deferred},
+  name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+  commander TEXT,
+  bracket_level INTEGER CHECK (bracket_level BETWEEN 1 AND 5),
+  artwork TEXT,
+  linked_deck_id TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL`,
+    ['CREATE INDEX opponent_deck_guest ON opponent_deck (guest_profile_id);'],
+  ),
+  rebuild(
+    'game_seat',
+    ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE ${deferred},
+  seat INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 5),
+  profile_id TEXT NOT NULL REFERENCES profile (id) ${deferred},
+  deck_revision_id TEXT REFERENCES deck_revision (id) ${deferred},
+  opponent_deck_id TEXT REFERENCES opponent_deck (id) ${deferred},
+  color TEXT NOT NULL CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'purple')),
+  partner INTEGER NOT NULL DEFAULT 0,
+  journal TEXT,
+  UNIQUE (game_id, seat),
+  UNIQUE (game_id, color),
+  CHECK (deck_revision_id IS NULL OR opponent_deck_id IS NULL)`,
+    ['CREATE INDEX game_seat_profile ON game_seat (profile_id);', 'CREATE INDEX game_seat_revision ON game_seat (deck_revision_id);'],
+  ),
+  rebuild(
+    'game_snapshot',
+    ['id', 'game_id', 'turn', 'round', 'active_seat', 'life', 'commander_damage'],
+    `id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE ${deferred},
+  turn INTEGER NOT NULL CHECK (turn >= 1),
+  round INTEGER NOT NULL CHECK (round >= 1),
+  active_seat INTEGER NOT NULL,
+  life TEXT NOT NULL,
+  commander_damage TEXT NOT NULL,
+  UNIQUE (game_id, turn)`,
+  ),
+].join('\n');
 
 export const migrations: readonly Migration[] = [
   {
@@ -263,6 +406,33 @@ CREATE TABLE deck_maybeboard_category (
 );
 CREATE INDEX deck_maybeboard_category_deck ON deck_maybeboard_category (deck_id);
 ALTER TABLE deck_card_annotation ADD COLUMN maybeboard_category_id TEXT;
+`,
+  },
+  {
+    version: 7,
+    name: 'Prepare for sync',
+    withoutForeignKeys: true,
+    // Rows from the account arrive in any order, so foreign keys are checked at the end of each
+    // transaction. app_setting gets an id like every synced table (one row per setting name still).
+    // sync_state is local to this device and never syncs.
+    sql: `
+${deferredForeignKeys}
+CREATE TABLE app_setting_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  key TEXT NOT NULL UNIQUE,
+  value TEXT NOT NULL
+);
+INSERT INTO app_setting_new (id, key, value)
+  SELECT lower(hex(randomblob(4))) || '-' || lower(hex(randomblob(2))) || '-4' || substr(lower(hex(randomblob(2))), 2) || '-'
+    || substr('89ab', 1 + (abs(random()) % 4), 1) || substr(lower(hex(randomblob(2))), 2) || '-' || lower(hex(randomblob(6))),
+    key, value
+  FROM app_setting;
+DROP TABLE app_setting;
+ALTER TABLE app_setting_new RENAME TO app_setting;
+CREATE TABLE sync_state (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
+);
 `,
   },
 ];

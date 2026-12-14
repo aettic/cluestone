@@ -46,10 +46,25 @@ export async function migrate(db: SqlDatabase, migrations: readonly Migration[] 
     if (!Number.isSafeInteger(migration.version) || migration.version !== version + 1) {
       throw new Error(`Migrations must be numbered 1, 2, 3 …; expected ${version + 1}, found ${migration.version}.`);
     }
-    await db.transaction(async (tx) => {
-      await tx.execAsync(migration.sql);
-      await tx.execAsync(`PRAGMA user_version = ${migration.version};`);
-    });
+    // Foreign keys can only be switched off outside a transaction.
+    if (migration.withoutForeignKeys) await db.execAsync('PRAGMA foreign_keys = OFF;');
+    try {
+      await db.transaction(async (tx) => {
+        if (migration.withoutForeignKeys) {
+          // If the switch-off didn't reach this connection, dropping a table would delete its children.
+          const setting = await tx.getFirstAsync<{ foreign_keys: number }>('PRAGMA foreign_keys', []);
+          if (setting?.foreign_keys !== 0) throw new Error(`Migration ${migration.version} needs foreign keys switched off, and they are on.`);
+        }
+        await tx.execAsync(migration.sql);
+        if (migration.withoutForeignKeys) {
+          const broken = await tx.getAllAsync('PRAGMA foreign_key_check', []);
+          if (broken.length > 0) throw new Error(`Migration ${migration.version} left ${broken.length} broken foreign keys.`);
+        }
+        await tx.execAsync(`PRAGMA user_version = ${migration.version};`);
+      });
+    } finally {
+      if (migration.withoutForeignKeys) await db.execAsync('PRAGMA foreign_keys = ON;');
+    }
     version = migration.version;
   }
   return version;

@@ -205,7 +205,18 @@ Two limits to know about, both Supabase's:
 3. Type the code and click **Sign in**. The card changes to "Signed in as …", and stays that way after a reload.
 4. In the Supabase dashboard, **Authentication › Users** now lists you.
 
-Signing in doesn't move any data yet; syncing arrives in the next update.
+### 7. Sync your data
+
+Signing in also turns sync on. The first time on a device, a "Setting up sync" screen runs, and what it does depends on what the account and the device already hold:
+
+* **A new account** (the first device you sign in on): everything on this device is sent to your account.
+* **A device with no data of its own** (your second device): the account's decks and games are downloaded.
+* **A device that was signed in before:** anything the account doesn't have yet is sent.
+* **Both the account and this device have decks and games:** nothing happens yet. Settings › Sync says so. Merging the two arrives in the next update. Until then, sign out and choose **Remove from this device**, then sign in again to start this device from the account.
+
+To check it worked: after signing in on the web, open the Supabase dashboard, **Table Editor**, and look at `deck` and `game`. They list your decks and games. Then change a deck name in the app and refresh the table: the new name appears within seconds. Settings › Sync shows how it's going ("Synced 12:41 PM", "Uploading 3 changes…", or "Can't reach the sync server right now").
+
+**Sign out** asks what to do with this device's copy: *Keep a copy here* or *Remove from this device* (for a shared iPad, say). Either way your data stays safe in the account.
 
 The app already knows your Supabase project's address and publishable key (`apps/mobile-web/src/sync/config.ts`). They're public values, so they're kept in the code. Never share the database passwords or Supabase's *secret* key.
 

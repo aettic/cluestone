@@ -1,0 +1,215 @@
+import { randomUUID } from 'expo-crypto';
+import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
+
+import { DialogButton } from '@/components/dialog';
+import { useDatabaseConnection } from '@/data/database';
+import { palette, spacing } from '@/theme/colors';
+
+import { CluestoneConnector } from './connector';
+import { type SignOutChoice, connectSync, readSyncUser, turnOffSync, turnOnSync } from '@cluestone/sync';
+import { getSupabase } from './supabase';
+import { useSession } from './use-session';
+
+export type SyncPhase =
+  /** Not syncing: signed out, or this build has no sync server. */
+  | 'off'
+  /** First sign-in on this device: uploading or downloading everything. */
+  | 'setting-up'
+  | 'on'
+  /** The account and this device both have data; merging them comes in a later update. */
+  | 'merge-needed'
+  | 'error';
+
+export interface SyncStatus {
+  connected: boolean;
+  /** The account's data has been downloaded at least once. */
+  hasSynced: boolean;
+  lastSyncedAt?: Date;
+  uploading: boolean;
+  downloading: boolean;
+  /** Changes made here that haven't reached the account yet. */
+  pending: number;
+  /** Changes the server refused for good (they were dropped). */
+  refused: number;
+  /** The latest connection problem, in the server's words. */
+  problem?: string;
+}
+
+interface SyncContextValue {
+  phase: SyncPhase;
+  message?: string;
+  status: SyncStatus;
+  signOut: (choice: SignOutChoice) => Promise<void>;
+  cancelSetup: () => Promise<void>;
+  retry: () => void;
+}
+
+const emptyStatus: SyncStatus = { connected: false, hasSynced: false, uploading: false, downloading: false, pending: 0, refused: 0 };
+
+const SyncContext = createContext<SyncContextValue>({
+  phase: 'off',
+  status: emptyStatus,
+  signOut: async () => {},
+  cancelSetup: async () => {},
+  retry: () => {},
+});
+
+export function useSync(): SyncContextValue {
+  return useContext(SyncContext);
+}
+
+/**
+ * Keeps this device in step with the signed-in account. Signing in for the first time sets sync
+ * up (uploading this device's data, or downloading the account's); signing in again later just
+ * reconnects. Everything below it starts over when setup or sign-out changes what's on the device.
+ */
+export function SyncProvider({ children }: { children: ReactNode }) {
+  const { powersync, sql } = useDatabaseConnection();
+  const session = useSession();
+  const userId = session?.user.id;
+  const supabase = getSupabase();
+
+  const [phase, setPhase] = useState<SyncPhase>('off');
+  const [message, setMessage] = useState<string>();
+  const [status, setStatus] = useState<SyncStatus>(emptyStatus);
+  const [generation, setGeneration] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [refused, setRefused] = useState(0);
+  const setupAbort = useRef<AbortController | null>(null);
+
+  const connector = useMemo(() => (supabase ? new CluestoneConnector(supabase, () => setRefused((count) => count + 1)) : null), [supabase]);
+  const parts = useMemo(() => (supabase && connector ? { powersync, sql, supabase, connector } : null), [powersync, sql, supabase, connector]);
+
+  // Mirror PowerSync's status.
+  useEffect(() => {
+    const read = async () => {
+      const current = powersync.currentStatus;
+      const queue = await powersync.getUploadQueueStats().catch(() => ({ count: 0 }));
+      setStatus({
+        connected: current.connected,
+        hasSynced: Boolean(current.hasSynced),
+        lastSyncedAt: current.lastSyncedAt,
+        uploading: Boolean(current.dataFlowStatus.uploading),
+        downloading: Boolean(current.dataFlowStatus.downloading),
+        pending: queue.count,
+        refused: 0,
+        problem: (current.dataFlowStatus.downloadError ?? current.dataFlowStatus.uploadError)?.message,
+      });
+    };
+    void read();
+    return powersync.registerListener({ statusChanged: () => void read() });
+  }, [powersync]);
+
+  useEffect(() => {
+    if (!parts || session === undefined || !userId) {
+      if (parts && session === null) {
+        // Signed out: stop talking to the server. Changes keep being recorded and upload at the next sign-in.
+        void powersync.disconnect().catch(() => {});
+      }
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    setupAbort.current = controller;
+    void (async () => {
+      try {
+        const syncUser = await readSyncUser(sql);
+        if (!active) return;
+        if (syncUser === userId) {
+          await connectSync(parts, userId);
+          if (active) setPhase('on');
+          return;
+        }
+        if (syncUser) {
+          setMessage('This device is syncing with a different account. Sign out of that one first (Settings › Sync).');
+          setPhase('error');
+          return;
+        }
+        setMessage(undefined);
+        setPhase('setting-up');
+        const result = await turnOnSync(parts, userId, controller.signal);
+        if (controller.signal.aborted || !active) return;
+        if (result === 'merge-needed') {
+          setPhase('merge-needed');
+          return;
+        }
+        setGeneration((value) => value + 1);
+        setPhase('on');
+      } catch (error) {
+        if (!active) return;
+        setMessage(error instanceof Error ? error.message : 'Sync could not be set up.');
+        setPhase('error');
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // `attempt` lets "Try again" rerun this.
+  }, [parts, session, userId, sql, powersync, attempt]);
+
+  const signOut = useCallback(
+    async (choice: SignOutChoice) => {
+      if (!parts || !supabase) return;
+      setupAbort.current?.abort();
+      if (phase === 'on' || phase === 'error') await turnOffSync(parts, choice, randomUUID);
+      await supabase.auth.signOut();
+      setPhase('off');
+      setMessage(undefined);
+      if (choice === 'remove') setGeneration((value) => value + 1);
+    },
+    [parts, phase, supabase],
+  );
+
+  const cancelSetup = useCallback(async () => {
+    setupAbort.current?.abort();
+    if (!parts || !supabase) return;
+    await turnOffSync(parts, 'keep', randomUUID).catch(() => {});
+    await supabase.auth.signOut();
+    setPhase('off');
+  }, [parts, supabase]);
+
+  const value = useMemo<SyncContextValue>(
+    () => ({
+      phase,
+      message,
+      status: { ...status, refused },
+      signOut,
+      cancelSetup,
+      retry: () => setAttempt((count) => count + 1),
+    }),
+    [phase, message, status, refused, signOut, cancelSetup],
+  );
+
+  return (
+    <SyncContext value={value}>
+      <Fragment key={generation}>{children}</Fragment>
+      {phase === 'setting-up' ? <SettingUp onCancel={cancelSetup} downloading={status.downloading} /> : null}
+    </SyncContext>
+  );
+}
+
+function SettingUp({ onCancel, downloading }: { onCancel: () => void; downloading: boolean }) {
+  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  return (
+    <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Setting up sync">
+      <ActivityIndicator />
+      <Text style={[styles.title, { color: colors.text }]}>Setting up sync</Text>
+      <Text style={[styles.body, { color: colors.textMuted }]}>
+        {downloading ? 'Downloading your account…' : 'Sending your decks and games to your account…'} This can take a minute the first time. Nothing on this device
+        is removed.
+      </Text>
+      <DialogButton label="Cancel" onPress={onCancel} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  cover: { position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.md, padding: spacing.lg },
+  title: { fontSize: 20, fontWeight: '600' },
+  body: { fontSize: 15, textAlign: 'center', maxWidth: 420 },
+});
