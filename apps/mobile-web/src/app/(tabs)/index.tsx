@@ -10,6 +10,7 @@ import { cluestoneLogo } from '@/components/home/logo-data';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
+import { useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -33,6 +34,7 @@ export default function HomeScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
+  const small = useSmallScreen();
   const dark = useColorScheme() !== 'light';
   const [fontsLoaded] = useFonts({ GalataSans: require('../../../assets/fonts/GalataSans.ttf') });
   const { data } = useQuery(async () => {
@@ -74,10 +76,10 @@ export default function HomeScreen() {
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
             Recent games
           </Text>
-          <View style={styles.games}>
+          <View style={[styles.games, small && styles.smallGames]}>
             {data.games.map((game: GameSummary) => (
               <View key={game.id} style={styles.game}>
-                <RecentGameCard game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
+                <RecentGameCard game={game} art={data.art} small={small} onPress={() => router.push(`/games/${game.id}`)} />
               </View>
             ))}
           </View>
@@ -107,6 +109,8 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   section: { gap: spacing.sm, marginTop: spacing.md },
   heading: { fontSize: 22, fontWeight: '700', marginBottom: spacing.sm },
-  games: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  game: { flexGrow: 1, flexBasis: 220, maxWidth: 400, alignSelf: 'stretch' },
+  // The recent games share one row, shrinking to fit rather than wrapping.
+  games: { flexDirection: 'row', gap: 12 },
+  smallGames: { gap: spacing.sm },
+  game: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: 400, alignSelf: 'stretch' },
 });

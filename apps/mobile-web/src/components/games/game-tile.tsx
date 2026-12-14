@@ -60,7 +60,7 @@ export function GameTile({
         </View>
       )}
       <View style={styles.info}>
-        <Text numberOfLines={1} style={[styles.title, brief && styles.briefTitle, { color: colors.text }]}>
+        <Text numberOfLines={brief ? 2 : 1} style={[styles.title, brief && styles.briefTitle, { color: colors.text }]}>
           {title}
         </Text>
         <Text numberOfLines={1} style={[styles.meta, brief && styles.briefMeta, { color: colors.textMuted }]}>
