@@ -12,11 +12,14 @@
 export interface SyncConfig {
   url: string;
   publishableKey: string;
+  /** PowerSync's service for this project, which moves rows between devices and the account. */
+  powerSyncUrl: string;
 }
 
 const developmentProject: SyncConfig = {
   url: 'https://ckuwnpxjzmmwdndlbbdi.supabase.co',
   publishableKey: 'sb_publishable_t8JO2XdAfKVKYJuBF2Q2hg__jxUmarH',
+  powerSyncUrl: 'https://6b2015c2819a635a44ffd242.powersync.journeyapps.com',
 };
 
 export function readSyncConfig(
@@ -24,10 +27,12 @@ export function readSyncConfig(
     // Written out in full: Expo only fills in EXPO_PUBLIC_ variables it can see by name.
     EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
     EXPO_PUBLIC_SUPABASE_KEY: process.env.EXPO_PUBLIC_SUPABASE_KEY,
+    EXPO_PUBLIC_POWERSYNC_URL: process.env.EXPO_PUBLIC_POWERSYNC_URL,
   },
 ): SyncConfig {
   return {
     url: env.EXPO_PUBLIC_SUPABASE_URL || developmentProject.url,
     publishableKey: env.EXPO_PUBLIC_SUPABASE_KEY || developmentProject.publishableKey,
+    powerSyncUrl: env.EXPO_PUBLIC_POWERSYNC_URL || developmentProject.powerSyncUrl,
   };
 }

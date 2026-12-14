@@ -6,6 +6,7 @@
     "@cluestone/db": "*",
     "@cluestone/domain": "*",
     "@cluestone/scryfall": "*",
+    "@cluestone/sync": "*",
     "@expo/ui": "~58.1.2",
     "@expo/vector-icons": "^15.0.2",
     "@op-engineering/op-sqlite": "^18.2.5",

@@ -1,3 +1,4 @@
+import { rawTables } from '@cluestone/db';
 import { PowerSyncDatabase, Schema } from '@powersync/web';
 
 import { databaseFile } from './database-file';
@@ -10,8 +11,18 @@ import { databaseFile } from './database-file';
  */
 export function openPowerSync(): PowerSyncDatabase {
   return new PowerSyncDatabase({
-    schema: new Schema({}),
+    schema: syncSchema(),
     database: { dbFilename: databaseFile, worker: '/@powersync/worker.js' },
     sync: { worker: '/@powersync/worker.js' },
   });
+}
+
+/**
+ * PowerSync's schema holds no tables of its own: Cluestone keeps its own tables (packages/db
+ * migrations) and only tells PowerSync which of them sync and how to store a row that arrives.
+ */
+function syncSchema(): Schema {
+  const schema = new Schema({});
+  schema.withRawTables(rawTables() as never);
+  return schema;
 }

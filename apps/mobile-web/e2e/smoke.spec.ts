@@ -249,6 +249,17 @@ test('signs in with an email code and signs out', async ({ page }) => {
     return route.fulfill({ status: 404, headers: cors, json: {} });
   });
 
+  // The account has no data yet, so signing in uploads this device's (accepted and ignored here);
+  // the PowerSync service is out of reach, so the sync status stays at "Connecting".
+  await page.route('https://*.supabase.co/rest/v1/**', async (route) => {
+    const request = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (request.method() === 'GET') return route.fulfill({ status: 406, headers: cors, json: { code: 'PGRST116', message: 'no rows', details: '', hint: null } });
+    return route.fulfill({ status: 201, headers: cors, json: [] });
+  });
+  await page.route('https://*.powersync.journeyapps.com/**', (route) => route.abort());
+
   await page.goto('/settings');
   await page.getByLabel('Email').fill('not an email');
   await page.getByRole('button', { name: 'Send code' }).click();
@@ -256,14 +267,14 @@ test('signs in with an email code and signs out', async ({ page }) => {
 
   await page.getByLabel('Email').fill('taylor@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
-  await expect(page.getByText('We sent a 6-digit code to taylor@example.com')).toBeVisible();
+  await expect(page.getByText('We sent a code to taylor@example.com')).toBeVisible();
 
-  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByLabel('Code from the email').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('That code is wrong or has expired')).toBeVisible();
 
   // Pasting the code with a space in it still works.
-  await page.getByLabel('6-digit code').fill('123 456');
+  await page.getByLabel('Code from the email').fill('123 456');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Signed in as taylor@example.com')).toBeVisible();
 
@@ -272,6 +283,8 @@ test('signs in with an email code and signs out', async ({ page }) => {
   await expect(page.getByText('Signed in as taylor@example.com')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByText('Choose what to do with the copy on this device')).toBeVisible();
+  await page.getByRole('button', { name: 'Keep a copy here' }).click();
   await expect(page.getByLabel('Email')).toBeVisible();
   await page.reload();
   await expect(page.getByLabel('Email')).toBeVisible();

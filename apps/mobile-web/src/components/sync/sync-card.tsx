@@ -5,18 +5,21 @@ import { DialogActions, DialogButton } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/theme/colors';
-import { cleanCode, codeLength, describeSignInError, isEmailAddress, resendSeconds } from '@/sync/email-code';
+import { cleanCode, describeSignInError, isEmailAddress, maxCodeLength, minCodeLength, resendSeconds } from '@/sync/email-code';
 import { getSupabase } from '@/sync/supabase';
+import { useSync } from '@/sync/sync-provider';
 import { useSession } from '@/sync/use-session';
 
 /**
  * Settings › Sync. Sign-in is optional and only needed to sync: you type your
- * email, get a 6-digit code by email, and type it in. There are no passwords.
+ * email, get a code by email, and type it in. There are no passwords.
  * (Apple and Google sign-in, and the syncing itself, come in later steps.)
  */
 export function SyncCard() {
   const supabase = getSupabase();
   const session = useSession();
+  const sync = useSync();
+  const [askingSignOut, setAskingSignOut] = useState(false);
   const [email, setEmail] = useState('');
   // The address a code was sent to, once it has been.
   const [sentTo, setSentTo] = useState<string>();
@@ -43,26 +46,48 @@ export function SyncCard() {
   if (session === undefined) return null;
 
   if (session) {
+    const signOut = async (choice: 'keep' | 'remove') => {
+      setBusy(true);
+      try {
+        await sync.signOut(choice);
+      } finally {
+        setBusy(false);
+        setAskingSignOut(false);
+        setSentTo(undefined);
+        setCode('');
+        setEmail('');
+      }
+    };
+    if (askingSignOut) {
+      return (
+        <Card>
+          <Body>Sign out of {session.user.email}?</Body>
+          <Body muted>
+            Everything stays safe in your account. Choose what to do with the copy on this device.
+            {sync.status.pending > 0
+              ? ` ${sync.status.pending} recent changes haven't reached your account yet: stay online for a moment first, or they won't be saved.`
+              : ''}
+          </Body>
+          <DialogActions>
+            <DialogButton label="Keep a copy here" kind="primary" disabled={busy} onPress={() => signOut('keep')} />
+            <DialogButton label="Remove from this device" disabled={busy} onPress={() => signOut('remove')} />
+            <DialogButton label="Cancel" disabled={busy} onPress={() => setAskingSignOut(false)} />
+          </DialogActions>
+        </Card>
+      );
+    }
     return (
       <Card>
         <Body>Signed in as {session.user.email}</Body>
-        <Body muted>
-          Your account is ready. Syncing your decks and games between devices arrives in an upcoming update; until then everything stays on
-          this device.
-        </Body>
+        <Body muted>{describeSync(sync)}</Body>
+        {sync.status.refused > 0 ? (
+          <Body muted>
+            {sync.status.refused} {sync.status.refused === 1 ? 'change was' : 'changes were'} refused by the server and not saved to your account.
+          </Body>
+        ) : null}
         <DialogActions>
-          <DialogButton
-            label="Sign out"
-            disabled={busy}
-            onPress={async () => {
-              setBusy(true);
-              await supabase.auth.signOut();
-              setBusy(false);
-              setSentTo(undefined);
-              setCode('');
-              setEmail('');
-            }}
-          />
+          {sync.phase === 'error' ? <DialogButton label="Try again" kind="primary" onPress={sync.retry} /> : null}
+          <DialogButton label="Sign out" disabled={busy} onPress={() => setAskingSignOut(true)} />
         </DialogActions>
       </Card>
     );
@@ -90,8 +115,8 @@ export function SyncCard() {
   const verify = async () => {
     if (!sentTo) return;
     setProblem(undefined);
-    if (code.length !== codeLength) {
-      setProblem(`The code has ${codeLength} digits.`);
+    if (code.length < minCodeLength) {
+      setProblem('Type the whole code from the email.');
       return;
     }
     setBusy(true);
@@ -108,7 +133,7 @@ export function SyncCard() {
       <Card>
         <Body>Sync</Body>
         <Body muted>
-          Sign in to sync your decks and games across your devices. Cluestone works fine without an account. We&apos;ll email you a 6-digit
+          Sign in to sync your decks and games across your devices. Cluestone works fine without an account. We&apos;ll email you a
           code; there is no password.
         </Body>
         <TextField
@@ -135,16 +160,16 @@ export function SyncCard() {
   return (
     <Card>
       <Body>Check your email</Body>
-      <Body muted>We sent a 6-digit code to {sentTo}. It can take a minute to arrive; check your spam folder too.</Body>
+      <Body muted>We sent a code to {sentTo}. It can take a minute to arrive; check your spam folder too.</Body>
       <TextField
-        label="6-digit code"
+        label="Code from the email"
         value={code}
         onChangeText={(text) => setCode(cleanCode(text))}
-        placeholder="123456"
+        placeholder="Digits from the email"
         keyboardType="number-pad"
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        maxLength={codeLength + 3}
+        maxLength={maxCodeLength + 4}
         returnKeyType="done"
         onSubmitEditing={verify}
         error={problem}
@@ -176,3 +201,19 @@ export function SyncCard() {
 }
 
 const styles = StyleSheet.create({ actions: { gap: spacing.sm } });
+
+/** One plain sentence about how sync is going. */
+function describeSync(sync: ReturnType<typeof useSync>): string {
+  const { phase, status, message } = sync;
+  if (phase === 'setting-up') return 'Setting up sync…';
+  if (phase === 'merge-needed') {
+    return 'This account already has decks and games, and so does this device. Merging the two is coming in the next update, so nothing is syncing yet and nothing was changed. To sync this device sooner, sign out and choose "Remove from this device", then sign in again.';
+  }
+  if (phase === 'error') return message ?? 'Sync hit a problem.';
+  if (phase === 'off') return 'Not syncing.';
+  if (status.problem && !status.connected) return `Can't reach the sync server right now (${status.problem}). Changes are saved here and will upload when it's back.`;
+  if (!status.connected) return 'Connecting…';
+  if (!status.hasSynced || status.downloading) return 'Syncing…';
+  if (status.uploading || status.pending > 0) return `Uploading ${status.pending} ${status.pending === 1 ? 'change' : 'changes'}…`;
+  return status.lastSyncedAt ? `Synced ${status.lastSyncedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.` : 'Synced.';
+}

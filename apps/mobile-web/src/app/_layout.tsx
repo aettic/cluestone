@@ -8,6 +8,7 @@ import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { hoverCss } from '@/components/hover';
+import { SyncProvider } from '@/sync/sync-provider';
 import { palette } from '@/theme/colors';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
@@ -51,11 +52,13 @@ export default function RootLayout() {
       <DatabaseErrorBoundary>
         <Suspense fallback={<Loading background={colors.background} />}>
           <DatabaseProvider>
-            <AppSettingsProvider>
-              <CustomStatusesProvider>
-                <Stack screenOptions={{ headerShown: false }} />
-              </CustomStatusesProvider>
-            </AppSettingsProvider>
+            <SyncProvider>
+              <AppSettingsProvider>
+                <CustomStatusesProvider>
+                  <Stack screenOptions={{ headerShown: false }} />
+                </CustomStatusesProvider>
+              </AppSettingsProvider>
+            </SyncProvider>
           </DatabaseProvider>
         </Suspense>
       </DatabaseErrorBoundary>
