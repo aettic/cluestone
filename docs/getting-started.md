@@ -183,14 +183,31 @@ Click **Run**. It should say "Success. No rows returned". (If you ever need to c
 
 Whenever a pull request changes `powersync/sync-config.yaml`, paste it in and deploy again after merging.
 
-### 5. What to send back
+### 5. Make the sign-in emails show a code
 
-Nothing secret is needed. When the app starts talking to the server (step 6b and 6c), it needs three public values, which go in a settings file that isn't committed:
+Cluestone signs you in with a 6-digit code sent by email (no passwords). Supabase's emails contain a link by default, so change two of them to show the code instead. In the Supabase dashboard:
 
-* the Supabase **Project URL** and **Publishable key** (Supabase › Project Settings › API Keys), and
-* the PowerSync **instance URL**, shown for the Development instance in the PowerSync dashboard.
+1. Open **Authentication › Email Templates** (under *Notifications* in newer dashboards).
+2. Choose the **Confirm sign up** template. Set the **Subject** to `Your Cluestone code`, and replace the message body with the contents of [`supabase/templates/code-email.html`](../supabase/templates/code-email.html). Click **Save changes**.
+3. Choose the **Magic link** template and do the same: the same subject and the same body.
 
-Never share the database passwords or Supabase's *secret* key.
+The only part that matters is `{{ .Token }}` in the body. That's the code. Both templates are needed: Supabase sends *Confirm sign up* the first time an address signs in and *Magic link* every time after that.
+
+Two limits to know about, both Supabase's:
+
+* **Supabase's built-in email sender is for testing.** It only sends to addresses on your Supabase team (so your own email works, a friend's won't) and only about 2 emails an hour. Before anyone else signs in, connect an email service such as Resend; that's set up with the Apple and Google steps later.
+* **A new code can be asked for once a minute.** Cluestone's *Send a new code* button waits for that.
+
+### 6. Try signing in
+
+1. Run `git pull`, `npm install` and `npm run web`, then open Settings.
+2. In the **Sync** section, type your email and click **Send code**. The email arrives within a minute (check spam).
+3. Type the code and click **Sign in**. The card changes to "Signed in as …", and stays that way after a reload.
+4. In the Supabase dashboard, **Authentication › Users** now lists you.
+
+Signing in doesn't move any data yet; syncing arrives in the next update.
+
+The app already knows your Supabase project's address and publishable key (`apps/mobile-web/src/sync/config.ts`). They're public values, so they're kept in the code. Never share the database passwords or Supabase's *secret* key.
 
 ### Good to know
 
@@ -214,6 +231,7 @@ The local test server in `apps/mobile-web/scripts/serve-web.mjs` shows the setup
 * **"Unsupported engine" or `node:sqlite` errors in tests:** your Node is older than 22.13. Update it.
 * **The browser shows a database error:** make sure you opened the app through `npm run web` or the test server, which send the headers above.
 * **`npx supabase db push` says "failed to connect" to `127.0.0.1`:** add `--remote`, so it goes to your Supabase project instead of a local copy.
+* **No sign-in email arrives:** look in spam, then check the *Confirm sign up* and *Magic link* templates both show `{{ .Token }}`. The built-in sender only emails addresses on your Supabase team and allows about 2 an hour; if the Sync card says too many codes were asked for, wait a minute.
 * **`npx supabase db push --remote` says the password is wrong:** use the database password from step 1 of "Set up the sync server", not your Supabase account password. You can reset it under Project Settings › Database.
 * **PowerSync's Test Connection fails:** check the username is `powersync_role` (not `postgres`) and that the password is the one from section 3.
 * **The web app says it can't load `/@powersync/worker.js`:** run `npm install` again; it copies PowerSync's worker files into `apps/mobile-web/public/@powersync`.

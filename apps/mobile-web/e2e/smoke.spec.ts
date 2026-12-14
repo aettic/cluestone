@@ -212,3 +212,68 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   await expect(page.getByText('Rituals')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Move Dark Ritual to a category' })).toBeVisible();
 });
+
+/** A signed-in session as Supabase returns it, with a token that looks like a real one. */
+function fakeSession(email: string) {
+  const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  const user = { id: '11111111-2222-4333-8444-555555555555', aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {} };
+  return {
+    access_token: `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user.id, email, role: 'authenticated', exp: expiresAt })}.signature`,
+    token_type: 'bearer',
+    expires_in: 3600,
+    expires_at: expiresAt,
+    refresh_token: 'fake-refresh-token',
+    user,
+  };
+}
+
+test('signs in with an email code and signs out', async ({ page }) => {
+  // The sync server is replaced by a fake that accepts the code 123456.
+  const requests: string[] = [];
+  await page.route('https://*.supabase.co/auth/v1/**', async (route) => {
+    const request = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    requests.push(`${request.method()} ${path}`);
+    if (path.endsWith('/otp')) return route.fulfill({ status: 200, headers: cors, json: {} });
+    if (path.endsWith('/verify')) {
+      const { email, token } = request.postDataJSON() as { email: string; token: string };
+      if (token !== '123456') {
+        return route.fulfill({ status: 403, headers: cors, json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' } });
+      }
+      return route.fulfill({ status: 200, headers: cors, json: fakeSession(email) });
+    }
+    if (path.endsWith('/logout')) return route.fulfill({ status: 204, headers: cors });
+    return route.fulfill({ status: 404, headers: cors, json: {} });
+  });
+
+  await page.goto('/settings');
+  await page.getByLabel('Email').fill('not an email');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByText('Type your email address')).toBeVisible();
+
+  await page.getByLabel('Email').fill('taylor@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await expect(page.getByText('We sent a 6-digit code to taylor@example.com')).toBeVisible();
+
+  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('That code is wrong or has expired')).toBeVisible();
+
+  // Pasting the code with a space in it still works.
+  await page.getByLabel('6-digit code').fill('123 456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Signed in as taylor@example.com')).toBeVisible();
+
+  // The session is kept in the browser, so it survives a reload.
+  await page.reload();
+  await expect(page.getByText('Signed in as taylor@example.com')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(requests).toContain('POST /auth/v1/logout');
+});

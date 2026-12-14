@@ -282,13 +282,19 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in emails show a 6-digit code instead of a link (see supabase/templates/code-email.html).
+      // This applies to the local copy; the hosted project's templates are changed in its dashboard
+      // (docs/getting-started.md, "Set up the sync server").
+      "template": {
+        "confirmation": {
+          "subject": "Your Cluestone code",
+          "content_path": "./supabase/templates/code-email.html"
+        },
+        "magic_link": {
+          "subject": "Your Cluestone code",
+          "content_path": "./supabase/templates/code-email.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {
