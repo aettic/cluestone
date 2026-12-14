@@ -1,7 +1,7 @@
 # Accounts and Sync Plan
 
-**Status:** Proposed, 2026-12-14. Nothing here is built yet. This expands Milestone 6 of the [app build plan](app-build-plan.md).
-**Decided so far:** sign-in is optional and only needed for sync; sign in with **Apple**, **Google** or an **email code** (no passwords); Supabase for accounts and the server database; PowerSync to keep each device's SQLite database in step with the server; the app stays free.
+**Status:** Planned, 2026-12-14; Taylor's answers to the open questions are written in (see [Decisions](#decisions)). Nothing here is built yet. This expands Milestone 6 of the [app build plan](app-build-plan.md).
+**Decided so far:** sign-in is optional and only needed for sync; sign in with **Apple**, **Google** or an **email code** (no passwords); native sign-in sheets on iPhone and iPad; app identifier `com.aettic.cluestone`; web domain `cluestoneapp.com`; Supabase for accounts and the server database; PowerSync to keep each device's SQLite database in step with the server; the app stays free.
 
 ## The short version
 
@@ -56,7 +56,7 @@ There is no sign-in screen at launch and nothing is locked behind an account. Th
 Notes:
 
 * **The email option has no password.** The app asks Supabase to send a code (`signInWithOtp`), then checks the code the person types (`verifyOtp`). The first time an address is used, this creates the account; after that it signs in. A code works for one hour, and a new one can be requested once a minute. Nothing to forget, so there's no reset-password screen. Supabase's email template is changed to show the code (`{{ .Token }}`) instead of a link, so it works the same in the iPhone app and the browser.
-* **Emails need a sending service.** Supabase's built-in sender is only for testing (a few emails an hour, only to your own team's addresses). Before anyone else uses it, Supabase is connected to an email service such as Resend (free plan), sending from the Cluestone web domain.
+* **Emails need a sending service.** Supabase's built-in sender is only for testing (a few emails an hour, only to your own team's addresses). Before anyone else uses it, Supabase is connected to an email service such as Resend (free plan), sending from `cluestoneapp.com`.
 * **Apple gives the person's name only on their very first sign-in.** The app saves it to the account straight away (`updateUser`). On the web Apple never gives a name, so the profile keeps whatever name the person set in Cluestone.
 * **Apple's web secret expires every six months.** The web Apple button uses a secret made from a key file. Supabase stops accepting Apple web sign-ins if it isn't renewed, so set a calendar reminder. The iPhone and iPad sign-in doesn't use it.
 * **App Store rule.** Apple requires Sign in with Apple when an app offers Google sign-in. We offer both, so that's covered.
@@ -67,18 +67,18 @@ Notes:
 
 ### Signing out and deleting the account
 
-* **Sign out** stops sync and, by default, removes the account's data from that device. It stays safe in the account and comes back on the next sign-in. (See open question 3.)
-* **Delete account** is required by the App Store. A small server function (a Supabase Edge Function) deletes the account's rows and the sign-in. For Apple sign-ins it also tells Apple to revoke the app's access, as Apple requires. Shared games are handled as in open question 6.
+* **Sign out** stops sync and asks what to do with this device's copy: *Remove from this device* (for a shared iPad, say) or *Keep a copy here*. Either way the data stays safe in the account. A kept copy works like data from before signing in; signing in again later merges it back, and rows that already exist in the account (same id) are simply matched, so nothing doubles up.
+* **Delete account** is required by the App Store. A small server function (a Supabase Edge Function) deletes the account's rows and the sign-in. For Apple sign-ins it also tells Apple to revoke the app's access, as Apple requires. In shared games, the deleted player's seats keep their name as plain text and their deck's name and art, so friends' histories and stats stay intact. Their own games that nobody else is in are deleted.
 * **Export my data** (a file with your decks, friends and games) is in this milestone too, signed in or not.
 
 ## What syncs
 
 | Kind | Tables | Who sees it |
 | --- | --- | --- |
-| **Yours** | `profile` (you and your friends), `custom_card_status`, `custom_card_role`, `deck`, `deck_revision`, `deck_entry`, `deck_card_annotation`, `deck_maybeboard_category`, `opponent_deck` | Only your account, on all your devices |
+| **Yours** | `profile` (you and your friends), `app_setting` (so preferences follow you to every device), `custom_card_status`, `custom_card_role`, `deck`, `deck_revision`, `deck_entry`, `deck_card_annotation`, `deck_maybeboard_category`, `opponent_deck` | Only your account, on all your devices |
 | **Shared** | `game`, `game_seat`, `game_snapshot` | Every account that is a member of that game |
 | **Shown with shared games** | The player names, friend's-deck shortcuts and deck name, commander and art used at each seat | Members of that game, read-only |
-| **Never syncs** | `oracle_card`, `card_printing`, `card_role_list` (downloaded from Scryfall on each device), `app_setting` (this device's preferences), `game.live_state` (an in-progress game's changes since the last turn) | Stays on the device |
+| **Never syncs** | `oracle_card`, `card_printing`, `card_role_list` (downloaded from Scryfall on each device), `game.live_state` (an in-progress game's changes since the last turn) | Stays on the device |
 
 Other players never receive your card lists, statuses, roles or card notes. They see what sat at the table: your name, the deck's name, its commander and its art.
 
@@ -96,13 +96,14 @@ The Postgres tables mirror the SQLite ones in `packages/db/src/migrations.ts`, c
 * **`game.created_by`**: the account that recorded the game. It owns the game's guest seats (friends without accounts).
 * **`profile.kind`** gains `account` for profiles that belong to a signed-in person. Your own profile becomes `account` at first sign-in. A device can then hold other people's account profiles from shared games, so "you" becomes "the profile whose `account_id` is the signed-in account" (or the single local profile before sign-in). The current "only one self per device" index changes to match.
 * **`profile.linked_account_id`** on a friend: set when that friend accepts your invite (6e). Their games with you then become shared with them.
+* **`app_setting`** gets an `id` and `owner_id` like every other synced table, with one row per account and setting name. If a setting ever needs to stay per device (a screen layout, say), it is marked device-only and skipped by sync.
 * **`game_member`** (`game_id`, `user_id`): which accounts see a game. A database trigger keeps it up to date from `created_by` and the accounts linked to the game's seats. The app never writes it directly.
 * **`deck_card`** (`deck_id`, `owner_id`, `name`, `commander`, `artwork`, `color_identity`): a small public summary of each deck that has appeared in a shared game, kept by a trigger. This is what other members see at your seat, instead of your full deck.
 
 ### Security rules (RLS) in plain terms
 
 * *Yours* tables: you can read and change a row only when `owner_id` is you.
-* `game`, `game_seat`, `game_snapshot`: you can read them when you're in `game_member` for that game. Any member can change the game's result, date and seats. A seat's journal can be changed only by that seat's account, or by the game's creator for a guest seat. (Open question 4.)
+* `game`, `game_seat`, `game_snapshot`: you can read them when you're in `game_member` for that game. Any member can change the game's result, date and seats. A seat's journal can be changed only by that seat's account, or by the game's creator for a guest seat. (Decided by Taylor.)
 * Other people's profiles, friend shortcuts and `deck_card` rows: read-only, and only when they appear in one of your games.
 * Rules get automated tests (pgTAP, Supabase's database test tool) that try to read and write as the wrong account and expect to be refused.
 
@@ -176,12 +177,14 @@ Imported games already get stable ids: the tracker's own id, or one made from th
 
 **With accounts (6e):**
 
-1. On a friend's page, *Invite to Cluestone* opens the share sheet with a one-time link (valid for 7 days).
+1. On a friend's page, *Invite to Cluestone* opens the share sheet with a one-time link, such as `https://cluestoneapp.com/invite/…`, valid for 7 days. The link opens the app if it's installed, or the web app if not.
 2. The friend opens it, signs in (or creates an account) and accepts. Your guest profile for them is now linked to their account.
 3. Every game where they sat at a seat linked to that profile becomes shared: it appears in their history too, and they become a member.
 4. They're asked which of their real decks match the friend's-deck shortcuts you made for them (for example your "Alex: Atraxa" shortcut = their "Atraxa Superfriends" deck). Matched shortcuts point to their real deck, so their stats include those games.
 
 From then on, when you seat that friend in the tracker, the game is shared with them as soon as it syncs. Friends who never sign up stay guests, and their games stay yours alone.
+
+**Removing a shared game:** *Remove from my history* takes the game off your account only; the other members keep it. When the last member removes it, it's deleted for good. Nobody can delete a shared game for everyone else.
 
 ## Milestones
 
@@ -200,16 +203,16 @@ These need your accounts, so they're yours. Each will come with step-by-step ins
 
 **Before 6a**
 
-1. **Pick the app's permanent identifier (bundle ID)**, such as `com.yourname.cluestone`. Apple, Google and Supabase all need it, and it can't change once the app is on the App Store. (Open question 1.)
+1. **Bundle ID: `com.aettic.cluestone`** (decided). Apple, Google and Supabase all use it, and it can't change once the app is on the App Store. It goes into `app.json` in 6b.
 2. **Create a Supabase account and a project** named something like `cluestone-dev`, in the region closest to you. Save the database password in your password manager. Copy the project's URL and *publishable* key for the app. The free plan allows two projects; we'll make a separate `cluestone` project for the real release later, so testing never touches real data.
 3. **Create a PowerSync account and instance**, connect it to the Supabase project (the setup screen walks through it: it needs a database connection string and a one-line command run in Supabase's SQL editor), and turn on *Supabase authentication*.
 
 **Before 6c**
 
-4. **Email codes:** in Supabase › Authentication › Email Templates, change *Magic link* and *Confirm signup* to show `{{ .Token }}` (the code) instead of a link. This works for testing with your own address straight away. Before inviting anyone else, create a free account with an email service such as Resend, verify the web domain there, and enter its details in Supabase › Authentication › SMTP Settings.
+4. **Email codes:** in Supabase › Authentication › Email Templates, change *Magic link* and *Confirm signup* to show `{{ .Token }}` (the code) instead of a link. This works for testing with your own address straight away. Before inviting anyone else, create a free account with an email service such as Resend, verify `cluestoneapp.com` there (it gives you a few DNS records to add at your domain registrar), and enter its details in Supabase › Authentication › SMTP Settings.
 5. **Apple Developer** (developer.apple.com, Certificates, Identifiers & Profiles):
    * Register an **App ID** with the bundle ID from step 1 and turn on *Sign in with Apple*.
-   * For the web app: create a **Services ID**, add the web app's domain and the Supabase callback address (`https://<your-project>.supabase.co/auth/v1/callback`), then create a **key** with Sign in with Apple, download the `.p8` file once, and keep it safe.
+   * For the web app: create a **Services ID**, add `cluestoneapp.com` and the Supabase callback address (`https://<your-project>.supabase.co/auth/v1/callback`), then create a **key** with Sign in with Apple, download the `.p8` file once, and keep it safe.
    * In Supabase › Authentication › Sign In / Providers › Apple: turn it on, put the Services ID first and the bundle ID second in *Client IDs*, and paste the secret made from the key. Set a reminder to renew the secret in six months.
 6. **Google Cloud** (console.cloud.google.com):
    * Create a project, then set up the **OAuth consent screen** (Google Auth Platform): app name Cluestone, your support email, and the `openid` scope. Google asks for a privacy policy link and a home page before it shows your app's name and logo to everyone; until then it can run in testing mode with your play group added as test users.
@@ -220,7 +223,7 @@ These need your accounts, so they're yours. Each will come with step-by-step ins
 
 **Before 6e**
 
-9. **A home for the web app and the invite links**, such as a domain name. Invite links, Apple's web sign-in and the email codes' sender address need a real web address.
+9. **Web hosting for `cluestoneapp.com`** (by 6e). For now the domain alone is enough: email sending and Apple's setup only need DNS records. Invite links and the web app need the domain to serve pages, so hosting (a free static host such as Cloudflare Pages, Netlify or Vercel) is set up then.
 
 ## Costs
 
@@ -229,17 +232,19 @@ Both services' free plans comfortably cover you and a play group: PowerSync's fr
 * Free projects **pause after about a week with no activity** (both Supabase and PowerSync). Nothing is lost; you resume them from the dashboard. It will mostly happen during quiet development weeks.
 * If Cluestone grows past the free plans, PowerSync's next plan starts at $49 a month, and Supabase's paid plan adds a monthly fee too. Donations could cover that. PowerSync can also be self-hosted later if needed.
 
-## Open questions for Taylor
+## Decisions
 
-1. **Bundle ID.** What should the permanent identifier be? A reverse domain you control, such as `com.<yourname>.cluestone`, is usual.
-2. **Google on iPhone.** Google's own sign-in sheet (recommended: quicker, feels native, needs the iOS client ID), or a browser sheet like the web uses (one less setup step, slightly clunkier)?
-3. **Signing out.** Remove the account's data from the device (recommended, so a shared iPad doesn't keep your decks), or keep a local copy?
-4. **Editing shared games.** Any member can change the result, date and seats, and only a seat's own player edits that seat's journal. Is that right, or should only the person who recorded the game change the result?
-5. **Removing a shared game.** Recommended: *Remove from my history* takes it off your account only; it's fully deleted when the last member removes it. Or should the recorder be able to delete it for everyone?
-6. **Deleting an account that played in shared games.** Recommended: their seats in other people's games keep the name as plain text, and their deck shows as a name with art, so friends' histories and stats stay intact.
-7. **Invites.** A link sent through the share sheet (recommended), or a short friend code typed in the app, or both?
-8. **Settings.** Keep app settings (such as showing archived decks) per device, as now? Custom card statuses and roles already sync either way.
-9. **Web address.** Do you have, or want, a domain for the web app? It's needed before email codes go to anyone but you, by 6e for invites, and for Apple's web sign-in.
+Taylor's answers to the plan's open questions, 2026-12-14. They're written into the sections above too.
+
+1. **Bundle ID:** `com.aettic.cluestone`.
+2. **Google on iPhone and iPad:** Google's own sign-in sheet, not a browser sheet.
+3. **Signing out:** ask whether to remove this device's copy or keep it.
+4. **Editing shared games:** any member can change the result, date and seats; only a seat's own player edits that seat's journal.
+5. **Removing a shared game:** removes it from your account only; it's gone once the last member removes it.
+6. **Deleting an account:** that player's name (as plain text) and deck art stay in other people's games.
+7. **Invites:** a link.
+8. **App settings:** sync with the account, so they're the same on every device.
+9. **Web domain:** `cluestoneapp.com`. Only the domain is needed for now; web hosting comes with invites (6e) and the web app's release.
 
 ## Sources
 
