@@ -75,12 +75,15 @@ export function DialogButton({
   disabled,
   accessibilityLabel,
   icon: Icon,
+  fit,
 }: {
   label: string;
   onPress: () => void;
   kind?: 'normal' | 'primary' | 'warning';
   /** Shown before the label. */
   icon?: LucideIcon;
+  /** Sized to its label instead of sharing a row evenly, for a lone button beside a heading. */
+  fit?: boolean;
   selected?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -97,6 +100,7 @@ export function DialogButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        fit && styles.fit,
         { backgroundColor: fill, borderColor: colors.border },
         pressed && styles.pressed,
         disabled && styles.disabled,
@@ -151,6 +155,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  fit: { flexGrow: 0, flexBasis: 'auto' },
   buttonText: { fontSize: 16, fontWeight: '600' },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.4 },

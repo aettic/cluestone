@@ -2,7 +2,7 @@ import { type GameSummary, listGames } from '@cluestone/db';
 import { useFonts } from 'expo-font';
 import { type Href, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
-import { HeartPulse, Layers, type LucideIcon, ScrollText, Settings } from 'lucide-react-native';
+import { HeartPulse, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
@@ -20,7 +20,7 @@ const recentGames = 3;
 
 const destinations: { label: string; Icon: LucideIcon; href: Href }[] = [
   { label: 'Decks gallery', Icon: Layers, href: '/decks' },
-  { label: 'Games', Icon: ScrollText, href: '/games' },
+  { label: 'Games', Icon: ChessKnight, href: '/games' },
   { label: 'Life tracker', Icon: HeartPulse, href: '/tracker' },
   { label: 'Settings', Icon: Settings, href: '/settings' },
 ];

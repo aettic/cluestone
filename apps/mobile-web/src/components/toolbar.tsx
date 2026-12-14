@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { HeartPulse, House, Layers, type LucideIcon, ScrollText, Settings } from 'lucide-react-native';
+import { HeartPulse, House, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
@@ -14,7 +14,7 @@ import { usePalette } from '@/theme/use-palette';
 const buttons: { route?: string; label: string; Icon: LucideIcon }[] = [
   { route: 'index', label: 'Home', Icon: House },
   { route: 'decks', label: 'Decks', Icon: Layers },
-  { route: 'games', label: 'Games', Icon: ScrollText },
+  { route: 'games', label: 'Games', Icon: ChessKnight },
   { route: 'tracker', label: 'Tracker', Icon: HeartPulse },
   { route: 'settings', label: 'Settings', Icon: Settings },
 ];
