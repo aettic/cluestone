@@ -22,15 +22,42 @@ const slotLabels = ['Commander 1', 'Commander 2'] as const;
 /**
  * The seat's name (or the damage screen's title), centered a quarter of the
  * way down from the top of the seat. Anything in `above` sits just over it.
+ * With `onPress`, the name is a button (a soft pill), for choosing who sits there.
  */
-export function SeatLabel({ text, metrics, above }: { text: string; metrics: SeatMetrics; above?: React.ReactNode }) {
+export function SeatLabel({
+  text,
+  metrics,
+  above,
+  onPress,
+  accessibilityLabel,
+}: {
+  text: string;
+  metrics: SeatMetrics;
+  above?: React.ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+}) {
   const lineHeight = Math.round(metrics.labelSize * 1.3);
+  const label = (
+    <Text numberOfLines={1} style={[styles.label, { fontSize: metrics.labelSize, lineHeight }]}>
+      {text}
+    </Text>
+  );
   return (
     <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 }]}>
       {above && <View style={styles.aboveLabel}>{above}</View>}
-      <Text numberOfLines={1} style={[styles.label, { fontSize: metrics.labelSize, lineHeight }]}>
-        {text}
-      </Text>
+      {onPress ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? text}
+          onPress={onPress}
+          hitSlop={8}
+          style={({ pressed }) => [styles.labelButton, pressed && styles.labelPressed]}>
+          {label}
+        </Pressable>
+      ) : (
+        label
+      )}
     </View>
   );
 }
@@ -184,6 +211,8 @@ const styles = StyleSheet.create({
   },
   // Centered a quarter of the way down from the top of the seat.
   labelSlot: { position: 'absolute', top: '25%', left: 0, right: 0, alignItems: 'center', pointerEvents: 'box-none' },
+  labelButton: { maxWidth: '90%', borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.18)', paddingHorizontal: 6 },
+  labelPressed: { backgroundColor: 'rgba(0,0,0,0.35)' },
   aboveLabel: { position: 'absolute', bottom: '100%', left: 0, right: 0, marginBottom: 8, alignItems: 'center' },
   label: { color: '#fff', fontWeight: '600', textAlign: 'center', paddingHorizontal: 8, pointerEvents: 'none' },
   center: { alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' },

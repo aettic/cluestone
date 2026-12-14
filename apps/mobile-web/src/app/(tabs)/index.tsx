@@ -166,7 +166,7 @@ function Tracker({
     else setDialog(action);
   };
 
-  const status = playing ? `Round ${game.round}, Turn ${game.turn} · Seat ${game.activeSeat + 1}` : describeEnding(game, names);
+  const status = playing ? `Round ${game.round}, Turn ${game.turn} · ${names[game.activeSeat]}` : describeEnding(game, names);
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
@@ -258,7 +258,12 @@ function Tracker({
                       <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
-                      <SeatLabel text={names[seat]!} metrics={metrics} />
+                      <SeatLabel
+                        text={names[seat]!}
+                        metrics={metrics}
+                        accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
+                        onPress={() => setPanel({ kind: 'seat', seat })}
+                      />
                       <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
                     </>
                   )}

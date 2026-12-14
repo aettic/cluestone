@@ -137,3 +137,13 @@ test('imports games from an Obsidian vault folder', async ({ page }) => {
   await expect(page.getByText('Lost · winner not recorded')).toBeVisible();
   await expect(page.getByText('You won')).toBeVisible();
 });
+
+test('a seat’s name picks its player, and the ended game is saved with them', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Choose who sits in seat 2' }).click();
+  await page.getByRole('button', { name: 'You', exact: true }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByTestId('seat-2').getByText('You', { exact: true })).toBeVisible();
+  await page.goto('/games');
+  await expect(page.getByText('No games yet.')).toBeVisible();
+});

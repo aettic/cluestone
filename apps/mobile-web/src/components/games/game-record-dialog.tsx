@@ -57,7 +57,7 @@ export function GameRecordDialog({
 
   return (
     <Dialog title="Game over" onClose={() => close(onClose)}>
-      <DialogText>{result}</DialogText>
+      <DialogText>{result} The game is saved in Games.</DialogText>
       <DialogText muted>Who played which deck? Tap a seat to choose. Your decks’ records and win rates come from these.</DialogText>
       {turnOrder(game.seatCount).map((seat) => (
         <View key={seat} style={styles.seatRow}>
