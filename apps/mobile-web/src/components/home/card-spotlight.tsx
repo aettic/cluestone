@@ -89,7 +89,9 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
           />
         )}
       </Pressable>
-      <CardRules name={printing.name} oracleText={printing.oracleText} />
+      <View style={styles.rules}>
+        <CardRules name={printing.name} oracleText={printing.oracleText} />
+      </View>
       <View style={styles.footer}>
         <Pressable
           accessibilityRole="link"
@@ -107,11 +109,13 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm, marginTop: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   heading: { fontSize: 22, fontWeight: '700' },
   shuffle: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.75 },
   card: { gap: spacing.sm },
+  // Room above and below the card text.
+  rules: { marginVertical: spacing.md },
   art: {
     width: '100%',
     borderRadius: radius.md,

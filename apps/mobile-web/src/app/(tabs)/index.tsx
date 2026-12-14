@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
   navLabel: { fontSize: 16, fontWeight: '500' },
   pressed: { opacity: 0.7 },
   section: { gap: spacing.sm, marginTop: spacing.md },
-  heading: { fontSize: 22, fontWeight: '700' },
+  heading: { fontSize: 22, fontWeight: '700', marginBottom: spacing.sm },
   games: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   game: { flexGrow: 1, flexBasis: 220, maxWidth: 400, alignSelf: 'stretch' },
 });
