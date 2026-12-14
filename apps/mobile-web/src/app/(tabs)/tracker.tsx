@@ -407,7 +407,7 @@ function Tracker({
  * two run side by side. iOS doesn't tell apps the display's radius; this one is measured
  * by eye from iPhone Duo, and close to other recent iPhones'.
  */
-const screenCornerRadius = 44;
+const screenCornerRadius = 52;
 const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
