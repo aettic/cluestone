@@ -18,8 +18,8 @@ import { type GameRow, type GameSnapshotRow, snapshotFromRow, snapshotToRow } fr
  * - The `game` row holds the settings and status, and `live_state` holds the
  *   values of the turn being played (life, commander damage, active seat …).
  * - `game_snapshot` holds one row per turn boundary, for Previous Turn and Rewind.
- * - Seats get `game_seat` rows once players and decks are chosen for a game
- *   (Milestone 4); until then each seat's color and Partner toggle live in `live_state`.
+ * - A seat gets a `game_seat` row once a player is chosen for it (game-history.ts);
+ *   each seat's color and Partner toggle also live in `live_state`.
  */
 
 /** What `live_state` holds: the game as it stands, without the per-turn history. */
@@ -32,7 +32,7 @@ interface LiveState extends TurnSnapshot {
 const unfinished: readonly GameStatus[] = ['in_progress', 'paused'];
 
 /** The local calendar date, YYYY-MM-DD. */
-function localDate(date: Date): string {
+export function localDate(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -86,8 +86,8 @@ export async function saveTrackerGame(
   try {
     await db.runAsync(
       `INSERT INTO game (id, played_on, started_at, ended_at, status, winner_seat, starting_life, sync_commander_damage,
-         starting_seat, live_state, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         starting_seat, live_state, seat_count, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (id) DO UPDATE SET
          ended_at = COALESCE(game.ended_at, excluded.ended_at),
          status = excluded.status,
@@ -95,6 +95,7 @@ export async function saveTrackerGame(
          sync_commander_damage = excluded.sync_commander_damage,
          starting_seat = excluded.starting_seat,
          live_state = excluded.live_state,
+         seat_count = excluded.seat_count,
          updated_at = excluded.updated_at`,
       [
         id,
@@ -107,11 +108,17 @@ export async function saveTrackerGame(
         game.syncCommanderDamage ? 1 : 0,
         game.startingSeat,
         JSON.stringify(liveState(game)),
+        game.seatCount,
         timestamp,
         timestamp,
       ],
     );
     await db.runAsync('DELETE FROM game_snapshot WHERE game_id = ? AND turn > ?', [id, game.turn]);
+    // Players and decks are chosen separately (game-history.ts); the Partner toggle follows the tracker.
+    for (let seat = 0; seat < game.seatCount; seat++) {
+      await db.runAsync('UPDATE game_seat SET partner = ? WHERE game_id = ? AND seat = ?', [game.partner[seat] ? 1 : 0, id, seat]);
+    }
+    await db.runAsync('DELETE FROM game_seat WHERE game_id = ? AND seat >= ?', [id, game.seatCount]);
     for (const snapshot of Object.values(game.history)) {
       const row = snapshotToRow(newId(), id, snapshot);
       await db.runAsync(
@@ -177,5 +184,6 @@ export async function discardUnfinishedGame(db: SqlDatabase, id: string): Promis
   const row = await db.getFirstAsync<Pick<GameRow, 'status'>>('SELECT status FROM game WHERE id = ?', [id]);
   if (!row || !unfinished.includes(row.status)) return;
   await db.runAsync('DELETE FROM game_snapshot WHERE game_id = ?', [id]);
+  await db.runAsync('DELETE FROM game_seat WHERE game_id = ?', [id]);
   await db.runAsync('DELETE FROM game WHERE id = ?', [id]);
 }

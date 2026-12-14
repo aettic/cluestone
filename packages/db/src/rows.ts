@@ -112,6 +112,8 @@ export interface GameRow {
   sync_commander_damage: SqlBoolean;
   starting_seat: number;
   live_state: string | null;
+  /** 2 to 6; null only for a game saved before this column existed whose live state was unreadable. */
+  seat_count: number | null;
   created_at: string;
   updated_at: string;
 }

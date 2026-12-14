@@ -238,6 +238,16 @@ CREATE TABLE app_setting (
 );
 `,
   },
+  {
+    version: 5,
+    name: 'Game seat count',
+    // Logged games (entered after the fact) have no live tracker state, so the
+    // number of seats is kept on the game itself.
+    sql: `
+ALTER TABLE game ADD COLUMN seat_count INTEGER CHECK (seat_count BETWEEN 2 AND 6);
+UPDATE game SET seat_count = json_extract(live_state, '$.seatCount') WHERE live_state IS NOT NULL AND json_valid(live_state);
+`,
+  },
 ];
 
 /** The schema version this code expects. */

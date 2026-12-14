@@ -8,3 +8,4 @@ export * from './cards';
 export * from './annotations';
 export * from './players';
 export * from './settings';
+export * from './game-history';
