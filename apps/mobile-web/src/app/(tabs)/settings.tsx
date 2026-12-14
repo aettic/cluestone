@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
+import { SyncCard } from '@/components/sync/sync-card';
 import { NameDialog } from '@/components/players/friends';
 import { useAppSettings } from '@/components/app-settings';
 import { Body, Card, Screen } from '@/components/screen';
@@ -67,7 +68,7 @@ export default function SettingsScreen() {
           <View style={styles.rowText}>
             <Body>Your name: {status?.profile?.display_name ?? '…'}</Body>
             <Body muted>
-              Shown on your seat and in your games. Everything is stored on this device. Sign-in and sync come later and stay optional.
+              Shown on your seat and in your games. Everything is stored on this device; signing in is optional.
             </Body>
           </View>
           {status?.profile && (
@@ -77,6 +78,7 @@ export default function SettingsScreen() {
           )}
         </View>
       </Card>
+      <SyncCard />
       <ObsidianGamesImport />
       <Card>
         <Body>
