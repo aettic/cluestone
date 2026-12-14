@@ -3,11 +3,12 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { DialogButton } from '@/components/dialog';
+import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
 
 import { CluestoneConnector } from './connector';
-import { type SignOutChoice, connectSync, readSyncUser, turnOffSync, turnOnSync } from '@cluestone/sync';
+import { type SignOutChoice, connectSync, fillCardCache, readSyncUser, turnOffSync, turnOnSync } from '@cluestone/sync';
 import { getSupabase } from './supabase';
 import { useSession } from './use-session';
 
@@ -77,6 +78,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [attempt, setAttempt] = useState(0);
   const [refused, setRefused] = useState(0);
   const setupAbort = useRef<AbortController | null>(null);
+  const cardsTried = useRef(new Set<string>());
+  const fillingCards = useRef(false);
+  const [cardsBusy, setCardsBusy] = useState(false);
+  const [hidden, setHidden] = useState(false);
 
   const connector = useMemo(() => (supabase ? new CluestoneConnector(supabase, () => setRefused((count) => count + 1)) : null), [supabase]);
   const parts = useMemo(() => (supabase && connector ? { powersync, sql, supabase, connector } : null), [powersync, sql, supabase, connector]);
@@ -148,6 +153,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     // `attempt` lets "Try again" rerun this.
   }, [parts, session, userId, sql, powersync, attempt]);
 
+  // Once the account's data is here, fetch the card data decks need (art, names) from Scryfall.
+  // Screens start over when something was added, so they show it.
+  const syncedAndIdle = phase === 'on' && status.hasSynced && !status.downloading;
+  useEffect(() => {
+    if (!syncedAndIdle || fillingCards.current) return;
+    fillingCards.current = true;
+    fillCardCache(sql, scryfall, cardsTried.current, () => {
+      setCardsBusy(true);
+      setHidden(false);
+    })
+      .then((added) => {
+        if (added > 0) setGeneration((value) => value + 1);
+      })
+      .catch(() => {})
+      .finally(() => {
+        fillingCards.current = false;
+        setCardsBusy(false);
+      });
+  }, [syncedAndIdle, sql]);
+
   const signOut = useCallback(
     async (choice: SignOutChoice) => {
       if (!parts || !supabase) return;
@@ -185,7 +210,23 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     <SyncContext value={value}>
       <Fragment key={generation}>{children}</Fragment>
       {phase === 'setting-up' ? <SettingUp onCancel={cancelSetup} downloading={status.downloading} /> : null}
+      {phase !== 'setting-up' && cardsBusy && !hidden ? <GettingCards onHide={() => setHidden(true)} /> : null}
     </SyncContext>
+  );
+}
+
+function GettingCards({ onHide }: { onHide: () => void }) {
+  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  return (
+    <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Syncing">
+      <ActivityIndicator />
+      <Text style={[styles.title, { color: colors.text }]}>Syncing</Text>
+      <Text style={[styles.body, { color: colors.textMuted }]}>
+        This may take a few minutes. Your decks are here; Cluestone is now downloading their card art and details from Scryfall, which paces its
+        requests. You can hide this and keep using the app.
+      </Text>
+      <DialogButton label="Hide" onPress={onHide} />
+    </View>
   );
 }
 
@@ -196,7 +237,7 @@ function SettingUp({ onCancel, downloading }: { onCancel: () => void; downloadin
       <ActivityIndicator />
       <Text style={[styles.title, { color: colors.text }]}>Setting up sync</Text>
       <Text style={[styles.body, { color: colors.textMuted }]}>
-        {downloading ? 'Downloading your account…' : 'Sending your decks and games to your account…'} This can take a minute the first time. Nothing on this device
+        Syncing, this may take a few minutes. {downloading ? 'Downloading your account…' : 'Sending your decks and games to your account…'} Nothing on this device
         is removed.
       </Text>
       <DialogButton label="Cancel" onPress={onCancel} />

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@cluestone/db": "*",
+    "@cluestone/domain": "*",
     "@powersync/common": "^2.5.1",
     "@supabase/supabase-js": "^2.0.0"
   },
