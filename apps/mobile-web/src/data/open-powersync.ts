@@ -1,5 +1,6 @@
 import { rawTables } from '@cluestone/db';
 import { PowerSyncDatabase, Schema } from '@powersync/react-native';
+import { LogBox } from 'react-native';
 
 import { databaseFile } from './database-file';
 
@@ -9,6 +10,10 @@ import { databaseFile } from './database-file';
  * schema only lists which tables sync.
  */
 export function openPowerSync(): PowerSyncDatabase {
+  // The phone drops the sync connection whenever it locks or changes network, and PowerSync reconnects by
+  // itself. Its log line for that shows as a red box in development builds, so keep it out of the way.
+  // (Real problems still show in the Sync card, which reads PowerSync's status.)
+  LogBox.ignoreLogs(['[PowerSync]: Sync error']);
   return new PowerSyncDatabase({ schema: syncSchema(), database: { dbFilename: databaseFile } });
 }
 
