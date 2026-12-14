@@ -12,7 +12,7 @@ import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** How many of a deck's games its page lists. */
-const recentCount = 5;
+const recentCount = 4;
 
 /**
  * A deck's games, in its sidebar: the record and win rate with its sample

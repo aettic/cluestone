@@ -193,7 +193,7 @@ const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '
 
 /** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
 /** How many games the Recent games panel lists. */
-const recentGames = 5;
+const recentGames = 4;
 
 function CollectionStats({
   decks,
