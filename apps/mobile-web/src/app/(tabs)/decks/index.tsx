@@ -28,6 +28,8 @@ import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { isLit, litBar } from '@/components/deck/filter-choices';
+import { noHover } from '@/components/hover';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
@@ -286,23 +288,30 @@ function CollectionStats({
                 accessibilityLabel={`Show decks using ${colorNames[color]}, ${counts[color]}`}
                 accessibilityState={{ selected }}
                 onPress={() => onColor(color)}
-                style={({ pressed }) => [styles.barColumn, pressed && styles.pressed]}>
-                <View style={styles.barTrack}>
-                  <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
-                  <View
-                    style={[
-                      styles.bar,
-                      {
-                        height: (counts[color] / mostDecks) * barSpace,
-                        backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
-                        borderColor: selected ? '#e6e6e6' : 'transparent',
-                      },
-                    ]}
-                  />
-                </View>
-                <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                  <ManaPips identity={[color]} size={22} />
-                </View>
+                {...noHover}
+                style={styles.barColumn}>
+                {(state) => (
+                  <>
+                    <View style={styles.barTrack}>
+                      <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
+                      {/* Only the bar brightens under the pointer, not the whole column. */}
+                      <View
+                        style={[
+                          styles.bar,
+                          {
+                            height: (counts[color] / mostDecks) * barSpace,
+                            backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
+                            borderColor: selected ? '#e6e6e6' : 'transparent',
+                          },
+                          isLit(state) && litBar,
+                        ]}
+                      />
+                    </View>
+                    <View style={{ opacity: dimmed ? 0.4 : 1 }}>
+                      <ManaPips identity={[color]} size={22} />
+                    </View>
+                  </>
+                )}
               </Pressable>
             );
           })}

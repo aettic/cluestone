@@ -18,7 +18,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type CardFilter, toggleFilter } from '@/components/deck/deck-dialogs';
-import { RoleButton, StatusButton, choiceStyle, pipNames, statusChoices } from '@/components/deck/filter-choices';
+import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, statusChoices } from '@/components/deck/filter-choices';
+import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import type { ListEntry } from '@/data/deck-list';
@@ -140,20 +141,27 @@ export function DeckStats({
                   selected: filter.manaValues.includes(value),
                 }}
                 onPress={() => toggle('manaValues', value)}
-                style={(state) => [styles.curveColumn, choiceStyle(state, filter.manaValues, value)]}>
-                <View style={[styles.curveTrack, { borderColor: colors.border }]}>
-                  <Text style={[styles.curveCount, { color: colors.textMuted }]}>{count}</Text>
-                  <View
-                    style={[
-                      styles.curveBar,
-                      {
-                        height: (count / peak) * curveBarSpace,
-                        backgroundColor: colors.tint,
-                      },
-                    ]}
-                  />
-                </View>
-                <Text style={[styles.curveLabel, { color: colors.text }]}>{label}</Text>
+                {...noHover}
+                style={[styles.curveColumn, filter.manaValues.length > 0 && !filter.manaValues.includes(value) && styles.unchosen]}>
+                {(state) => (
+                  <>
+                    <View style={[styles.curveTrack, { borderColor: colors.border }]}>
+                      <Text style={[styles.curveCount, { color: colors.textMuted }]}>{count}</Text>
+                      {/* Only the bar brightens under the pointer, not the whole column. */}
+                      <View
+                        style={[
+                          styles.curveBar,
+                          {
+                            height: (count / peak) * curveBarSpace,
+                            backgroundColor: colors.tint,
+                          },
+                          isLit(state) && litBar,
+                        ]}
+                      />
+                    </View>
+                    <Text style={[styles.curveLabel, { color: colors.text }]}>{label}</Text>
+                  </>
+                )}
               </Pressable>
             );
           })}
@@ -295,6 +303,7 @@ function ColorBar({
 const curveBarSpace = 96;
 
 const styles = StyleSheet.create({
+  unchosen: { opacity: 0.4, filter: 'grayscale(1)' } as object,
   pane: { gap: spacing.xl },
   heading: {
     flexDirection: 'row',
