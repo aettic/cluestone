@@ -48,7 +48,8 @@ game
   played_on: REQUIRED DATE (local calendar date)
   started_at, ended_at: TIMESTAMP (UTC)
   status: in_progress | paused | completed | drawn | abandoned
-  winner_seat: INTEGER
+  winner_seat: INTEGER (null on a completed game only for an imported loss whose winner wasn't recorded: every seat lost)
+  seat_count: INTEGER (2 to 6)
   starting_life: INTEGER (default 40)
   sync_commander_damage: BOOLEAN (default true)
   starting_seat: INTEGER
