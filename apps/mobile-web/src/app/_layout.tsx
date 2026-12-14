@@ -18,6 +18,14 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     user-select: none;
   }`;
   document.head.appendChild(style);
+
+  // The tab icon. Expo's dev server shows its own default, so the page names ours (public/favicon.png).
+  document.querySelectorAll('link[rel~="icon"]').forEach((link) => link.remove());
+  const icon = document.createElement('link');
+  icon.rel = 'icon';
+  icon.type = 'image/png';
+  icon.href = '/favicon.png';
+  document.head.appendChild(icon);
 }
 
 export default function RootLayout() {
