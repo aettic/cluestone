@@ -7,6 +7,9 @@ import { lossColor, winColor } from '@/data/games';
 import { radius, seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+/** A darker green than winColor, so white text on it stays readable. */
+const winFill = '#2f8a46';
+
 /**
  * A game's result at a glance, as in the plugin: a tile with your result,
  * then one tile per seat with its player, deck and ending life. Your seat
@@ -41,7 +44,7 @@ export function ResultBar({
 
   const result: { label: string; icon: LucideIcon; fill: string; text: string } =
     outcome === 'win'
-      ? { label: 'Win', icon: Trophy, fill: winColor, text: '#0d2611' }
+      ? { label: 'Win', icon: Trophy, fill: winFill, text: '#fff' }
       : outcome === 'loss'
         ? { label: 'Loss', icon: Swords, fill: lossColor, text: '#fff' }
         : status === 'drawn'
