@@ -243,7 +243,7 @@ function Tracker({
                     // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
                     <View style={styles.art}>
                       <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.45) }]} />
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
                       <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
