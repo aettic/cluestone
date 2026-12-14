@@ -15,12 +15,19 @@
     "lint": "npm run lint --workspaces --if-present",
     "check": "npm run typecheck && npm run lint && npm run test",
     "build:web": "npm run build:web --workspace apps/mobile-web",
-    "e2e": "npm run e2e --workspace apps/mobile-web"
+    "e2e": "npm run e2e --workspace apps/mobile-web",
+    "db:start": "supabase start",
+    "db:stop": "supabase stop",
+    "db:reset": "supabase db reset",
+    "db:test": "supabase test db",
+    "check:sync-config": "node scripts/check-sync-config.mjs"
   },
   "engines": {
     "node": ">=22.13"
   },
   "devDependencies": {
+    "@powersync/service-sync-rules": "^0.45.3",
+    "supabase": "^3.6.0",
     "typescript": "~6.0.3"
   }
 }

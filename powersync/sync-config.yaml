@@ -1,0 +1,45 @@
+# PowerSync sync streams: which server rows go down to each signed-in device.
+#
+# Paste this whole file into the PowerSync dashboard (your instance › Sync Streams),
+# press Validate, then Deploy. It is kept here so it is versioned with the database
+# (supabase/migrations) and checked in CI (scripts/check-sync-config.mjs).
+#
+# auth.user_id() is the signed-in Supabase account. PowerSync reads the database
+# with its own role, which skips row-level security, so these queries must make the
+# same choices as the security rules in supabase/migrations.
+#
+# Never syncs: oracle_card, card_printing and card_role_list (each device downloads
+# them from Scryfall), game.live_state (not on the server at all) and game_member
+# (only used here to decide who gets each game).
+
+config:
+  edition: 3
+
+streams:
+  # Your own decks, friends, settings and card tags, on all your devices.
+  my_data:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM profile WHERE owner_id = auth.user_id()
+      - SELECT * FROM custom_card_status WHERE owner_id = auth.user_id()
+      - SELECT * FROM custom_card_role WHERE owner_id = auth.user_id()
+      - SELECT * FROM app_setting WHERE owner_id = auth.user_id()
+      - SELECT * FROM deck WHERE owner_id = auth.user_id()
+      - SELECT * FROM deck_revision WHERE owner_id = auth.user_id()
+      - SELECT * FROM deck_entry WHERE owner_id = auth.user_id()
+      - SELECT * FROM deck_maybeboard_category WHERE owner_id = auth.user_id()
+      - SELECT * FROM deck_card_annotation WHERE owner_id = auth.user_id()
+      - SELECT * FROM opponent_deck WHERE owner_id = auth.user_id()
+
+  # Every game you're a member of (and haven't removed from your history), with
+  # the players and friend's-deck shortcuts seated at it.
+  my_games:
+    auto_subscribe: true
+    with:
+      my_game_ids: SELECT game_id FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL
+    queries:
+      - SELECT * FROM game WHERE id IN my_game_ids
+      - SELECT * FROM game_seat WHERE game_id IN my_game_ids
+      - SELECT * FROM game_snapshot WHERE game_id IN my_game_ids
+      - SELECT * FROM profile WHERE id IN (SELECT profile_id FROM game_seat WHERE game_id IN my_game_ids)
+      - SELECT * FROM opponent_deck WHERE id IN (SELECT opponent_deck_id FROM game_seat WHERE game_id IN my_game_ids)
