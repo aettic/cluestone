@@ -60,6 +60,8 @@ import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs'
 import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { DeckGames } from '@/components/games/deck-games';
+import { useCustomStatuses } from '@/components/custom-statuses';
+import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { useCardRoleIndex } from '@/data/card-roles';
@@ -77,7 +79,6 @@ const statusLabels = {
   wip: 'Work in progress',
   archived: 'Archived',
 };
-const sidebarWidth = 340;
 
 /**
  * A deck's page, laid out like the plugin's: the toolbar carries Add card,
@@ -97,7 +98,15 @@ export default function DeckScreen() {
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
   const compact = width < 700;
+  const [sidebarWidth, setSidebarWidth, saveSidebarWidth] = useSidebarWidth(width);
   const { data, error, reload } = useQuery(() => loadDeckList(db, id), id);
+  // Renaming or deleting a custom status changes cards' statuses, so the list reloads.
+  const { revision: statusRevision } = useCustomStatuses();
+  const firstRevision = useRef(statusRevision);
+  useEffect(() => {
+    if (statusRevision !== firstRevision.current) reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusRevision]);
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
   const count = mainCount(deckCards);
@@ -376,10 +385,9 @@ export default function DeckScreen() {
         </ScrollView>
         {deck && wide && (
           // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
-          <ScrollView
-            style={[styles.aside, { borderColor: colors.border }]}
-            contentContainerStyle={[styles.asideContent, { paddingTop: inset + spacing.sm }]}>
-            <CommanderPane commanders={commanders} width={sidebarWidth - spacing.lg * 2} onOpen={(entry) => setOpenEntry(entry.id)} />
+          <View style={[styles.aside, { width: sidebarWidth, borderColor: colors.border }]}>
+          <ScrollView style={styles.fill} contentContainerStyle={[styles.asideContent, { paddingTop: inset + spacing.sm }]}>
+            <CommanderPane commanders={commanders} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
               identity={identity}
@@ -390,6 +398,8 @@ export default function DeckScreen() {
               games={<DeckGames deckId={id} onLogGame={logGame} />}
             />
           </ScrollView>
+          <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} onResizeEnd={saveSidebarWidth} />
+          </View>
         )}
       </View>
       {preview}
@@ -535,7 +545,11 @@ export default function DeckScreen() {
       )}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
-        <DeckSettingsDialog deck={deck} commanders={commanders} onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
+        <DeckSettingsDialog
+          deck={deck}
+          commanders={commanders}
+          customStatuses={customStatuses}
+          onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
       )}
       {deck && editing === 'import' && (
         <ImportDialog
@@ -628,8 +642,8 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
   main: { gap: spacing.lg },
   aside: {
-    width: sidebarWidth,
     flexGrow: 0,
+    flexShrink: 0,
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
   asideContent: {

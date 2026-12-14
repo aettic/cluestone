@@ -7,7 +7,7 @@ import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, Styl
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
-import { StatusIcon, statusChoices } from '@/components/deck/filter-choices';
+import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
 import { DropZone, MoveHandle, type Moving, moveCardData } from '@/components/deck/maybeboard';
 
 import type { ListEntry } from '@/data/deck-list';
@@ -274,7 +274,7 @@ function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps[
   return {
     onHoverIn: (event: unknown) => {
       const rect = hoveredRect(event);
-      if (rect) onHover({ entry, rect, kind });
+      if (rect) onHover({ image: entry.card?.images[0]?.normal, rect, kind });
     },
     onHoverOut: () => onHover(undefined),
   };
@@ -319,8 +319,9 @@ export function CardImage({ entry, width }: { entry: ListEntry; width: number })
  * (Game Changer at the bottom), as in the plugin.
  */
 export function StatusTabs({ entry }: { entry: ListEntry }) {
+  const choices = useStatusChoices();
   const own = entry.annotation?.statuses ?? [];
-  const tabs = statusChoices(own).filter((status) =>
+  const tabs = choices(own).filter((status) =>
     status.id === 'game-changer' ? entry.card?.gameChanger === true : own.includes(status.id),
   );
   if (tabs.length === 0) return null;

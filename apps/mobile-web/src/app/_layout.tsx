@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native'
 
 import { databaseName, initDatabase } from '@/data/database';
 import { AppSettingsProvider } from '@/components/app-settings';
+import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { hoverCss } from '@/components/hover';
 import { palette } from '@/theme/colors';
 
@@ -50,7 +51,9 @@ export default function RootLayout() {
       <Suspense fallback={<Loading background={colors.background} />}>
         <SQLiteProvider databaseName={databaseName} onInit={initDatabase} useSuspense>
           <AppSettingsProvider>
-            <Stack screenOptions={{ headerShown: false }} />
+            <CustomStatusesProvider>
+              <Stack screenOptions={{ headerShown: false }} />
+            </CustomStatusesProvider>
           </AppSettingsProvider>
         </SQLiteProvider>
       </Suspense>

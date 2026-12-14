@@ -17,7 +17,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type CardFilter, toggleFilter } from '@/components/deck/deck-dialogs';
-import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, statusChoices } from '@/components/deck/filter-choices';
+import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, useStatusChoices } from '@/components/deck/filter-choices';
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
@@ -101,13 +101,14 @@ export function DeckStats({
   const peak = Math.max(1, ...stats.curve);
   const roles = roleCounts(cards, roleIndex);
   const statuses = statusCounts(cards);
+  const choices = useStatusChoices();
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onFilter(toggleFilter(filter, kind, value));
   const roleRows = [...roleDefinitions(cards)]
     .map(([id, label]) => ({ id, label, count: roles.get(id) ?? 0 }))
     .filter((row) => row.count > 0 || filter.roles.includes(row.id))
     .sort((a, b) => a.label.localeCompare(b.label));
   const custom = [...statuses.counts.keys()].filter((status) => !cardStatuses.some((builtIn) => builtIn.id === status));
-  const statusRows = statusChoices(custom)
+  const statusRows = choices(custom)
     .map((status) => ({
       ...status,
       count: status.id === 'game-changer' ? statuses.gameChanger : (statuses.counts.get(status.id) ?? 0),

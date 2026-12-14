@@ -18,8 +18,9 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
+import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { PipButton, RoleButton, StatusButton, statusChoices } from '@/components/deck/filter-choices';
+import { PipButton, RoleButton, StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
 import type { ListEntry } from '@/data/deck-list';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -43,11 +44,14 @@ export function DeckSettingsDialog({
   commanders,
   onChange,
   onDelete,
+  customStatuses,
   onClose,
 }: {
   deck: DeckRow;
   /** The deck's commanders: their art shows on the tile unless other art is chosen. */
   commanders: readonly ListEntry[];
+  /** Custom statuses the deck's cards use. */
+  customStatuses: readonly string[];
   onChange: (changes: DeckChanges) => Promise<void>;
   onDelete: () => void;
   onClose: () => void;
@@ -150,6 +154,10 @@ export function DeckSettingsDialog({
           {...{ activeThumbColor: '#fff' }}
         />
       </View>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        Card statuses
+      </Text>
+      <CustomStatusSettings usedInDeck={customStatuses} />
       <DialogActions>
         <DialogButton label="Delete deck" kind="warning" onPress={onDelete} />
         <DialogButton label="Done" kind="primary" onPress={done} />
@@ -233,7 +241,8 @@ export function FilterDialog({
   onClose: () => void;
 }) {
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onChange(toggleFilter(filter, kind, value));
-  const statuses = statusChoices([...new Set(cards.flatMap((card) => card.statuses ?? []))]);
+  const choices = useStatusChoices();
+  const statuses = choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]);
   const roles = [...roleDefinitions(cards)].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <Dialog title="Filter cards" onClose={onClose}>
@@ -323,6 +332,7 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
+  sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: spacing.sm },
   bannerPress: { flex: 1 },
   bannerImage: { width: '100%', height: '100%' },
   bannerShade: {

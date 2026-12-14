@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import type { ListEntry } from '@/data/deck-list';
+import { TopLayer } from '@/components/top-layer';
 
 /** Where a hovered card sits on screen, in window pixels. */
 interface Rect {
@@ -13,7 +13,8 @@ interface Rect {
 }
 
 export interface Hovered {
-  entry: ListEntry;
+  /** The large image to show. */
+  image: string | undefined;
   rect: Rect;
   /** A card image is previewed over itself; a list row gets a preview above or below it. */
   kind: 'image' | 'row';
@@ -64,7 +65,7 @@ export function useCardPreview() {
 
 function CardPreview({ hovered }: { hovered: Hovered }) {
   const window = useWindowDimensions();
-  const image = hovered.entry.card?.images[0]?.normal;
+  const { image } = hovered;
   if (!image) return null;
   const { rect } = hovered;
   const maxHeight = window.height - margin * 2;
@@ -85,18 +86,22 @@ function CardPreview({ hovered }: { hovered: Hovered }) {
   }
   left = clamp(left, window.width - margin - width);
   top = clamp(top, window.height - margin - height);
-  return (
+  const view = (
     <View pointerEvents="none" style={[styles.preview, { left, top, width, height, borderRadius: width * 0.055, overflow: 'hidden' }] as never}>
       <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
     </View>
   );
+  // Drawn at the top of the page, so a preview from inside a dialog isn't
+  // trapped in the dialog's scroll area (which would clip and misplace it).
+  return <TopLayer>{view}</TopLayer>;
 }
 
 const styles = StyleSheet.create({
   preview: {
     // "fixed" works on the web, the only place the preview shows.
     position: 'fixed' as 'absolute',
-    zIndex: 1000,
+    // Above dialogs, which sit at 9999.
+    zIndex: 10000,
     overflow: 'hidden',
     boxShadow: '0 12px 40px rgba(0,0,0,0.6)',
   },

@@ -20,6 +20,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View,
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FoilShine } from '@/components/deck/foil-shine';
 import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -389,6 +390,8 @@ function PrintingPicker({
     };
   }, [card.oracleId]);
 
+  const { setHovered, preview } = useCardPreview();
+
   return (
     <Dialog title={`Printings of ${card.name}`} onClose={onClose}>
       {error && <DialogText muted>{error}</DialogText>}
@@ -403,6 +406,12 @@ function PrintingPicker({
               accessibilityLabel={`${printing.setName} ${printing.collectorNumber}`}
               accessibilityState={{ selected }}
               onPress={() => onChoose(printing)}
+              // Hold Option or Alt over a printing to see it larger (web).
+              onHoverIn={(event) => {
+                const rect = hoveredRect(event);
+                if (rect) setHovered({ image: printing.images[0]?.normal, rect, kind: 'image' });
+              }}
+              onHoverOut={() => setHovered(undefined)}
               style={[styles.printing, { borderColor: selected ? colors.tint : 'transparent' }]}>
               {printing.images[0]?.small ? (
                 <Image source={{ uri: printing.images[0].small }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
@@ -419,6 +428,7 @@ function PrintingPicker({
       <DialogActions>
         <DialogButton label="Back" onPress={onClose} />
       </DialogActions>
+      {preview}
     </Dialog>
   );
 }

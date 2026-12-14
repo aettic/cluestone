@@ -2,7 +2,7 @@ import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@c
 import Constants from 'expo-constants';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
 import { NameDialog } from '@/components/players/friends';
@@ -95,6 +95,16 @@ export default function SettingsScreen() {
           materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.
         </Body>
       </Card>
+      <Card>
+        <Body muted>Icons by Lucide, used under the ISC License.</Body>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Lucide license"
+          onPress={() => Linking.openURL('https://lucide.dev/license')}
+          style={styles.linkButton}>
+          <Text style={[styles.link, { color: colors.tint }]}>Lucide license</Text>
+        </Pressable>
+      </Card>
       {renaming && status?.profile && (
         <NameDialog
           title="Your name"
@@ -114,6 +124,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   link: { fontSize: 16, fontWeight: '700' },
+  linkButton: { alignSelf: 'flex-start' },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   rowText: { flex: 1, gap: spacing.xs },
 });

@@ -1,6 +1,6 @@
 import type { GameSummary } from '@cluestone/db';
 import { Image } from 'expo-image';
-import { Flag, Handshake, Swords, Trophy, X } from 'lucide-react-native';
+import { ChessKnight, Flag, Handshake, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatPlayedOn, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -9,7 +9,7 @@ import { usePalette } from '@/theme/use-palette';
 
 /**
  * A recent game on the home page, as in the plugin: your deck's art as a
- * banner, then a trophy or an X for how it went, your deck, the date and who
+ * banner, then a trophy or crossed swords for how it went, your deck, the date and who
  * else played. Nothing is cut off; the card grows to fit.
  */
 export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art: ReadonlyMap<string, string>; onPress: () => void }) {
@@ -22,7 +22,7 @@ export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art:
     outcome === 'win'
       ? { label: 'Win', Icon: Trophy, color: winColor }
       : outcome === 'loss'
-        ? { label: 'Loss', Icon: X, color: lossColor }
+        ? { label: 'Loss', Icon: Swords, color: lossColor }
         : game.status === 'drawn'
           ? { label: 'Draw', Icon: Handshake, color: colors.textMuted }
           : { label: 'Abandoned', Icon: Flag, color: colors.textMuted };
@@ -40,7 +40,7 @@ export function RecentGameCard({ game, art, onPress }: { game: GameSummary; art:
         <Image source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.banner, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
-          <Swords size={28} color={colors.textMuted} />
+          <ChessKnight size={28} color={colors.textMuted} />
         </View>
       )}
       <View style={styles.info}>

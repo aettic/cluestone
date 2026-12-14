@@ -19,7 +19,7 @@ export interface Palette {
 export const palette: Record<'dark' | 'light', Palette> = {
   dark: {
     background: '#1e1e1f',
-    surface: '#3a3a3c',
+    surface: '#2f2f31',
     surfaceRaised: '#4a4a4d',
     border: '#5a5a5e',
     text: '#f5f5f5',

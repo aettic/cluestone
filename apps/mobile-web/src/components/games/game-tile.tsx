@@ -1,6 +1,6 @@
 import type { GameSummary } from '@cluestone/db';
 import { Image } from 'expo-image';
-import { Swords, Trophy } from 'lucide-react-native';
+import { ChessKnight, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeLength, describeResult, formatPlayedOn, lossColor, seatTitle, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -47,7 +47,7 @@ export function GameTile({
         <Image source={{ uri: image }} style={[styles.art, compact && styles.smallArt]} contentFit="cover" cachePolicy="disk" />
       ) : (
         <View style={[styles.art, compact && styles.smallArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
-          <Swords size={compact ? 18 : 24} color={colors.textMuted} />
+          <ChessKnight size={compact ? 18 : 24} color={colors.textMuted} />
         </View>
       )}
       <View style={styles.info}>
