@@ -62,7 +62,12 @@ export default function RootLayout() {
           </DatabaseProvider>
         </Suspense>
       </DatabaseErrorBoundary>
-      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+      {/*
+        Cluestone uses the whole screen, like a game: the system's clock and battery are hidden
+        everywhere. On iPhone Duo they sit in a vertical bar beside the app, which `hidden` alone
+        doesn't affect; turning the vertical bar off moves it back to the top, where `hidden` applies.
+      */}
+      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} hidden verticalBarBehaviorIOS="disabled" />
     </ThemeProvider>
   );
 }

@@ -182,11 +182,26 @@ const barGap = 12;
 const pipSize = 22;
 /** The smallest the ring and color chart get, for a short Recent games list. */
 const minChartHeight = 160;
+/** On a small phone the ring and bars shrink to the two-game list, but no further than this. */
+const minSmallChartHeight = 96;
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
 /** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
 /** How many games the Recent games panel lists. */
 const recentGames = 4;
+/** On a small phone: fewer games and tags, so the panel takes less of the screen. */
+const smallRecentGames = 2;
+const smallTopTags = 6;
+const smallPipSize = 18;
+
+/**
+ * A small phone: a window whose shorter side is under 700 points. That covers every
+ * iPhone in either orientation and iPhone Duo open (about 951 by 669), but not an iPad.
+ */
+function useSmallScreen() {
+  const { width, height } = useWindowDimensions();
+  return Math.min(width, height) < 700;
+}
 
 function CollectionStats({
   decks,
@@ -212,6 +227,7 @@ function CollectionStats({
   onResult: (result: Result) => void;
 }) {
   const colors = usePalette();
+  const small = useSmallScreen();
   const summaries = decks.map((deck) => ({
     status: deck.status,
     colorIdentity: readColorIdentity(deck.color_identity),
@@ -221,9 +237,14 @@ function CollectionStats({
   // The ring and the color bars are as tall as the Recent games list, so all three end on one line;
   // the ring's legend and the bars' pips hang below it.
   const [listHeight, setListHeight] = useState(0);
-  const chartHeight = listHeight > 0 ? Math.max(minChartHeight, listHeight) : barSpace + barLabel;
+  const chartHeight = listHeight > 0 ? Math.max(small ? minSmallChartHeight : minChartHeight, listHeight) : small ? minSmallChartHeight : barSpace + barLabel;
   const barHeight = chartHeight - barLabel;
-  const tags = topDeckTags(summaries);
+  const pips = small ? smallPipSize : pipSize;
+  // topDeckTags puts the most used first. On a small phone only the top few show, plus any you've picked.
+  const allTags = topDeckTags(summaries);
+  const tags = small
+    ? allTags.filter((tag, index) => index < smallTopTags || selectedTags.includes(tag.label))
+    : allTags;
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
@@ -237,12 +258,12 @@ function CollectionStats({
         result === 'wins' ? outcome === 'win' : result === 'losses' ? outcome === 'loss' : game.status === 'drawn',
       );
     })
-    .slice(0, recentGames);
+    .slice(0, small ? smallRecentGames : recentGames);
   return (
-    <View style={styles.stats}>
+    <View style={[styles.stats, small && styles.smallStats]}>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut size={chartHeight} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
+        <WinDonut size={chartHeight} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
         <Text style={[styles.statTitle, { color: colors.text }]}>
@@ -253,7 +274,7 @@ function CollectionStats({
         ) : (
           <View style={styles.recent} onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}>
             {recent.map((game) => (
-              <GameTile key={game.id} game={game} art={gameArt} compact onPress={() => onOpenGame(game.id)} />
+              <GameTile key={game.id} game={game} art={gameArt} compact brief={small} onPress={() => onOpenGame(game.id)} />
             ))}
           </View>
         )}
@@ -275,11 +296,12 @@ function CollectionStats({
                   onPress={() => onTag(label)}
                   style={({ pressed }) => [
                     styles.statTag,
+                    small && styles.smallStatTag,
                     { backgroundColor: selected ? colors.tint : mixColors(colors.surfaceRaised, colors.background, 0.3) },
                     pressed && styles.pressed,
                   ]}>
-                  <Text style={[styles.tagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
-                  <View style={[styles.statTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
+                  <Text style={[styles.tagText, small && styles.smallTagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
+                  <View style={[styles.statTagCount, small && styles.smallStatTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
                     <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
                   </View>
                 </Pressable>
@@ -290,7 +312,7 @@ function CollectionStats({
       </View>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Colors across decks</Text>
-        <View style={[styles.bars, { height: chartHeight + barGap + pipSize }]}>
+        <View style={[styles.bars, small && styles.smallBars, { height: chartHeight + barGap + pips }]}>
           {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
             const selected = selectedColors.includes(color);
             const dimmed = selectedColors.length > 0 && !selected;
@@ -302,7 +324,7 @@ function CollectionStats({
                 accessibilityState={{ selected }}
                 onPress={() => onColor(color)}
                 {...noHover}
-                style={styles.barColumn}>
+                style={[styles.barColumn, small && styles.smallBarColumn]}>
                 {(state) => (
                   <>
                     <View style={[styles.barTrack, { height: barHeight + barLabel }]}>
@@ -321,7 +343,7 @@ function CollectionStats({
                       />
                     </View>
                     <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                      <ManaPips identity={[color]} size={pipSize} />
+                      <ManaPips identity={[color]} size={pips} />
                     </View>
                   </>
                 )}
@@ -342,6 +364,7 @@ function WinDonut({
   selected,
   onSelect,
   size,
+  small,
 }: {
   wins: number;
   draws: number;
@@ -350,6 +373,8 @@ function WinDonut({
   onSelect: (result: Result) => void;
   /** The ring's width and height. */
   size: number;
+  /** A small phone: the legend's dots and words shrink with the ring. */
+  small?: boolean;
 }) {
   const colors = usePalette();
   const decided = wins + losses;
@@ -460,7 +485,7 @@ function WinDonut({
           <Text style={[styles.donutText, { color: colors.text, fontSize: Math.round(size * 0.16) }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
       </Pressable>
-      <View style={[styles.donutLegend, { maxWidth: Math.max(size, 200) }]}>
+      <View style={[styles.donutLegend, { maxWidth: Math.max(size, small ? 180 : 200) }]}>
         {(
           [
             ['wins', `${wins} wins`, winColor],
@@ -483,7 +508,7 @@ function WinDonut({
                 pressed && styles.pressed,
               ]}>
               <View style={[styles.legendDot, { backgroundColor: dimmed ? dimColor : color }]} />
-              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{text}</Text>
+              <Text style={[styles.legendText, small && styles.smallLegendText, { color: dimmed ? colors.textMuted : colors.text }]}>{text}</Text>
             </Pressable>
           );
         })}
@@ -787,6 +812,13 @@ const styles = StyleSheet.create({
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
   statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   statTagCountText: { fontSize: 13, fontWeight: '700' },
+  smallStats: { gap: 20, rowGap: 20, paddingHorizontal: 12 },
+  smallStatTag: { gap: 6, paddingVertical: 4, paddingLeft: 10, paddingRight: 5 },
+  smallStatTagCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5 },
+  smallTagText: { fontSize: 13 },
+  smallBars: { gap: 10 },
+  smallBarColumn: { width: 30 },
+  smallLegendText: { fontSize: 13 },
   bars: { flexDirection: 'row', gap: 18, alignItems: 'flex-end' },
   barColumn: { alignItems: 'center', gap: barGap, width: 52 },
   barTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'center' },

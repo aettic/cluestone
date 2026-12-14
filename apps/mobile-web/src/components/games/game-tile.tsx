@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { ChessKnight, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { describeLength, describeResult, formatPlayedOn, lossColor, seatTitle, winColor, yourOutcome, yourSeat } from '@/data/games';
+import { describeLength, describeResult, formatPlayedDay, formatPlayedOn, lossColor, seatTitle, winColor, yourOutcome, yourSeat } from '@/data/games';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -11,17 +11,22 @@ import { usePalette } from '@/theme/use-palette';
  * A game in a list: your deck's art (or the winner's), the date and length,
  * the result, and who played what. A green or red edge shows whether you won
  * or lost. `compact` leaves out the seats, for the small Recent games panels.
+ * `brief` goes further for small phones: a smaller picture, the deck's name as
+ * the title, and only the day and the outcome below it ("Dec 11 · Lost").
  */
 export function GameTile({
   game,
   art,
   compact,
+  brief,
   onPress,
 }: {
   game: GameSummary;
   /** Art crops by printing id. */
   art: ReadonlyMap<string, string>;
   compact?: boolean;
+  /** Even shorter than `compact`, for the Statistics panel on small phones. */
+  brief?: boolean;
   onPress: () => void;
 }) {
   const colors = usePalette();
@@ -32,32 +37,36 @@ export function GameTile({
   const image = cover ? art.get(cover) : undefined;
   const edge = outcome === 'win' ? winColor : outcome === 'loss' ? lossColor : colors.border;
   const details = [formatPlayedOn(game.played_on), describeLength(game)].filter(Boolean).join(' · ');
-  const title = compact && mine?.deck_name ? `${mine.deck_name} · ${outcome === 'win' ? 'Won' : outcome === 'loss' ? 'Lost' : describeResult(game)}` : describeResult(game);
+  const said = outcome === 'win' ? 'Won' : outcome === 'loss' ? 'Lost' : describeResult(game);
+  const title = brief ? (mine?.deck_name ?? describeResult(game)) : compact && mine?.deck_name ? `${mine.deck_name} · ${said}` : describeResult(game);
+  const meta = brief ? [formatPlayedDay(game.played_on), mine?.deck_name ? said : ''].filter(Boolean).join(' · ') : details;
+  const small = compact || brief;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${details}. ${title}`}
+      accessibilityLabel={`${details}. ${brief && mine?.deck_name ? `${mine.deck_name} · ${said}` : title}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
+        brief && styles.briefTile,
         { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
       {image ? (
-        <Image source={{ uri: image }} style={[styles.art, compact && styles.smallArt]} contentFit="cover" cachePolicy="disk" />
+        <Image source={{ uri: image }} style={[styles.art, small && styles.smallArt, brief && styles.briefArt]} contentFit="cover" cachePolicy="disk" />
       ) : (
-        <View style={[styles.art, compact && styles.smallArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
-          <ChessKnight size={compact ? 18 : 24} color={colors.textMuted} />
+        <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
+          <ChessKnight size={brief ? 14 : small ? 18 : 24} color={colors.textMuted} />
         </View>
       )}
       <View style={styles.info}>
-        <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
+        <Text numberOfLines={1} style={[styles.title, brief && styles.briefTitle, { color: colors.text }]}>
           {title}
         </Text>
-        <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
-          {details}
+        <Text numberOfLines={1} style={[styles.meta, brief && styles.briefMeta, { color: colors.textMuted }]}>
+          {meta}
         </Text>
-        {!compact && game.seats.length > 0 && (
+        {!small && game.seats.length > 0 && (
           <View style={styles.seats}>
             {game.seats.map((seat) => (
               <View key={seat.seat} style={styles.seat}>
@@ -87,6 +96,10 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   art: { width: 88, height: 64, borderRadius: radius.sm },
   smallArt: { width: 56, height: 40 },
+  briefTile: { gap: spacing.sm, paddingVertical: 6 },
+  briefArt: { width: 40, height: 30 },
+  briefTitle: { fontSize: 14 },
+  briefMeta: { fontSize: 12 },
   noArt: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 2, minWidth: 0 },
   title: { fontSize: 16, fontWeight: '700' },

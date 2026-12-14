@@ -106,6 +106,13 @@ export function formatPlayedOn(date: string): string {
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** A calendar date (YYYY-MM-DD) as "Dec 13", in the device's language, for the tightest spaces. */
+export function formatPlayedDay(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return date;
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 /** A calendar date (YYYY-MM-DD) as "Dec 13, 2026", in the device's language. */
 export function formatPlayedDate(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
