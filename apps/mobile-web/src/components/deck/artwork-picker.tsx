@@ -43,7 +43,7 @@ export function ArtworkPicker({
   onClose,
 }: {
   /** The deck's commanders, for the Use Commander artwork button. */
-  commanders: readonly ListEntry[];
+  commanders: readonly Pick<ListEntry, 'id' | 'card' | 'printing_id'>[];
   onChoose: (printing: PrintedCard) => Promise<void>;
   /** Back to the commander's art: with one commander, no choice is kept; with several, the chosen one's printing. */
   onUseCommander: (printingId: string | null) => Promise<void>;
