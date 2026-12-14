@@ -12,7 +12,8 @@ import { usePalette } from '@/theme/use-palette';
  * handshake for a draw, a flag otherwise), then the date and who you played
  * against.
  */
-export function DeckGameTile({ game, onPress }: { game: GameSummary; onPress: () => void }) {
+/** `compact`: smaller text and one line of opponents, for the deck page on a small phone. */
+export function DeckGameTile({ game, compact, onPress }: { game: GameSummary; compact?: boolean; onPress: () => void }) {
   const colors = usePalette();
   const outcome = yourOutcome(game);
   const mine = yourSeat(game);
@@ -35,15 +36,16 @@ export function DeckGameTile({ game, onPress }: { game: GameSummary; onPress: ()
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
+        compact && styles.compactTile,
         { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
-      <result.Icon size={20} color={result.color} />
+      <result.Icon size={compact ? 16 : 20} color={result.color} />
       <View style={styles.info}>
-        <Text numberOfLines={1} style={[styles.date, { color: colors.text }]}>
+        <Text numberOfLines={1} style={[styles.date, compact && styles.compactDate, { color: colors.text }]}>
           {date}
         </Text>
-        <Text numberOfLines={2} style={[styles.opponents, { color: colors.textMuted }]}>
+        <Text numberOfLines={compact ? 1 : 2} style={[styles.opponents, compact && styles.compactOpponents, { color: colors.textMuted }]}>
           {against}
         </Text>
       </View>
@@ -63,6 +65,9 @@ const styles = StyleSheet.create({
     borderLeftWidth: 4,
   },
   pressed: { opacity: 0.75 },
+  compactTile: { gap: spacing.sm, paddingVertical: 6, paddingHorizontal: spacing.sm },
+  compactDate: { fontSize: 13 },
+  compactOpponents: { fontSize: 12 },
   info: { flex: 1, minWidth: 0, gap: 2 },
   date: { fontSize: 15, fontWeight: '700' },
   opponents: { fontSize: 14 },

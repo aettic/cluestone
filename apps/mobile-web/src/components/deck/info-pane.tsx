@@ -45,15 +45,17 @@ const pipColors: Record<Pip, string> = {
 export function CommanderPane({
   commanders,
   width,
+  compact,
   onOpen,
 }: {
   commanders: readonly ListEntry[];
   width: number;
+  compact?: boolean;
   onOpen: (entry: ListEntry) => void;
 }) {
   const colors = usePalette();
   return (
-    <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length}>
+    <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length} compact={compact}>
       {commanders.length === 0 ? (
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Add card.</Text>
       ) : (
@@ -82,6 +84,7 @@ export function DeckStats({
   filter,
   onFilter,
   games,
+  compact,
 }: {
   cards: readonly DeckCard[];
   /** The deck's color identity: "any color" mana counts only for these. */
@@ -93,12 +96,18 @@ export function DeckStats({
   onFilter: (filter: CardFilter) => void;
   /** The deck's games, shown above the mana curve. */
   games?: ReactNode;
+  /**
+   * Beside the commander on a small phone: smaller headings, a shorter curve, thinner color
+   * bars, and Cost beside Production and Status beside Card roles, so more fits on one screen.
+   */
+  compact?: boolean;
 }) {
   const colors = usePalette();
   const stats = manaStats(cards);
   const average = averageManaValue(stats);
   const production = manaProduction(cards, identity);
   const peak = Math.max(1, ...stats.curve);
+  const barSpace = compact ? compactCurveBarSpace : curveBarSpace;
   const roles = roleCounts(cards, roleIndex);
   const statuses = statusCounts(cards);
   const choices = useStatusChoices();
@@ -116,16 +125,16 @@ export function DeckStats({
     .filter((row) => row.count > 0);
 
   return (
-    <View style={styles.pane}>
+    <View style={[styles.pane, compact && styles.compactPane]}>
       {overview ? (
-        <FoldSection title="Overview">
+        <FoldSection title="Overview" compact={compact}>
           <Text style={[styles.overview, { color: colors.text }]}>{overview}</Text>
         </FoldSection>
       ) : null}
 
       {games}
 
-      <FoldSection title="Mana curve">
+      <FoldSection title="Mana curve" compact={compact}>
         <View
           style={styles.curve}
           accessibilityLabel={`Mana curve: ${stats.curve.map((count, value) => `${count} at ${value}`).join(', ')}`}>
@@ -144,50 +153,60 @@ export function DeckStats({
                 style={[styles.curveColumn, filter.manaValues.length > 0 && !filter.manaValues.includes(value) && styles.unchosen]}>
                 {(state) => (
                   <>
-                    <View style={[styles.curveTrack, { borderColor: colors.border }]}>
-                      <Text style={[styles.curveCount, { color: colors.textMuted }]}>{count}</Text>
+                    <View style={[styles.curveTrack, { height: barSpace + 20, borderColor: colors.border }]}>
+                      <Text style={[styles.curveCount, compact && styles.compactCurveText, { color: colors.textMuted }]}>{count}</Text>
                       {/* Only the bar brightens under the pointer, not the whole column. */}
                       <View
                         style={[
                           styles.curveBar,
                           {
-                            height: (count / peak) * curveBarSpace,
+                            height: (count / peak) * barSpace,
                             backgroundColor: colors.tint,
                           },
                           isLit(state) && litBar,
                         ]}
                       />
                     </View>
-                    <Text style={[styles.curveLabel, { color: colors.text }]}>{label}</Text>
+                    <Text style={[styles.curveLabel, compact && styles.compactCurveLabel, { color: colors.text }]}>{label}</Text>
                   </>
                 )}
               </Pressable>
             );
           })}
         </View>
-        {average !== undefined && <Text style={[styles.note, { color: colors.textMuted }]}>Average mana value {average.toFixed(2)}</Text>}
+        {average !== undefined && <Text style={[styles.note, compact && styles.compactNote, { color: colors.textMuted }]}>Average mana value {average.toFixed(2)}</Text>}
       </FoldSection>
 
-      <FoldSection title="Cost">
-        <ColorBar
+      <View style={compact ? styles.pair : styles.stack}>
+        <View style={compact && styles.half}>
+          <FoldSection title="Cost" compact={compact}>
+            <ColorBar
+              compact={compact}
           counts={stats.pips}
           label="Mana symbols in costs"
           empty="No colored or colorless mana symbols."
           selected={filter.colors}
-          onToggle={(code) => toggle('colors', code)}
-        />
-      </FoldSection>
-      <FoldSection title="Production">
-        <ColorBar
+              onToggle={(code) => toggle('colors', code)}
+            />
+          </FoldSection>
+        </View>
+        <View style={compact && styles.half}>
+          <FoldSection title="Production" compact={compact}>
+            <ColorBar
+              compact={compact}
           counts={production}
           label="Cards that make each color"
           empty="No cards that make mana yet."
           selected={filter.produces}
-          onToggle={(code) => toggle('produces', code)}
-        />
-      </FoldSection>
+              onToggle={(code) => toggle('produces', code)}
+            />
+          </FoldSection>
+        </View>
+      </View>
 
-      <FoldSection title="Status">
+      <View style={compact ? styles.pair : styles.stack}>
+      <View style={compact && styles.half}>
+      <FoldSection title="Status" compact={compact}>
         {statusRows.length === 0 ? (
           <Text style={[styles.note, { color: colors.textMuted }]}>No card statuses yet. Tap a card to set one.</Text>
         ) : (
@@ -196,9 +215,11 @@ export function DeckStats({
           ))
         )}
       </FoldSection>
+      </View>
 
       {/* Folded away at first, unless the cards are being filtered by a role. */}
-      <FoldSection title="Card roles" startOpen={filter.roles.length > 0}>
+      <View style={compact && styles.half}>
+      <FoldSection title="Card roles" startOpen={filter.roles.length > 0} compact={compact}>
         {!roleIndex && <Text style={[styles.note, { color: colors.textMuted }]}>Default roles load from Scryfall when online.</Text>}
         {roleRows.length === 0 && <Text style={[styles.note, { color: colors.textMuted }]}>No cards have roles yet.</Text>}
         {roleRows.map((row) => (
@@ -212,6 +233,8 @@ export function DeckStats({
           />
         ))}
       </FoldSection>
+      </View>
+      </View>
     </View>
   );
 }
@@ -226,19 +249,22 @@ function ColorBar({
   empty,
   selected,
   onToggle,
+  compact,
 }: {
   counts: Record<Pip, number>;
   label: string;
   empty: string;
   selected: readonly Pip[];
   onToggle: (code: Pip) => void;
+  compact?: boolean;
 }) {
   const colors = usePalette();
+  const glyph = compact ? 14 : 20;
   const present = pipCodes.filter((code) => counts[code] > 0);
-  if (present.length === 0) return <Text style={[styles.note, { color: colors.textMuted }]}>{empty}</Text>;
+  if (present.length === 0) return <Text style={[styles.note, compact && styles.compactNote, { color: colors.textMuted }]}>{empty}</Text>;
   return (
     <View accessibilityLabel={label}>
-      <View style={styles.bar}>
+      <View style={[styles.bar, compact && styles.compactBar]}>
         {present.map((code) => (
           <Pressable
             key={code}
@@ -251,11 +277,11 @@ function ColorBar({
               { flexGrow: counts[code], backgroundColor: pipColors[code] },
               choiceStyle(state, selected, code),
             ]}>
-            <SvgXml xml={manaSymbols[code].glyph} width={20} height={20} />
+            <SvgXml xml={manaSymbols[code].glyph} width={glyph} height={glyph} />
           </Pressable>
         ))}
       </View>
-      <View style={styles.legend}>
+      <View style={[styles.legend, compact && styles.compactLegend]}>
         {present.map((code) => (
           <Pressable
             key={code}
@@ -265,13 +291,14 @@ function ColorBar({
             onPress={() => onToggle(code)}
             style={(state) => [
               styles.legendItem,
+              compact && styles.compactLegendItem,
               {
                 backgroundColor: selected.includes(code) ? withAlpha(pipColors[code], 0.35) : colors.surfaceRaised,
               },
               choiceStyle(state, selected, code),
             ]}>
-            <SvgXml xml={manaSymbols[code].circle} width={20} height={20} />
-            <Text style={[styles.legendText, { color: colors.text }]}>{counts[code]}</Text>
+            <SvgXml xml={manaSymbols[code].circle} width={compact ? 16 : 20} height={compact ? 16 : 20} />
+            <Text style={[styles.legendText, compact && styles.compactLegendText, { color: colors.text }]}>{counts[code]}</Text>
           </Pressable>
         ))}
       </View>
@@ -281,6 +308,7 @@ function ColorBar({
 
 /** Room for the tallest curve bar, under its count. */
 const curveBarSpace = 96;
+const compactCurveBarSpace = 48;
 
 const styles = StyleSheet.create({
   unchosen: { opacity: 0.4, filter: 'grayscale(1)' } as object,
@@ -291,7 +319,6 @@ const styles = StyleSheet.create({
   curve: { flexDirection: 'row', gap: 4 },
   curveColumn: { flex: 1, alignItems: 'center', gap: 4 },
   curveTrack: {
-    height: curveBarSpace + 20,
     width: '100%',
     alignItems: 'center',
     justifyContent: 'flex-end',
@@ -334,4 +361,16 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   legendText: { fontSize: 16, fontWeight: '500' },
+  compactPane: { gap: spacing.md },
+  /** Two sections side by side, each taking half, or one above the other. */
+  pair: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
+  stack: { gap: spacing.xl },
+  half: { flex: 1, minWidth: 0 },
+  compactCurveText: { fontSize: 11 },
+  compactCurveLabel: { fontSize: 12 },
+  compactNote: { fontSize: 12 },
+  compactBar: { height: 24, gap: 3 },
+  compactLegend: { gap: 6, marginTop: 6 },
+  compactLegendItem: { gap: 4, paddingLeft: 4, paddingRight: 8, paddingVertical: 3 },
+  compactLegendText: { fontSize: 13 },
 });
