@@ -1,12 +1,12 @@
 # Accounts and Sync Plan
 
 **Status:** Proposed, 2026-12-14. Nothing here is built yet. This expands Milestone 6 of the [app build plan](app-build-plan.md).
-**Decided so far:** sign-in is optional and only needed for sync; sign in with **Apple** or **Google**; Supabase for accounts and the server database; PowerSync to keep each device's SQLite database in step with the server; the app stays free.
+**Decided so far:** sign-in is optional and only needed for sync; sign in with **Apple**, **Google** or an **email code** (no passwords); Supabase for accounts and the server database; PowerSync to keep each device's SQLite database in step with the server; the app stays free.
 
 ## The short version
 
 * Cluestone keeps working exactly as it does now with no account. Everything lives on the device.
-* In Settings, a **Sync** section offers two buttons: *Sign in with Apple* and *Sign in with Google*. Signing in turns sync on.
+* In Settings, a **Sync** section offers three buttons: *Sign in with Apple*, *Sign in with Google* and *Sign in with email*. The email option sends a 6-digit code; there are no passwords. Signing in turns sync on.
 * Once signed in, your decks, friends and games copy up to your account and down to every other device where you sign in (iPhone, iPad, the web app).
 * A game is one shared record. Everyone at the table who has a Cluestone account and is linked to their seat sees the same game in their own history.
 * Turning sync on for the first time on a device that already has data **merges** that data into the account rather than replacing anything.
@@ -27,11 +27,11 @@
             │ reads changes from
             ▼
  Supabase
-   Auth      ── who you are (Apple or Google sign-in)
+   Auth      ── who you are (Apple, Google or email code)
    Postgres  ── the server copy of every synced row, guarded by row-level security
 ```
 
-* **Supabase Auth** checks the Apple or Google sign-in and gives the app a session token.
+* **Supabase Auth** checks the Apple, Google or email sign-in and gives the app a session token.
 * **Postgres** (Supabase's database) holds the server copy. **Row-level security** (RLS) is a rule on each table that says which rows an account may read or change, so even a buggy or tampered app can't touch someone else's data.
 * **PowerSync** watches Postgres and streams the right rows down into each device's SQLite. Changes made on the device are queued and uploaded when online. The app keeps reading and writing local SQLite the whole time, so screens never wait on the network.
 
@@ -39,7 +39,7 @@
 
 ### What the person sees
 
-1. Settings › Sync shows "Sync your decks and games across devices", with *Sign in with Apple* and *Sign in with Google*.
+1. Settings › Sync shows "Sync your decks and games across devices", with *Sign in with Apple*, *Sign in with Google* and *Sign in with email*.
 2. After signing in, a short "Setting up sync" screen runs the first-sign-in merge (below), then shows "Synced just now".
 3. The Sync section then shows the account's name and email, *Add another sign-in method*, *Sign out* and *Delete account*.
 
@@ -51,15 +51,18 @@ There is no sign-in screen at launch and nothing is locked behind an account. Th
 | --- | --- | --- |
 | **Apple** | Apple's own sign-in sheet (Face ID), using `expo-apple-authentication`. The app hands Apple's token to Supabase with `signInWithIdToken`. | Supabase's redirect sign-in (`signInWithOAuth`). The page goes to Apple and comes back. |
 | **Google** | Google's sign-in sheet, using `@react-native-google-signin/google-signin`, then `signInWithIdToken`. | Supabase's redirect sign-in. |
+| **Email** | Type your email, get a 6-digit code by email, type the code. Same on every platform. | Same. |
 
 Notes:
 
+* **The email option has no password.** The app asks Supabase to send a code (`signInWithOtp`), then checks the code the person types (`verifyOtp`). The first time an address is used, this creates the account; after that it signs in. A code works for one hour, and a new one can be requested once a minute. Nothing to forget, so there's no reset-password screen. Supabase's email template is changed to show the code (`{{ .Token }}`) instead of a link, so it works the same in the iPhone app and the browser.
+* **Emails need a sending service.** Supabase's built-in sender is only for testing (a few emails an hour, only to your own team's addresses). Before anyone else uses it, Supabase is connected to an email service such as Resend (free plan), sending from the Cluestone web domain.
 * **Apple gives the person's name only on their very first sign-in.** The app saves it to the account straight away (`updateUser`). On the web Apple never gives a name, so the profile keeps whatever name the person set in Cluestone.
 * **Apple's web secret expires every six months.** The web Apple button uses a secret made from a key file. Supabase stops accepting Apple web sign-ins if it isn't renewed, so set a calendar reminder. The iPhone and iPad sign-in doesn't use it.
 * **App Store rule.** Apple requires Sign in with Apple when an app offers Google sign-in. We offer both, so that's covered.
 * **The web app uses full-page redirects, not pop-ups.** The web app sends strict cross-origin headers so the database can run in the browser, and those headers break sign-in pop-ups.
 * **Native sign-in needs a development build.** Expo Go can't run Apple's and Google's native sign-in or PowerSync's native database. From 6b on, testing on the iPhone uses an EAS development build: a private copy of Cluestone installed on your own devices, which still reloads when you save, like Expo Go does.
-* **One person, two sign-in methods.** If you sign in with Apple on the iPhone and Google on the web, Supabase links the two only when both share the same email address. Apple's *Hide My Email* option gives a private relay address, so they would become two separate accounts. *Add another sign-in method* (Supabase identity linking) lets you attach Google to the Apple account, or the other way round, while you're signed in.
+* **One person, two sign-in methods.** If you sign in with Apple on the iPhone and Google or an email code on the web, Supabase links them only when they share the same email address. Apple's *Hide My Email* option gives a private relay address, so they would become two separate accounts. *Add another sign-in method* (Supabase identity linking) lets you attach another method to the account you're signed in to.
 * **The session** is kept in the device's secure storage and refreshes by itself. A device stays signed in until you sign out.
 
 ### Signing out and deleting the account
@@ -186,7 +189,7 @@ Each step ends with something you can try, and the app keeps working with no acc
 
 * **6a. Server.** Supabase project, `supabase/migrations/` with all tables, security rules and their tests, PowerSync instance connected to it with the sync streams. *Try it:* the tables and rules are visible in the Supabase dashboard; the rule tests pass in CI.
 * **6b. Device database on PowerSync, sync off.** Swap `expo-sqlite` for PowerSync's SQLite through the adapter, on iPhone, iPad and web. Move testing on the phone to an EAS development build. *Try it:* the app behaves exactly as today, all tests pass, and the data from before the switch is still there.
-* **6c. Sign-in.** Apple and Google on iPhone, iPad and web; account section in Settings; sign out; add another sign-in method; delete account. *Try it:* sign in and out on each platform.
+* **6c. Sign-in.** Email code, Apple and Google on iPhone, iPad and web (email first, since it needs the least setup); account section in Settings; sign out; add another sign-in method; delete account. *Try it:* sign in and out on each platform.
 * **6d. Personal sync and first-sign-in merge.** Your decks, friends and games sync between your own devices; merge screen and report. *Try it:* edit a deck on the iPhone and see it on the web.
 * **6e. Shared games and invites.** `game_member`, `deck_card`, invites, deck matching. *Try it:* invite a friend from your play group and see a shared game on their phone.
 * **6f. Finish.** Export my data, sync status and error messages, offline testing, privacy policy draft and App Store privacy label answers (handed to Milestone 7).
@@ -203,20 +206,21 @@ These need your accounts, so they're yours. Each will come with step-by-step ins
 
 **Before 6c**
 
-4. **Apple Developer** (developer.apple.com, Certificates, Identifiers & Profiles):
+4. **Email codes:** in Supabase › Authentication › Email Templates, change *Magic link* and *Confirm signup* to show `{{ .Token }}` (the code) instead of a link. This works for testing with your own address straight away. Before inviting anyone else, create a free account with an email service such as Resend, verify the web domain there, and enter its details in Supabase › Authentication › SMTP Settings.
+5. **Apple Developer** (developer.apple.com, Certificates, Identifiers & Profiles):
    * Register an **App ID** with the bundle ID from step 1 and turn on *Sign in with Apple*.
    * For the web app: create a **Services ID**, add the web app's domain and the Supabase callback address (`https://<your-project>.supabase.co/auth/v1/callback`), then create a **key** with Sign in with Apple, download the `.p8` file once, and keep it safe.
    * In Supabase › Authentication › Sign In / Providers › Apple: turn it on, put the Services ID first and the bundle ID second in *Client IDs*, and paste the secret made from the key. Set a reminder to renew the secret in six months.
-5. **Google Cloud** (console.cloud.google.com):
+6. **Google Cloud** (console.cloud.google.com):
    * Create a project, then set up the **OAuth consent screen** (Google Auth Platform): app name Cluestone, your support email, and the `openid` scope. Google asks for a privacy policy link and a home page before it shows your app's name and logo to everyone; until then it can run in testing mode with your play group added as test users.
    * Create two **OAuth client IDs**: *Web application* (with the Supabase callback address as a redirect) and *iOS* (with the bundle ID).
    * In Supabase › Providers › Google: turn it on, put the web client ID first and the iOS client ID second, add the web client's secret, and turn on *Skip nonce check* (needed for Google's iPhone sign-in).
-6. **Supabase › Authentication › URL Configuration:** add `cluestone://` (the app's own link scheme), `http://localhost:8081` (the web app on your Mac) and the web app's real address as redirect URLs.
-7. **EAS development build:** install the `eas` command, sign in with your Expo account, register your iPhone and iPad, and build once. Instructions will come with 6b.
+7. **Supabase › Authentication › URL Configuration:** add `cluestone://` (the app's own link scheme), `http://localhost:8081` (the web app on your Mac) and the web app's real address as redirect URLs.
+8. **EAS development build:** install the `eas` command, sign in with your Expo account, register your iPhone and iPad, and build once. Instructions will come with 6b.
 
 **Before 6e**
 
-8. **A home for the web app and the invite links**, such as a domain name. Invite links and Apple's web sign-in need a real web address.
+9. **A home for the web app and the invite links**, such as a domain name. Invite links, Apple's web sign-in and the email codes' sender address need a real web address.
 
 ## Costs
 
@@ -235,9 +239,9 @@ Both services' free plans comfortably cover you and a play group: PowerSync's fr
 6. **Deleting an account that played in shared games.** Recommended: their seats in other people's games keep the name as plain text, and their deck shows as a name with art, so friends' histories and stats stay intact.
 7. **Invites.** A link sent through the share sheet (recommended), or a short friend code typed in the app, or both?
 8. **Settings.** Keep app settings (such as showing archived decks) per device, as now? Custom card statuses and roles already sync either way.
-9. **Web address.** Do you have, or want, a domain for the web app? It's needed by 6e, and earlier if you want to try Apple's web sign-in.
+9. **Web address.** Do you have, or want, a domain for the web app? It's needed before email codes go to anyone but you, by 6e for invites, and for Apple's web sign-in.
 
 ## Sources
 
-* Supabase: [Social sign-in with Expo](https://supabase.com/docs/guides/auth/quickstarts/with-expo-react-native-social-auth), [Sign in with Apple](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple), [Login with Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking), [Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing)
+* Supabase: [Social sign-in with Expo](https://supabase.com/docs/guides/auth/quickstarts/with-expo-react-native-social-auth), [Sign in with Apple](https://supabase.com/docs/guides/auth/social-sign-in/auth-apple), [Login with Google](https://supabase.com/docs/guides/auth/social-login/auth-google), [Identity linking](https://supabase.com/docs/guides/auth/auth-identity-linking), [Email codes (passwordless)](https://supabase.com/docs/guides/auth/auth-email-passwordless), [Project pausing](https://supabase.com/docs/guides/platform/free-project-pausing)
 * PowerSync: [React Native and Expo SDK](https://docs.powersync.com/client-sdks/reference/react-native-and-expo), [React Native Web support](https://docs.powersync.com/client-sdks/frameworks/react-native-web-support), [Raw tables](https://docs.powersync.com/client-sdks/advanced/raw-tables), [Sync streams](https://docs.powersync.com/sync/overview) and [stream queries](https://docs.powersync.com/sync/streams/queries), [Pricing](https://powersync.com/pricing)
