@@ -16,8 +16,9 @@ import {
   setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
-import { type GameSeatDetail, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
+import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
@@ -39,7 +40,7 @@ import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerStatus } from '@/components/tracker-status';
 import { type Point, TurnButton } from '@/components/turn-button';
-import { radius, seatColorValues, spacing } from '@/theme/colors';
+import { radius, seatColorValues, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 function describeEnding(game: TrackerGame, names: readonly string[]): string {
@@ -108,10 +109,21 @@ function Tracker({
   const [panel, setPanel] = useState<Panel>();
   // Each seat's player and deck, from the game's record.
   const [seats, setSeats] = useState<GameSeatDetail[]>([]);
+  const [seatArt, setSeatArt] = useState<ReadonlyMap<number, string>>(new Map());
   const reloadSeats = useCallback(() => {
     withGame(async (gameId) => {
       const loaded = await listGameSeats(db, gameId);
-      if (gameId === id) setSeats(loaded);
+      // Each seat's background: the art of its deck (chosen artwork or commander).
+      const cards = await getCards(
+        db,
+        loaded.flatMap((entry) => (entry.cover_printing_id ? [entry.cover_printing_id] : [])),
+      );
+      if (gameId !== id) return;
+      setSeats(loaded);
+      setSeatArt(new Map(loaded.flatMap((entry) => {
+        const art = entry.cover_printing_id ? cards.get(entry.cover_printing_id)?.artCrop : undefined;
+        return art ? [[entry.seat, art] as const] : [];
+      })));
     }).catch((error: unknown) => console.warn('Could not load the players', error));
   }, [db, id, withGame]);
   // Again when the tracker comes back into view, as a deck may have been renamed.
@@ -152,6 +164,7 @@ function Tracker({
     const partner = seatCount === game.seatCount ? game.partner : undefined;
     // The same table also keeps its players and decks, for the next game with the same group.
     setSeats(seatCount === game.seatCount ? seats : []);
+    if (seatCount !== game.seatCount) setSeatArt(new Map());
     startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
@@ -226,6 +239,14 @@ function Tracker({
                     isSeatOut(game, seat) && styles.out,
                     playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
+                  {seatArt.get(seat) && (
+                    // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
+                    <View style={styles.art}>
+                      <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.45) }]} />
+                      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+                    </View>
+                  )}
                   {open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -390,6 +411,8 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
+  art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
+  shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },
   // The board stays visible while paused, but taps do nothing.
   locked: { opacity: 0.6 },
