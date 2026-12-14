@@ -2,7 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
-import { DialogButton } from '@/components/dialog';
+import { DialogActions, DialogButton } from '@/components/dialog';
 import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
@@ -225,7 +225,9 @@ function GettingCards({ onHide }: { onHide: () => void }) {
         This may take a few minutes. Your decks are here; Cluestone is now downloading their card art and details from Scryfall, which paces its
         requests. You can hide this and keep using the app.
       </Text>
-      <DialogButton label="Hide" onPress={onHide} />
+      <DialogActions>
+        <DialogButton label="Hide" onPress={onHide} />
+      </DialogActions>
     </View>
   );
 }
@@ -240,7 +242,9 @@ function SettingUp({ onCancel, downloading }: { onCancel: () => void; downloadin
         Syncing, this may take a few minutes. {downloading ? 'Downloading your account…' : 'Sending your decks and games to your account…'} Nothing on this device
         is removed.
       </Text>
-      <DialogButton label="Cancel" onPress={onCancel} />
+      <DialogActions>
+        <DialogButton label="Cancel" onPress={onCancel} />
+      </DialogActions>
     </View>
   );
 }
