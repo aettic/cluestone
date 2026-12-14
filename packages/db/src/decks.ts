@@ -49,6 +49,7 @@ export interface DeckSummary extends DeckRow {
   /** Finished games this deck's owner played with it (any revision): won, lost, and all including draws. */
   wins: number;
   losses: number;
+  draws: number;
   games: number;
 }
 
@@ -126,6 +127,7 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
          ORDER BY entry.id)) AS commander_names,
        COALESCE(record.wins, 0) AS wins,
        COALESCE(record.losses, 0) AS losses,
+       COALESCE(record.draws, 0) AS draws,
        COALESCE(record.games, 0) AS games
      FROM deck
      LEFT JOIN (
@@ -133,6 +135,7 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
          SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
          -- A completed game without a winner seat is one whose winner wasn't recorded: a loss.
          SUM(game.status = 'completed' AND (game.winner_seat IS NULL OR game.winner_seat <> seat.seat)) AS losses,
+         SUM(game.status = 'drawn') AS draws,
          COUNT(*) AS games
        FROM game_seat seat
        JOIN deck_revision revision ON revision.id = seat.deck_revision_id

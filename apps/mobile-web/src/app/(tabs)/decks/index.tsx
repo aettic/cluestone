@@ -88,7 +88,7 @@ export default function DecksScreen() {
     (deck) =>
       selectedTags.every((tag) => readTagList(deck.tags).includes(tag)) &&
       selectedColors.every((color) => readColorIdentity(deck.color_identity).includes(color)) &&
-      selectedResults.every((result) => (result === 'wins' ? deck.wins : deck.losses) > 0),
+      selectedResults.every((result) => (result === 'wins' ? deck.wins : result === 'draws' ? deck.draws : deck.losses) > 0),
   );
   const filters = [
     ...selectedTags,
@@ -217,23 +217,26 @@ function CollectionStats({
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
+  const draws = decks.reduce((total, deck) => total + deck.draws, 0);
   // Tapping wins or losses on the ring narrows this list too, as in the plugin.
   const recent = games
     .filter((game) => {
       if (selectedResults.length === 0) return true;
       const outcome = yourOutcome(game);
-      return selectedResults.some((result) => (result === 'wins' ? outcome === 'win' : outcome === 'loss'));
+      return selectedResults.some((result) =>
+        result === 'wins' ? outcome === 'win' : result === 'losses' ? outcome === 'loss' : game.status === 'drawn',
+      );
     })
     .slice(0, recentGames);
   return (
     <View style={styles.stats}>
       <View style={styles.statPanel}>
         <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut wins={wins} losses={losses} selected={selectedResults} onSelect={onResult} />
+        <WinDonut wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
       <View style={[styles.statPanel, styles.statWide]}>
         <Text style={[styles.statTitle, { color: colors.text }]}>
-          {selectedResults.length === 1 ? (selectedResults[0] === 'wins' ? 'Recent wins' : 'Recent losses') : 'Recent games'}
+          {selectedResults.length === 1 ? ({ wins: 'Recent wins', draws: 'Recent draws', losses: 'Recent losses' } as const)[selectedResults[0]!] : 'Recent games'}
         </Text>
         {recent.length === 0 ? (
           <Body muted>Games you play with your decks will show here.</Body>
@@ -324,26 +327,39 @@ function CollectionStats({
 /** A ring split between wins and losses, with the win rate in the middle (wins / (wins + losses), docs/stats.md). */
 function WinDonut({
   wins,
+  draws,
   losses,
   selected,
   onSelect,
 }: {
   wins: number;
+  draws: number;
   losses: number;
   selected: Result[];
   onSelect: (result: Result) => void;
 }) {
   const colors = usePalette();
   const decided = wins + losses;
+  const total = wins + draws + losses;
   const size = 243;
   const stroke = 36;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const winLength = decided ? (wins / decided) * circumference : 0;
-  // Where wins meet losses, a gap of even width is cut through the ring (a mask, so the panel shows through).
-  const gap = 8;
-  const split = wins > 0 && losses > 0;
   const center = size / 2;
+  // Clockwise from the top: wins, then draws, then losses. Empty ones are left out.
+  const segments = (
+    [
+      ['wins', wins, winColor],
+      ['draws', draws, drawColor],
+      ['losses', losses, lossColor],
+    ] as const
+  ).filter(([, count]) => count > 0);
+  let start = 0;
+  const arcs = segments.map(([result, count, color]) => {
+    const arc = { result, color, start, length: (count / total) * circumference };
+    start += arc.length;
+    return arc;
+  });
   // The ring's segments are buttons too: the one under the pointer brightens, and a tap filters by it.
   const [hovered, setHovered] = useState<Result>();
   const ring = useRef<ComponentRef<typeof Pressable>>(null);
@@ -352,11 +368,9 @@ function WinDonut({
     const dx = x - center;
     const dy = y - center;
     const distance = Math.hypot(dx, dy);
-    if (decided === 0 || distance < radius - stroke / 2 - 4 || distance > radius + stroke / 2 + 4) return undefined;
-    if (wins === 0) return 'losses';
-    if (losses === 0) return 'wins';
-    const angle = (Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI);
-    return angle < (winLength / circumference) * 2 * Math.PI ? 'wins' : 'losses';
+    if (total === 0 || distance < radius - stroke / 2 - 4 || distance > radius + stroke / 2 + 4) return undefined;
+    const along = (((Math.atan2(dx, -dy) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI)) * circumference;
+    return arcs.find((arc) => along >= arc.start && along < arc.start + arc.length)?.result ?? arcs.at(-1)?.result;
   };
   const segmentFromEvent = (event: { nativeEvent: unknown }): Result | undefined => {
     const native = event.nativeEvent as { clientX?: number; clientY?: number; locationX?: number; locationY?: number };
@@ -368,28 +382,32 @@ function WinDonut({
     return native.locationX !== undefined ? segmentAt(native.locationX, native.locationY ?? 0) : undefined;
   };
   const strokeFor = (result: Result, color: string) => {
-    if (selected.length > 0 && !selected.includes(result)) return hovered === result ? mixColors(dimColor, '#ffffff', 0.2) : dimColor;
-    return hovered === result ? mixColors(color, '#ffffff', 0.25) : color;
+    const base = selected.length > 0 && !selected.includes(result) ? dimColor : color;
+    return hovered === result ? mixColors(base, '#ffffff', 0.25) : base;
   };
-  const winStroke = strokeFor('wins', winColor);
-  const lossStroke = strokeFor('losses', lossColor);
-  const cut = (angle: number) => (
-    <Line
-      key={angle}
-      x1={center}
-      y1={center}
-      x2={center + Math.cos(angle) * size}
-      y2={center + Math.sin(angle) * size}
-      stroke="black"
-      strokeWidth={gap}
-    />
-  );
+  // Where segments meet, a gap of even width is cut through the ring (a mask, so the panel shows through).
+  const gap = 8;
+  const cut = (along: number) => {
+    const angle = (along / circumference) * 2 * Math.PI;
+    return (
+      <Line
+        key={along}
+        x1={center}
+        y1={center}
+        x2={center + Math.cos(angle) * size}
+        y2={center + Math.sin(angle) * size}
+        stroke="black"
+        strokeWidth={gap}
+      />
+    );
+  };
+  const label = `${wins} wins, ${draws > 0 ? `${draws} ${draws === 1 ? 'draw' : 'draws'}, ` : ''}${losses} losses`;
   return (
     <View style={styles.donutBox}>
       <Pressable
         ref={ring}
         accessible
-        accessibilityLabel={`${wins} wins, ${losses} losses`}
+        accessibilityLabel={label}
         {...noHover}
         onPointerMove={(event) => setHovered(segmentFromEvent(event))}
         onHoverOut={() => setHovered(undefined)}
@@ -402,29 +420,31 @@ function WinDonut({
           <Defs>
             <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
               <Rect x={0} y={0} width={size} height={size} fill="white" />
-              {split && [cut(0), cut((winLength / circumference) * 2 * Math.PI)]}
+              {arcs.length > 1 && arcs.map((arc) => cut(arc.start))}
             </Mask>
           </Defs>
-          {decided === 0 ? (
+          {total === 0 ? (
             <Circle cx={center} cy={center} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
           ) : (
             <G mask="url(#win-loss-gaps)">
-              <Circle cx={center} cy={center} r={radius} stroke={losses > 0 ? lossStroke : winStroke} strokeWidth={stroke} fill="none" />
-              {split && (
+              {arcs.map((arc) => (
                 <Circle
+                  key={arc.result}
                   cx={center}
                   cy={center}
                   r={radius}
-                  stroke={winStroke}
+                  stroke={strokeFor(arc.result, arc.color)}
                   strokeWidth={stroke}
                   fill="none"
-                  strokeDasharray={`${winLength} ${circumference}`}
+                  strokeDasharray={arcs.length > 1 ? `${arc.length} ${circumference}` : undefined}
+                  strokeDashoffset={arcs.length > 1 ? -arc.start : undefined}
                 />
-              )}
+              ))}
             </G>
           )}
         </Svg>
         <View style={styles.donutCenter} pointerEvents="none">
+          {/* Draws don't count toward the win rate (docs/stats.md). */}
           <Text style={[styles.donutText, { color: colors.text }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
       </Pressable>
@@ -432,9 +452,10 @@ function WinDonut({
         {(
           [
             ['wins', `${wins} wins`, winColor],
+            ...(draws > 0 ? ([['draws', `${draws} ${draws === 1 ? 'draw' : 'draws'}`, drawColor]] as const) : []),
             ['losses', `${losses} losses`, lossColor],
           ] as const
-        ).map(([result, label, color]) => {
+        ).map(([result, text, color]) => {
           const active = selected.includes(result);
           const dimmed = selected.length > 0 && !active;
           return (
@@ -450,7 +471,7 @@ function WinDonut({
                 pressed && styles.pressed,
               ]}>
               <View style={[styles.legendDot, { backgroundColor: dimmed ? dimColor : color }]} />
-              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{label}</Text>
+              <Text style={[styles.legendText, { color: dimmed ? colors.textMuted : colors.text }]}>{text}</Text>
             </Pressable>
           );
         })}
@@ -459,7 +480,7 @@ function WinDonut({
   );
 }
 
-type Result = 'wins' | 'losses';
+type Result = 'wins' | 'draws' | 'losses';
 
 /** The list with the value added, or taken out if it was already there. */
 function toggled<T>(list: readonly T[], value: T): T[] {
@@ -479,6 +500,8 @@ const winColor = '#5cc96b';
 const dimColor = '#666';
 const colorNames: Record<string, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
 const lossColor = '#e5534b';
+/** Draws on the ring: amber, between the win green and the loss red, and unlike the grey of an unchosen segment. */
+const drawColor = '#e0b33a';
 
 /**
  * Tiles in columns, each column stacking its own tiles so taller tiles don't
@@ -761,18 +784,18 @@ const styles = StyleSheet.create({
   donut: { transform: [{ rotate: '-90deg' }] },
   donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   donutText: { fontSize: 39, fontWeight: '600' },
-  donutLegend: { flexDirection: 'row', gap: 16, justifyContent: 'center' },
+  donutLegend: { flexDirection: 'row', flexWrap: 'wrap', gap: 2, justifyContent: 'center', maxWidth: 243 },
   legendItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingVertical: 4,
-    paddingHorizontal: 10,
+    paddingHorizontal: 7,
     borderRadius: 999,
     borderWidth: 1.5,
   },
   legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontSize: 15 },
+  legendText: { fontSize: 14 },
   tagText: { fontSize: 14, fontWeight: '500' },
   record: {
     flexDirection: 'row',
