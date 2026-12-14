@@ -5,12 +5,17 @@ export function isEmailAddress(text: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text.trim());
 }
 
+/**
+ * Supabase's code is 6 digits on older projects and 8 on newer ones, so the form accepts anything from
+ * 6 to 10 digits and lets the server judge it.
+ */
+export const minCodeLength = 6;
+export const maxCodeLength = 10;
+
 /** What was typed or pasted as a code, reduced to its digits (so "123 456" and "123-456" work). */
 export function cleanCode(text: string): string {
-  return text.replace(/\D/g, '').slice(0, 6);
+  return text.replace(/\D/g, '').slice(0, maxCodeLength);
 }
-
-export const codeLength = 6;
 
 /** How long to wait between requests for a code. Supabase allows one a minute. */
 export const resendSeconds = 60;

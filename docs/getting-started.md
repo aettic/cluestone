@@ -185,7 +185,7 @@ Whenever a pull request changes `powersync/sync-config.yaml`, paste it in and de
 
 ### 5. Make the sign-in emails show a code
 
-Cluestone signs you in with a 6-digit code sent by email (no passwords). Supabase's emails contain a link by default, so change two of them to show the code instead. In the Supabase dashboard:
+Cluestone signs you in with a code (6 or 8 digits, depending on the project) sent by email (no passwords). Supabase's emails contain a link by default, so change two of them to show the code instead. In the Supabase dashboard:
 
 1. Open **Authentication › Email Templates** (under *Notifications* in newer dashboards).
 2. Choose the **Confirm sign up** template. Set the **Subject** to `Your Cluestone code`, and replace the message body with the contents of [`supabase/templates/code-email.html`](../supabase/templates/code-email.html). Click **Save changes**.

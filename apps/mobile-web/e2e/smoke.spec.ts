@@ -256,14 +256,14 @@ test('signs in with an email code and signs out', async ({ page }) => {
 
   await page.getByLabel('Email').fill('taylor@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
-  await expect(page.getByText('We sent a 6-digit code to taylor@example.com')).toBeVisible();
+  await expect(page.getByText('We sent a code to taylor@example.com')).toBeVisible();
 
-  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByLabel('Code from the email').fill('000000');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('That code is wrong or has expired')).toBeVisible();
 
   // Pasting the code with a space in it still works.
-  await page.getByLabel('6-digit code').fill('123 456');
+  await page.getByLabel('Code from the email').fill('123 456');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByText('Signed in as taylor@example.com')).toBeVisible();
 

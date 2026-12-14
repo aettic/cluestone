@@ -5,13 +5,13 @@ import { DialogActions, DialogButton } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { spacing } from '@/theme/colors';
-import { cleanCode, codeLength, describeSignInError, isEmailAddress, resendSeconds } from '@/sync/email-code';
+import { cleanCode, describeSignInError, isEmailAddress, maxCodeLength, minCodeLength, resendSeconds } from '@/sync/email-code';
 import { getSupabase } from '@/sync/supabase';
 import { useSession } from '@/sync/use-session';
 
 /**
  * Settings › Sync. Sign-in is optional and only needed to sync: you type your
- * email, get a 6-digit code by email, and type it in. There are no passwords.
+ * email, get a code by email, and type it in. There are no passwords.
  * (Apple and Google sign-in, and the syncing itself, come in later steps.)
  */
 export function SyncCard() {
@@ -90,8 +90,8 @@ export function SyncCard() {
   const verify = async () => {
     if (!sentTo) return;
     setProblem(undefined);
-    if (code.length !== codeLength) {
-      setProblem(`The code has ${codeLength} digits.`);
+    if (code.length < minCodeLength) {
+      setProblem('Type the whole code from the email.');
       return;
     }
     setBusy(true);
@@ -108,7 +108,7 @@ export function SyncCard() {
       <Card>
         <Body>Sync</Body>
         <Body muted>
-          Sign in to sync your decks and games across your devices. Cluestone works fine without an account. We&apos;ll email you a 6-digit
+          Sign in to sync your decks and games across your devices. Cluestone works fine without an account. We&apos;ll email you a
           code; there is no password.
         </Body>
         <TextField
@@ -135,16 +135,16 @@ export function SyncCard() {
   return (
     <Card>
       <Body>Check your email</Body>
-      <Body muted>We sent a 6-digit code to {sentTo}. It can take a minute to arrive; check your spam folder too.</Body>
+      <Body muted>We sent a code to {sentTo}. It can take a minute to arrive; check your spam folder too.</Body>
       <TextField
-        label="6-digit code"
+        label="Code from the email"
         value={code}
         onChangeText={(text) => setCode(cleanCode(text))}
-        placeholder="123456"
+        placeholder="Digits from the email"
         keyboardType="number-pad"
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
-        maxLength={codeLength + 3}
+        maxLength={maxCodeLength + 4}
         returnKeyType="done"
         onSubmitEditing={verify}
         error={problem}
