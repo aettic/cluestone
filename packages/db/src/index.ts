@@ -7,3 +7,4 @@ export * from './decks';
 export * from './cards';
 export * from './annotations';
 export * from './players';
+export * from './settings';

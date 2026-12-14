@@ -51,6 +51,9 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   // right (Expo Go can't hide them on iPhone Duo; a development build can), the
   // status text keeps clear of that corner. The sizes come from Duo screenshots.
   const fullScreen = focused === 'index';
+  // The space to the top, left and right of the bar, all the same. On a wide window it leaves room for a
+  // page's scroll bar to sit visibly beside the bar; the tracker and small screens keep it tight.
+  const edge = window.width < 700 ? spacing.sm : toolbarEdge;
   const systemCorner = fullScreen && insets.top > 0 ? (window.width > window.height ? 64 : 136) : 0;
 
   return (
@@ -59,7 +62,8 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
       style={[
         styles.outer,
         {
-          paddingTop: (fullScreen ? 0 : insets.top) + spacing.sm,
+          paddingTop: (fullScreen ? 0 : insets.top) + edge,
+          paddingHorizontal: edge,
         },
       ]}>
       <BlurView
@@ -68,7 +72,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         intensity={60}
         style={[styles.bar, { borderColor: withAlpha(colors.border, 0.6) }]}>
         {/* Darkens the blur so the icons and text stay readable over busy art. */}
-        <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.45) }]} />
+        <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.3) }]} />
         <View style={styles.buttons}>
           {buttons.map(({ route, label, Icon }) => {
             const target = route ? state.routes.find((r) => r.name === route) : undefined;
@@ -123,11 +127,14 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
             })}
           </View>
         )}
-        {actions.length === 0 && status !== undefined && (
+        {fullScreen && actions.length === 0 && status !== undefined && (
           <Text
             testID="toolbar-status"
             numberOfLines={1}
-            style={[styles.status, { color: colors.text, fontSize: compact ? 15 : 17, paddingRight: compact ? 8 : 12, marginRight: systemCorner }]}>
+            style={[
+              styles.status,
+              { color: colors.text, fontSize: compact ? 15 : 17, paddingRight: compact ? 8 : 12, marginRight: systemCorner },
+            ]}>
             {status}
           </Text>
         )}
@@ -136,8 +143,11 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   );
 }
 
+/** The gap around the toolbar on a wide window: more than a scroll bar's width. */
+const toolbarEdge = 20;
+
 const styles = StyleSheet.create({
-  outer: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: spacing.sm, paddingBottom: spacing.sm },
+  outer: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, paddingBottom: spacing.sm },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

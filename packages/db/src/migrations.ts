@@ -227,6 +227,17 @@ CREATE TABLE card_role_list (
 );
 `,
   },
+  {
+    version: 4,
+    name: 'App settings',
+    sql: `
+-- Settings kept on this device, such as whether archived decks show in the gallery.
+CREATE TABLE app_setting (
+  key TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL -- JSON
+);
+`,
+  },
 ];
 
 /** The schema version this code expects. */

@@ -105,8 +105,25 @@ export interface PrintedCard {
   artCrop?: string;
 }
 
-/** Whether a card can be a commander on its own: a legendary creature, or text that says so. */
+/**
+ * Whether a card can be a commander: a legendary creature, text that says so, or a Background (an
+ * Enchantment — Background), which is a second commander next to a commander that can "Choose a Background".
+ */
 export function canBeCommander(card: Pick<PrintedCard, 'typeLine' | 'oracleText'>): boolean {
   const front = card.typeLine?.split('//')[0] ?? '';
-  return (/\bLegendary\b/.test(front) && /\bCreature\b/.test(front)) || /can be your commander/i.test(card.oracleText ?? '');
+  return (
+    (/\bLegendary\b/.test(front) && /\bCreature\b/.test(front)) ||
+    isBackground(card) ||
+    /can be your commander/i.test(card.oracleText ?? '')
+  );
+}
+
+/** An Enchantment — Background, such as Criminal Past. */
+export function isBackground(card: Pick<PrintedCard, 'typeLine'>): boolean {
+  return /\bEnchantment\b.*\bBackground\b/.test(card.typeLine?.split('//')[0] ?? '');
+}
+
+/** A commander that has "Choose a Background", so a Background can join it as a second commander. */
+export function choosesBackground(card: Pick<PrintedCard, 'oracleText'>): boolean {
+  return /\bchoose a background\b/i.test(card.oracleText ?? '');
 }

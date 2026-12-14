@@ -416,7 +416,7 @@ export default function DeckScreen() {
       )}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
-        <DeckSettingsDialog deck={deck} onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
+        <DeckSettingsDialog deck={deck} commanders={commanders} onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
       )}
       {deck && editing === 'import' && (
         <ImportDialog
