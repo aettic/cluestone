@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { noHover } from '@/components/hover';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -32,7 +33,7 @@ export function Dialog({
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
         {/* The backdrop is a sibling of the panel, not its parent, so the panel's buttons aren't nested in a button. */}
-        <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} />
+        <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} {...noHover} />
         <View
           aria-modal
           role="dialog"

@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native'
 
 import { databaseName, initDatabase } from '@/data/database';
 import { AppSettingsProvider } from '@/components/app-settings';
+import { hoverCss } from '@/components/hover';
 import { palette } from '@/theme/colors';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
@@ -16,7 +17,8 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
   style.textContent = `[role="button"], [role="checkbox"], [role="switch"], [role="tab"], [role="link"], [role="menuitem"], button, a {
     -webkit-user-select: none;
     user-select: none;
-  }`;
+  }
+  ${hoverCss}`;
   document.head.appendChild(style);
 
   // The tab icon. Expo's dev server shows its own default, so the page names ours (public/favicon.png).

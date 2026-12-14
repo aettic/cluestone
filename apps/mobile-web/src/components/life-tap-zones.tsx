@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { noHover } from '@/components/hover';
 import { useHoldRepeat } from '@/components/use-hold-repeat';
 import { radius } from '@/theme/colors';
 
@@ -65,6 +66,7 @@ function TapZone({
       accessibilityLabel={name}
       accessibilityHint="Hold to change by 10"
       {...handlers}
+      {...noHover}
       style={[styles.zone, side === 'left' ? styles.left : styles.right]}>
       {lit && (
         // The glow fills the whole half: the zone has no padding, since on iPhone and iPad an

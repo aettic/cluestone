@@ -24,6 +24,9 @@ const slotLabels = ['Commander 1', 'Commander 2'] as const;
  * way down from the top of the seat. Anything in `above` sits just over it.
  * With `onPress`, the name is a button (a soft pill), for choosing who sits there.
  */
+/** The space above and below a tappable seat name, which makes it easier to hit. */
+const labelPadding = 8;
+
 export function SeatLabel({
   text,
   metrics,
@@ -44,14 +47,15 @@ export function SeatLabel({
     </Text>
   );
   return (
-    <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 }]}>
+    // A tappable label is a bigger pill, still centered on the same line.
+    <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
       {above && <View style={styles.aboveLabel}>{above}</View>}
       {onPress ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel ?? text}
           onPress={onPress}
-          hitSlop={8}
+          hitSlop={10}
           style={({ pressed }) => [styles.labelButton, pressed && styles.labelPressed]}>
           {label}
         </Pressable>
@@ -211,7 +215,15 @@ const styles = StyleSheet.create({
   },
   // Centered a quarter of the way down from the top of the seat.
   labelSlot: { position: 'absolute', top: '25%', left: 0, right: 0, alignItems: 'center', pointerEvents: 'box-none' },
-  labelButton: { maxWidth: '90%', borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.18)', paddingHorizontal: 6 },
+  labelButton: {
+    maxWidth: '90%',
+    minWidth: 120,
+    alignItems: 'center',
+    borderRadius: 999,
+    backgroundColor: 'rgba(0,0,0,0.22)',
+    paddingHorizontal: 14,
+    paddingVertical: labelPadding,
+  },
   labelPressed: { backgroundColor: 'rgba(0,0,0,0.35)' },
   aboveLabel: { position: 'absolute', bottom: '100%', left: 0, right: 0, marginBottom: 8, alignItems: 'center' },
   label: { color: '#fff', fontWeight: '600', textAlign: 'center', paddingHorizontal: 8, pointerEvents: 'none' },
