@@ -113,16 +113,16 @@ This copies the tables and security rules from `supabase/migrations/` into your 
 ```bash
 npx supabase login
 npx supabase link --project-ref <your project reference>
-npx supabase db push
+npx supabase db push --remote
 ```
 
 * `login` opens the browser to let the command line use your Supabase account.
 * `link` connects this folder to the project. It asks for the database password from step 1.
-* `db push` lists the migrations it's about to run and asks you to confirm. Type `y`.
+* `db push --remote` lists the migrations it's about to run and asks you to confirm. Type `y`. Always include `--remote`: without it, the command looks for a copy of the database on your Mac (the one `npm run db:start` makes) and fails with "connection refused" when there isn't one.
 
 **Check it worked:** in the Supabase dashboard, open **Table Editor**. You should see 14 tables, such as `deck`, `game` and `profile`, and none of them should show an "RLS disabled" or "Unrestricted" warning.
 
-Later, whenever a pull request adds a file to `supabase/migrations/`, run `npx supabase db push` again after merging it. It only runs the new files.
+Later, whenever a pull request adds a file to `supabase/migrations/`, run `npx supabase db push --remote` again after merging it. It only runs the new files.
 
 ### 3. Give PowerSync its own database login
 
@@ -182,6 +182,7 @@ The local test server in `apps/mobile-web/scripts/serve-web.mjs` shows the setup
 * **Odd errors after pulling new code:** run `npm install` again, then `npx expo start --clear` in `apps/mobile-web` to clear the bundler's cache.
 * **"Unsupported engine" or `node:sqlite` errors in tests:** your Node is older than 22.13. Update it.
 * **The browser shows a database error:** make sure you opened the app through `npm run web` or the test server, which send the headers above.
-* **`npx supabase db push` says the password is wrong:** use the database password from step 1 of "Set up the sync server", not your Supabase account password. You can reset it under Project Settings › Database.
+* **`npx supabase db push` says "failed to connect" to `127.0.0.1`:** add `--remote`, so it goes to your Supabase project instead of a local copy.
+* **`npx supabase db push --remote` says the password is wrong:** use the database password from step 1 of "Set up the sync server", not your Supabase account password. You can reset it under Project Settings › Database.
 * **PowerSync's Test Connection fails:** check the username is `powersync_role` (not `postgres`) and that the password is the one from section 3.
 * **Expo Go says the project is incompatible:** update Expo Go from the App Store; it supports the latest Expo SDK (this project uses SDK 58).
