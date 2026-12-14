@@ -2,7 +2,7 @@
   "name": "@cluestone/db",
   "version": "0.1.0",
   "private": true,
-  "description": "Cluestone's on-device SQLite schema, migrations and row types.",
+  "description": "Cluestone's on-device SQLite schema, migrations, queries and row types.",
   "type": "module",
   "main": "src/index.ts",
   "types": "src/index.ts",
@@ -12,12 +12,15 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:powersync": "CLUESTONE_TEST_DB=powersync vitest run"
   },
   "devDependencies": {
+    "@powersync/node": "^1.4.1",
+    "@types/node": "^22.15.0",
+    "better-sqlite3": "^12.11.1",
     "typescript": "~6.0.3",
-    "vitest": "^5.1.2",
-    "@types/node": "^22.15.0"
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@cluestone/domain": "*"

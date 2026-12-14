@@ -11,7 +11,7 @@ import {
   roleDefinitions,
   rolesForCard,
 } from '@cluestone/domain';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { Archive, ChevronDown, CircleCheckBig, Hammer, Image as ImageIcon } from 'lucide-react-native';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
@@ -61,7 +61,7 @@ export function DeckSettingsDialog({
   const [overview, setOverview] = useState(deck.overview ?? '');
   const [tags, setTags] = useState(readTagList(deck.tags).join(', '));
   const [error, setError] = useState<string>();
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [choosingArt, setChoosingArt] = useState(false);
   // The art chosen for the tile, if any; without one the tile uses the first commander's.
   const [chosenArt, setChosenArt] = useState<string>();

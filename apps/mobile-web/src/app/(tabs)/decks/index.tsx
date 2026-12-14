@@ -14,7 +14,7 @@ import {
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
 import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
@@ -45,7 +45,7 @@ import { usePalette } from '@/theme/use-palette';
  * at your table and their decks.
  */
 export default function DecksScreen() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const profileId = useSelfProfileId();
   const { width: screenWidth } = useWindowDimensions();

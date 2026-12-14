@@ -2,7 +2,7 @@ import { type PrintedCard, canBeCommander } from '@cluestone/domain';
 import type { CardPage } from '@cluestone/scryfall';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { Check, ChevronLeft, Crown, Plus, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -23,7 +23,7 @@ import { usePalette } from '@/theme/use-palette';
  */
 export default function AddCardsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const inset = useToolbarInset();

@@ -1,7 +1,7 @@
 import { copyGameSeats, discardUnfinishedGame, loadUnfinishedGame, saveTrackerGame } from '@cluestone/db';
 import type { TrackerGame } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -19,7 +19,7 @@ const saveDelay = 400;
  * records (its seats, say) once the game is saved, and in order with saves.
  */
 export function useSavedGame(create: () => TrackerGame) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [state, setState] = useState<{ id: string; game: TrackerGame }>();
   // Saves run one after another, never at the same time.
   const queue = useRef<Promise<unknown>>(Promise.resolve());

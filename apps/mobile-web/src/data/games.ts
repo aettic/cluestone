@@ -8,9 +8,8 @@ import {
   listDecks,
   listFriends,
   listOpponentDecks,
-} from '@cluestone/db';
+ SqlDatabase } from '@cluestone/db';
 import { type GameOutcome, type GameRecord, seatOutcome, winRate } from '@cluestone/domain';
-import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { readSelfProfile } from '@/data/database';
 
@@ -24,7 +23,7 @@ export interface TableOptions {
   art: Map<string, string>;
 }
 
-export async function loadTableOptions(db: SQLiteDatabase): Promise<TableOptions> {
+export async function loadTableOptions(db: SqlDatabase): Promise<TableOptions> {
   const self = await readSelfProfile(db);
   if (!self) throw new Error('Your profile is not ready yet.');
   const [friends, decks, opponentDecks] = await Promise.all([listFriends(db), listDecks(db, self.id), listOpponentDecks(db)]);
@@ -45,7 +44,7 @@ export async function loadTableOptions(db: SQLiteDatabase): Promise<TableOptions
 }
 
 /** Art crops for the decks on a list of games' seats, by printing id. */
-export async function loadSeatArt(db: SQLiteDatabase, games: readonly Pick<GameSummary, 'seats'>[]): Promise<Map<string, string>> {
+export async function loadSeatArt(db: SqlDatabase, games: readonly Pick<GameSummary, 'seats'>[]): Promise<Map<string, string>> {
   const ids = [...new Set(games.flatMap((game) => game.seats.flatMap((seat) => (seat.cover_printing_id ? [seat.cover_printing_id] : []))))];
   const cards = await getCards(db, ids);
   const art = new Map<string, string>();

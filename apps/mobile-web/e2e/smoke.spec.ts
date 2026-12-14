@@ -87,6 +87,10 @@ test('logs a game played without the tracker', async ({ page }) => {
   await page.getByRole('button', { name: 'Save game' }).click();
   await expect(page.getByLabel('Result: Win')).toBeVisible();
   await expect(page.getByText('Logged by hand')).toBeVisible();
+
+  // Saved in the browser's database: still there after the page loads again.
+  await page.goto('/games');
+  await expect(page.getByText(/win rate over 1 decided game/)).toBeVisible();
 });
 
 test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {

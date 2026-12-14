@@ -1,15 +1,23 @@
 import { type Migration, migrations as defaultMigrations } from './migrations';
 
 /**
- * The few database calls Cluestone's db package needs. expo-sqlite's
- * SQLiteDatabase has exactly these, and tests wrap Node's built-in SQLite
- * in the same shape.
+ * The few database calls Cluestone's db package needs. The app passes in
+ * PowerSync's database through `fromPowerSync`, and tests wrap Node's
+ * built-in SQLite in the same shape.
  */
 export interface SqlDatabase {
+  /** Runs one or more statements, separated by semicolons. */
   execAsync(source: string): Promise<void>;
   getFirstAsync<T>(source: string, params: SqlValue[]): Promise<T | null>;
   getAllAsync<T>(source: string, params: SqlValue[]): Promise<T[]>;
   runAsync(source: string, params: SqlValue[]): Promise<unknown>;
+  /**
+   * Runs `task` in one transaction: everything it writes through `tx` is saved
+   * together, or not at all if it throws. Inside, use `tx` for every call, never
+   * the outer database (that would wait for the transaction to finish). Calling
+   * `transaction` on `tx` just runs the task in the same transaction.
+   */
+  transaction<T>(task: (tx: SqlDatabase) => Promise<T>): Promise<T>;
 }
 
 export type SqlValue = string | number | null;
@@ -38,15 +46,10 @@ export async function migrate(db: SqlDatabase, migrations: readonly Migration[] 
     if (!Number.isSafeInteger(migration.version) || migration.version !== version + 1) {
       throw new Error(`Migrations must be numbered 1, 2, 3 …; expected ${version + 1}, found ${migration.version}.`);
     }
-    await db.execAsync('BEGIN;');
-    try {
-      await db.execAsync(migration.sql);
-      await db.execAsync(`PRAGMA user_version = ${migration.version};`);
-      await db.execAsync('COMMIT;');
-    } catch (error) {
-      await db.execAsync('ROLLBACK;');
-      throw error;
-    }
+    await db.transaction(async (tx) => {
+      await tx.execAsync(migration.sql);
+      await tx.execAsync(`PRAGMA user_version = ${migration.version};`);
+    });
     version = migration.version;
   }
   return version;

@@ -12,3 +12,5 @@ export * from './settings';
 export * from './game-history';
 export * from './plugin-import';
 export * from './card-statuses';
+export * from './powersync';
+export * from './sql-statements';

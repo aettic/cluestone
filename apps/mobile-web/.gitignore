@@ -45,3 +45,6 @@ example
 # Playwright
 playwright-report/
 test-results/
+
+# PowerSync web workers, copied from node_modules on install (npm postinstall)
+public/@powersync/

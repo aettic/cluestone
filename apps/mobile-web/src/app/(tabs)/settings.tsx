@@ -1,6 +1,6 @@
 import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@cluestone/db';
 import Constants from 'expo-constants';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase , readSelfProfile } from '@/data/database';
 import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -9,12 +9,11 @@ import { NameDialog } from '@/components/players/friends';
 import { useAppSettings } from '@/components/app-settings';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
-import { readSelfProfile } from '@/data/database';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 export default function SettingsScreen() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();

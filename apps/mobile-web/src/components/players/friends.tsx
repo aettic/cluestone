@@ -17,7 +17,7 @@ import {
 import type { PrintedCard } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { Layers, Plus, UserPlus } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -47,7 +47,7 @@ const message = (reason: unknown) => (reason instanceof Error ? reason.message :
  * commander (whose art shows on the tile) and a bracket, never a full list.
  */
 export function Friends() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const colors = usePalette();
   const { data, error, reload } = useQuery(async () => {
     const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);

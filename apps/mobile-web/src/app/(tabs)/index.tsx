@@ -1,7 +1,7 @@
 import { type GameSummary, listGames } from '@cluestone/db';
 import { useFonts } from 'expo-font';
 import { type Href, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { HeartPulse, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -30,7 +30,7 @@ const destinations: { label: string; Icon: LucideIcon; href: Href }[] = [
  * go, your most recent games, and a spotlight on a random card from your decks.
  */
 export default function HomeScreen() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const dark = useColorScheme() !== 'light';

@@ -14,10 +14,9 @@ import {
   listEntries,
   saveCards,
   updateDeck,
-} from '@cluestone/db';
+ SqlDatabase } from '@cluestone/db';
 import { type DeckSection, type Finish, type PrintedCard, roleId, statusIdFor } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { scryfall } from '@/data/scryfall';
 
@@ -33,7 +32,7 @@ export interface ListEntry extends DeckEntryRow {
 const ids = { newId: randomUUID };
 
 /** A deck with its current revision's cards. Cards missing from the cache are fetched from Scryfall when online. */
-export async function loadDeckList(db: SQLiteDatabase, deckId: string) {
+export async function loadDeckList(db: SqlDatabase, deckId: string) {
   const deck = await getDeck(db, deckId);
   if (!deck) return null;
   const revision = await currentRevision(db, deckId);
@@ -71,7 +70,7 @@ export async function loadDeckList(db: SQLiteDatabase, deckId: string) {
 }
 
 /** Keeps the deck's color identity in step with its commanders. A deck with no commander keeps its last identity. */
-async function refreshColorIdentity(db: SQLiteDatabase, deckId: string) {
+async function refreshColorIdentity(db: SqlDatabase, deckId: string) {
   const revision = await currentRevision(db, deckId);
   if (!revision) return;
   const commanders = (await listEntries(db, revision.id)).filter((row) => row.commander === 1 && row.section === 'main');
@@ -85,17 +84,17 @@ async function refreshColorIdentity(db: SQLiteDatabase, deckId: string) {
 }
 
 /** Changes a card's statuses or roles in a deck. */
-export function annotateCard(db: SQLiteDatabase, deckId: string, oracleId: string, changes: Partial<CardAnnotation>) {
+export function annotateCard(db: SqlDatabase, deckId: string, oracleId: string, changes: Partial<CardAnnotation>) {
   return saveAnnotation(db, deckId, oracleId, changes, randomUUID);
 }
 
 /** Puts maybeboard cards into a category, or back into Uncategorized with null. */
-export function moveToCategory(db: SQLiteDatabase, deckId: string, entries: readonly ListEntry[], categoryId: string | null) {
+export function moveToCategory(db: SqlDatabase, deckId: string, entries: readonly ListEntry[], categoryId: string | null) {
   const oracleIds = entries.flatMap((entry) => (entry.card ? [entry.card.oracleId] : []));
   return moveToMaybeboardCategory(db, deckId, oracleIds, categoryId, randomUUID);
 }
 
-export async function changeDeckList(db: SQLiteDatabase, deckId: string, edits: EntryEdit[]) {
+export async function changeDeckList(db: SqlDatabase, deckId: string, edits: EntryEdit[]) {
   await editDeckList(db, deckId, edits, ids);
   await refreshColorIdentity(db, deckId);
 }
@@ -105,7 +104,7 @@ export async function changeDeckList(db: SQLiteDatabase, deckId: string, edits: 
  * that section, otherwise a new row. A commander always gets its own row.
  */
 export async function addCard(
-  db: SQLiteDatabase,
+  db: SqlDatabase,
   deckId: string,
   card: PrintedCard,
   options: { section?: DeckSection; commander?: boolean } = {},
@@ -135,7 +134,7 @@ export async function addCard(
  * statuses; a category that isn't a role yet becomes a new custom role.
  */
 export async function importCards(
-  db: SQLiteDatabase,
+  db: SqlDatabase,
   deckId: string,
   cards: readonly {
     card: PrintedCard;

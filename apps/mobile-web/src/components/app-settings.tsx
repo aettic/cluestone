@@ -1,5 +1,5 @@
 import { readSetting, writeSetting } from '@cluestone/db';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 
 interface AppSettings {
@@ -14,7 +14,7 @@ const showArchivedKey = 'showArchivedDecks';
 
 /** Settings kept on this device, shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [showArchivedDecks, setShow] = useState(false);
   useEffect(() => {
     readSetting(db, showArchivedKey, false).then(setShow, () => {});

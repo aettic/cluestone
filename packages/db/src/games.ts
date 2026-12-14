@@ -80,14 +80,9 @@ export async function saveTrackerGame(
   newId: () => string,
   now: Date = new Date(),
 ): Promise<void> {
-  await db.execAsync('BEGIN;');
-  try {
-    await writeTrackerGame(db, id, game, newId, now);
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  await db.transaction(async (tx) => {
+    await writeTrackerGame(tx, id, game, newId, now);
+  });
 }
 
 /** saveTrackerGame's writes, for use inside a transaction that's already open. */

@@ -8,10 +8,12 @@
     "scheme": "cluestone",
     "userInterfaceStyle": "automatic",
     "ios": {
+      "bundleIdentifier": "com.aettic.cluestone",
       "icon": "./assets/expo.icon",
       "supportsTablet": true
     },
     "android": {
+      "package": "com.aettic.cluestone",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
