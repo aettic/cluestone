@@ -98,6 +98,9 @@ export default function DeckScreen() {
   const { width } = useWindowDimensions();
   const wide = width >= 1000;
   const compact = width < 700;
+  // Between a phone and the sidebar layout (iPhone Duo open, either way up), the stats sit
+  // beside the commanders at the top instead of after the whole list.
+  const beside = !wide && width >= 600;
   const [sidebarWidth, setSidebarWidth, saveSidebarWidth] = useSidebarWidth(width);
   const { data, error, reload } = useQuery(() => loadDeckList(db, id), id);
   // Renaming or deleting a custom status changes cards' statuses, so the list reloads.
@@ -288,6 +291,21 @@ export default function DeckScreen() {
   const StatusIcon = status ? statusIcons[status] : undefined;
   // The page's own width less its padding, for sizing commanders on a phone.
   const pageWidth = Math.min(width, 1800) - spacing.md * 2;
+  const commanderWidth = Math.min(320, cardWidthFor(pageWidth));
+  const commanderPane = deck && (
+    <CommanderPane commanders={commanders} width={commanderWidth} onOpen={(entry) => setOpenEntry(entry.id)} />
+  );
+  const deckStats = deck && (
+    <DeckStats
+      cards={deckCards}
+      identity={identity}
+      roleIndex={roleIndex}
+      overview={deck.overview}
+      filter={filter}
+      onFilter={setFilter}
+      games={<DeckGames deckId={id} onLogGame={logGame} />}
+    />
+  );
 
   return (
     <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -340,12 +358,12 @@ export default function DeckScreen() {
 
             {deck && (
               <View style={styles.main}>
-                {!wide && (
-                  <CommanderPane
-                    commanders={commanders}
-                    width={Math.min(320, cardWidthFor(pageWidth))}
-                    onOpen={(entry) => setOpenEntry(entry.id)}
-                  />
+                {!wide && !beside && commanderPane}
+                {beside && (
+                  <View style={styles.besideRow}>
+                    <View style={{ width: commanderWidth }}>{commanderPane}</View>
+                    <View style={styles.besideStats}>{deckStats}</View>
+                  </View>
                 )}
                 {entries.length === 0 ? (
                   <Card>
@@ -368,17 +386,7 @@ export default function DeckScreen() {
                     <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
                   </MaybeboardSection>
                 )}
-                {!wide && (
-                  <DeckStats
-                    cards={deckCards}
-                    identity={identity}
-                    roleIndex={roleIndex}
-                    overview={deck.overview}
-                    filter={filter}
-                    onFilter={setFilter}
-                    games={<DeckGames deckId={id} onLogGame={logGame} />}
-                  />
-                )}
+                {!wide && !beside && deckStats}
               </View>
             )}
           </View>
@@ -641,6 +649,8 @@ const styles = StyleSheet.create({
   clear: { fontSize: 16, fontWeight: '700' },
   row: { flex: 1, flexDirection: 'row' },
   main: { gap: spacing.lg },
+  besideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+  besideStats: { flex: 1, minWidth: 0 },
   aside: {
     flexGrow: 0,
     flexShrink: 0,

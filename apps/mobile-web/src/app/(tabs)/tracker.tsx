@@ -23,7 +23,7 @@ import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -35,6 +35,7 @@ import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
@@ -141,6 +142,9 @@ function Tracker({
   const colors = usePalette();
   const [, setStatus] = useTrackerStatus();
   const inset = useToolbarInset();
+  // Only an iPhone's display has corners rounder than a seat's (an iPad's are about as round).
+  const smallScreen = useSmallScreen();
+  const screenCorners = Platform.OS === 'ios' && smallScreen;
   const focused = useIsFocused();
   // Everything on the board scales with its size, so small screens fit.
   const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
@@ -224,7 +228,13 @@ function Tracker({
         onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
-            {row.map((seat) => {
+            {row.map((seat, place) => {
+              // The seats in the screen's bottom corners follow the curve of the display.
+              const bottom = index === rows.length - 1 && screenCorners;
+              const corners = bottom && {
+                ...(place === 0 && { borderBottomLeftRadius: screenCornerSeatRadius }),
+                ...(place === row.length - 1 && { borderBottomRightRadius: screenCornerSeatRadius }),
+              };
               const damage = editing[seat];
               // A partner's damage can't be edited once that seat's Partner toggle is off.
               const open = damage && (damage.slot === 0 || game.partner[damage.source]) ? damage : undefined;
@@ -235,6 +245,7 @@ function Tracker({
                   style={[
                     styles.seat,
                     { backgroundColor: seatColorValues[game.colors[seat]!] },
+                    corners,
                     isSeatOut(game, seat) && styles.out,
                     playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
@@ -389,6 +400,15 @@ function Tracker({
     </View>
   );
 }
+
+/**
+ * On an iPhone the display's corners are rounded far more than a seat's. The seats in the
+ * bottom corners match that curve, less the gap between them and the screen's edge, so the
+ * two run side by side. iOS doesn't tell apps the display's radius; this one is measured
+ * by eye from iPhone Duo, and close to other recent iPhones'.
+ */
+const screenCornerRadius = 44;
+const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },

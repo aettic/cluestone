@@ -217,10 +217,15 @@ export function DeckCards({
   onDragChange: (entryIds: string[]) => void;
 }) {
   const [width, setWidth] = useState(0);
-  const cards = groups.map((group) => ({
-    ...group,
-    entries: group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main')),
-  }));
+  // The commanders show in their own pane, so they leave the list. A group that only held
+  // them (the Commander group) goes too, rather than showing as an empty category; a
+  // maybeboard category that was already empty still shows.
+  const cards = groups
+    .map((group) => ({
+      ...group,
+      entries: group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main')),
+    }))
+    .filter((group, index) => group.entries.length > 0 || groups[index]!.entries.length === 0);
   const cardWidth = cardWidthFor(width);
   const { area, band } = useDragSelect({ prefix: cardElementPrefix, onBegin: onDragBegin, onChange: onDragChange });
   return (

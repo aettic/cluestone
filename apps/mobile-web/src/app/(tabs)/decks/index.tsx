@@ -31,6 +31,7 @@ import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { useToolbarActions } from '@/components/toolbar-actions';
+import { useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
@@ -194,15 +195,6 @@ const smallRecentGames = 2;
 const smallTopTags = 6;
 const smallPipSize = 18;
 
-/**
- * A small phone: a window whose shorter side is under 700 points. That covers every
- * iPhone in either orientation and iPhone Duo open (about 951 by 669), but not an iPad.
- */
-function useSmallScreen() {
-  const { width, height } = useWindowDimensions();
-  return Math.min(width, height) < 700;
-}
-
 function CollectionStats({
   decks,
   games,
@@ -262,11 +254,11 @@ function CollectionStats({
   return (
     <View style={[styles.stats, small && styles.smallStats]}>
       <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>Wins and losses</Text>
+        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Wins and losses</Text>
         <WinDonut size={chartHeight} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
-      <View style={[styles.statPanel, styles.statWide]}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>
+      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
+        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>
           {selectedResults.length === 1 ? ({ wins: 'Recent wins', draws: 'Recent draws', losses: 'Recent losses' } as const)[selectedResults[0]!] : 'Recent games'}
         </Text>
         {recent.length === 0 ? (
@@ -279,8 +271,8 @@ function CollectionStats({
           </View>
         )}
       </View>
-      <View style={[styles.statPanel, styles.statWide]}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>Top deck tags</Text>
+      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
+        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Top deck tags</Text>
         {tags.length === 0 ? (
           <Body muted>Tag your decks to see the ones you use most.</Body>
         ) : (
@@ -311,7 +303,7 @@ function CollectionStats({
         )}
       </View>
       <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, { color: colors.text }]}>Colors across decks</Text>
+        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Colors across decks</Text>
         <View style={[styles.bars, small && styles.smallBars, { height: chartHeight + barGap + pips }]}>
           {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
             const selected = selectedColors.includes(color);
@@ -812,12 +804,15 @@ const styles = StyleSheet.create({
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
   statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   statTagCountText: { fontSize: 13, fontWeight: '700' },
-  smallStats: { gap: 20, rowGap: 20, paddingHorizontal: 12 },
+  // On a small phone the four panels fit side by side down to iPhone Duo in portrait (about 669 wide).
+  smallStats: { gap: 14, rowGap: 20, paddingHorizontal: 12 },
+  smallStatTitle: { fontSize: 16 },
+  smallStatWide: { flexBasis: 110 },
   smallStatTag: { gap: 6, paddingVertical: 4, paddingLeft: 10, paddingRight: 5 },
   smallStatTagCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5 },
   smallTagText: { fontSize: 13 },
-  smallBars: { gap: 10 },
-  smallBarColumn: { width: 30 },
+  smallBars: { gap: 8 },
+  smallBarColumn: { width: 22 },
   smallLegendText: { fontSize: 13 },
   bars: { flexDirection: 'row', gap: 18, alignItems: 'flex-end' },
   barColumn: { alignItems: 'center', gap: barGap, width: 52 },
