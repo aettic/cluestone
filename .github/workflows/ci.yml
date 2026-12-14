@@ -36,3 +36,25 @@ jobs:
         working-directory: apps/mobile-web
       - name: Web smoke tests
         run: npm run e2e
+
+  database:
+    name: Server database rules and sync streams
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DO_NOT_TRACK: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start a local Supabase database with the migrations
+        run: npx supabase db start
+      - name: Check the database functions for mistakes
+        run: npx supabase db lint --level warning --fail-on warning
+      - name: Security rule tests (pgTAP)
+        run: npx supabase test db
+      - name: Check the PowerSync sync streams against the tables
+        run: npm run check:sync-config

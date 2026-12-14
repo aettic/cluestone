@@ -1,6 +1,6 @@
 # Accounts and Sync Plan
 
-**Status:** Planned, 2026-12-14; Taylor's answers to the open questions are written in (see [Decisions](#decisions)). Nothing here is built yet. This expands Milestone 6 of the [app build plan](app-build-plan.md).
+**Status:** Planned, 2026-12-14; Taylor's answers to the open questions are written in (see [Decisions](#decisions)). Step 6a (the server) is built: `supabase/migrations/`, `supabase/tests/database/` and `powersync/sync-config.yaml`; the hosted projects are set up by hand following [getting-started.md](getting-started.md#set-up-the-sync-server). Steps 6b to 6f aren't built yet. This expands Milestone 6 of the [app build plan](app-build-plan.md).
 **Decided so far:** sign-in is optional and only needed for sync; sign in with **Apple**, **Google** or an **email code** (no passwords); native sign-in sheets on iPhone and iPad; app identifier `com.aettic.cluestone`; web domain `cluestoneapp.com`; Supabase for accounts and the server database; PowerSync to keep each device's SQLite database in step with the server; the app stays free.
 
 ## The short version
@@ -107,9 +107,9 @@ The Postgres tables mirror the SQLite ones in `packages/db/src/migrations.ts`, c
 * Other people's profiles, friend shortcuts and `deck_card` rows: read-only, and only when they appear in one of your games.
 * Rules get automated tests (pgTAP, Supabase's database test tool) that try to read and write as the wrong account and expect to be refused.
 
-### Sync streams (draft)
+### Sync streams
 
-Sync streams are PowerSync's settings file that says which rows go to which device. A first draft (exact syntax to be checked when built):
+Sync streams are PowerSync's settings file that says which rows go to which device. The real file is [`powersync/sync-config.yaml`](../powersync/sync-config.yaml), checked against the tables in CI. The first draft, kept for the idea:
 
 ```yaml
 streams:
@@ -190,7 +190,7 @@ From then on, when you seat that friend in the tracker, the game is shared with 
 
 Each step ends with something you can try, and the app keeps working with no account throughout.
 
-* **6a. Server.** Supabase project, `supabase/migrations/` with all tables, security rules and their tests, PowerSync instance connected to it with the sync streams. *Try it:* the tables and rules are visible in the Supabase dashboard; the rule tests pass in CI.
+* **6a. Server.** Supabase project, `supabase/migrations/` with all tables, security rules and their tests, PowerSync instance connected to it with the sync streams. *Try it:* the tables and rules are visible in the Supabase dashboard; the rule tests pass in CI. *Built:* all tables except `deck_card` and invites, which come with 6e. `game_member` and its triggers are already in, since the game security rules need them.
 * **6b. Device database on PowerSync, sync off.** Swap `expo-sqlite` for PowerSync's SQLite through the adapter, on iPhone, iPad and web. Move testing on the phone to an EAS development build. *Try it:* the app behaves exactly as today, all tests pass, and the data from before the switch is still there.
 * **6c. Sign-in.** Email code, Apple and Google on iPhone, iPad and web (email first, since it needs the least setup); account section in Settings; sign out; add another sign-in method; delete account. *Try it:* sign in and out on each platform.
 * **6d. Personal sync and first-sign-in merge.** Your decks, friends and games sync between your own devices; merge screen and report. *Try it:* edit a deck on the iPhone and see it on the web.
