@@ -16,7 +16,7 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, Plus, Trophy, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -28,6 +28,7 @@ import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { useToolbarActions } from '@/components/toolbar-actions';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
@@ -72,6 +73,14 @@ export default function DecksScreen() {
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
+  // The two views switch from the right of the toolbar.
+  useToolbarActions(
+    [
+      { key: 'mine', label: 'Your decks', Icon: PlayingCards, selected: view === 'mine', onPress: () => setView('mine') },
+      { key: 'friends', label: 'Friends', Icon: Users, selected: view === 'friends', onPress: () => setView('friends') },
+    ],
+    view,
+  );
 
   const matching = (decks ?? []).filter(
     (deck) =>
@@ -101,29 +110,6 @@ export default function DecksScreen() {
 
   return (
     <Screen title="Decks" showTitle={false} maxWidth={1500}>
-      <View accessibilityRole="tablist" style={styles.views}>
-        {(
-          [
-            ['mine', 'Your decks'],
-            ['friends', 'Friends'],
-          ] as const
-        ).map(([id, label]) => {
-          const selected = view === id;
-          return (
-            <Pressable
-              key={id}
-              accessibilityRole="tab"
-              accessibilityState={{ selected }}
-              onPress={() => setView(id)}
-              style={[
-                styles.view,
-                { borderColor: selected ? colors.tint : colors.border, backgroundColor: selected ? colors.tint : 'transparent' },
-              ]}>
-              <Text style={[styles.viewText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
       {view === 'friends' && <Friends />}
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -671,9 +657,6 @@ function NewDeckDialog({
 }
 
 const styles = StyleSheet.create({
-  views: { flexDirection: 'row', gap: spacing.xs },
-  view: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: radius.lg, borderWidth: 1 },
-  viewText: { fontSize: 15, fontWeight: '600' },
   gallery: { gap: spacing.md },
   disclosure: { gap: spacing.md },
   disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
