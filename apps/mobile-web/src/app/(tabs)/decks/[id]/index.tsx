@@ -12,7 +12,7 @@ import {
 import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import {
   Archive,
   ChevronLeft,
@@ -91,7 +91,7 @@ const statusLabels = {
 export default function DeckScreen() {
   // `card`: an entry to scroll to and highlight for a moment, as from the home page's Card spotlight.
   const { id, card: spotlit } = useLocalSearchParams<{ id: string; card?: string }>();
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const inset = useToolbarInset();

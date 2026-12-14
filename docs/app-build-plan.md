@@ -21,7 +21,7 @@
 | Area | Recommendation | Why |
 | --- | --- | --- |
 | App framework | React Native with Expo and TypeScript, Expo Router for navigation. **Confirmed**, keeping [ADR-001](decisions/adr_2026-08-17_stack.md). | One codebase for iOS, iPadOS and web. The plugin's TypeScript domain code ports directly. |
-| Local storage | SQLite on device (expo-sqlite), with a typed schema and migrations. | Local first: everything works offline, as in the plugin. |
+| Local storage | SQLite on device (PowerSync's SQLite since step 6b; expo-sqlite before), with a typed schema and migrations. | Local first: everything works offline, as in the plugin. |
 | Sync and backend | Supabase (Postgres, auth, storage) with PowerSync syncing to on-device SQLite. Sync is optional. **Confirmed.** | Offline-first sync without writing a sync engine. The web app reads the same data. |
 | Accounts | No account needed for local use. Sign in with Apple, Google or an email code only to turn on sync. Other players at the table are guest profiles. **Confirmed.** See the [accounts and sync plan](accounts-and-sync-plan.md). | Matches "Local First" and keeps the first-run experience fast. Apple requires Sign in with Apple if other social sign-ins are offered. |
 | Card data | Scryfall, through a small server-side cache or proxy once there are many users; card cache stored locally on each device. | Respects Scryfall's rate limits and keeps decks working offline. |

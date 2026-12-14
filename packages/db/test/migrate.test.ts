@@ -31,7 +31,7 @@ describe('migrate', () => {
     expect(await schemaVersion(db)).toBe(0);
     expect(await migrate(db)).toBe(latestVersion);
     const tables = await db.getAllAsync<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'ps!_%' ESCAPE '!' AND name NOT LIKE 'sqlite!_%' ESCAPE '!' ORDER BY name",
       [],
     );
     expect(tables.map((table) => table.name)).toEqual([
@@ -56,7 +56,7 @@ describe('migrate', () => {
 
   it('gives every table a text id primary key, for sync later', async () => {
     await migrate(db);
-    const tables = await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table'", []);
+    const tables = await db.getAllAsync<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'ps!_%' ESCAPE '!' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'", []);
     // Settings stay on this device and never sync, so they are keyed by name instead.
     for (const { name } of tables.filter((table) => table.name !== 'app_setting')) {
       const columns = await db.getAllAsync<{ name: string; type: string; pk: number }>(`PRAGMA table_info(${name})`, []);

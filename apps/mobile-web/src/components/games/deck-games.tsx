@@ -1,7 +1,7 @@
 import { deckGameRecord, listGames } from '@cluestone/db';
 import { winRate } from '@cluestone/domain';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -24,7 +24,7 @@ const recentCount = 4;
  * ring sits to the left of the games, at any width.
  */
 export function DeckGames({ deckId, onLogGame }: { deckId: string; onLogGame: () => void }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   // The ring grows with the sidebar, from 96px up to 160px.

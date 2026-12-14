@@ -1,7 +1,7 @@
 import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -34,7 +34,7 @@ export function SeatPlayerDialog({
   onChoose: (player: SeatPlayer | null) => void;
   onClose: () => void;
 }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const colors = usePalette();
   const { data, error, reload } = useQuery(() => loadTableOptions(db), 'table-options');
   /** The player whose decks are showing; undefined while choosing the player. */

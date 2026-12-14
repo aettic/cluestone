@@ -76,9 +76,8 @@ export async function createDeck(
     created_at: at,
     updated_at: at,
   };
-  await db.execAsync('BEGIN;');
-  try {
-    await db.runAsync(
+  await db.transaction(async (tx) => {
+    await tx.runAsync(
       `INSERT INTO deck (id, profile_id, name, status, theorycrafted, bracket_level, artwork, tags, color_identity, overview, primer,
          created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -98,12 +97,8 @@ export async function createDeck(
         deck.updated_at,
       ],
     );
-    await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, 1, ?)', [ids.newId(), deck.id, at]);
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+    await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, 1, ?)', [ids.newId(), deck.id, at]);
+  });
   return deck;
 }
 
@@ -192,22 +187,17 @@ export async function updateDeck(db: SqlDatabase, deckId: string, changes: DeckC
 
 /** Deletes a deck with its revisions, entries and card notes. Games that used it keep their seats but lose the link. */
 export async function deleteDeck(db: SqlDatabase, deckId: string): Promise<void> {
-  await db.execAsync('BEGIN;');
-  try {
-    await db.runAsync(
+  await db.transaction(async (tx) => {
+    await tx.runAsync(
       'UPDATE game_seat SET deck_revision_id = NULL WHERE deck_revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)',
       [deckId],
     );
-    await db.runAsync('DELETE FROM deck_entry WHERE revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)', [deckId]);
-    await db.runAsync('DELETE FROM deck_revision WHERE deck_id = ?', [deckId]);
-    await db.runAsync('DELETE FROM deck_card_annotation WHERE deck_id = ?', [deckId]);
-    await db.runAsync('DELETE FROM deck_maybeboard_category WHERE deck_id = ?', [deckId]);
-    await db.runAsync('DELETE FROM deck WHERE id = ?', [deckId]);
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+    await tx.runAsync('DELETE FROM deck_entry WHERE revision_id IN (SELECT id FROM deck_revision WHERE deck_id = ?)', [deckId]);
+    await tx.runAsync('DELETE FROM deck_revision WHERE deck_id = ?', [deckId]);
+    await tx.runAsync('DELETE FROM deck_card_annotation WHERE deck_id = ?', [deckId]);
+    await tx.runAsync('DELETE FROM deck_maybeboard_category WHERE deck_id = ?', [deckId]);
+    await tx.runAsync('DELETE FROM deck WHERE id = ?', [deckId]);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -267,23 +257,22 @@ function onlyMaybeboard(edits: readonly EntryEdit[], entries: readonly DeckEntry
  */
 export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
   const at = timestamp(ids);
-  await db.execAsync('BEGIN;');
-  try {
-    let revision = await currentRevision(db, deckId);
+  return db.transaction(async (tx) => {
+    let revision = await currentRevision(tx, deckId);
     if (!revision) throw new Error('This deck has no revision.');
     const copies = new Map<string, string>();
-    if (!onlyMaybeboard(edits, await listEntries(db, revision.id)) && (await isRevisionPlayed(db, revision.id))) {
+    if (!onlyMaybeboard(edits, await listEntries(tx, revision.id)) && (await isRevisionPlayed(tx, revision.id))) {
       const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
-      await db.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
+      await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,
         next.deck_id,
         next.number,
         next.created_at,
       ]);
-      for (const entry of await listEntries(db, revision.id)) {
+      for (const entry of await listEntries(tx, revision.id)) {
         const id = ids.newId();
         copies.set(entry.id, id);
-        await db.runAsync(
+        await tx.runAsync(
           'INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [id, next.id, entry.printing_id, entry.quantity, entry.finish, entry.section, entry.commander],
         );
@@ -296,7 +285,7 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
         case 'add': {
           const quantity = edit.quantity ?? 1;
           if (!Number.isSafeInteger(quantity) || quantity < 1) throw new RangeError('A card needs a quantity of at least 1.');
-          await db.runAsync(
+          await tx.runAsync(
             'INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [ids.newId(), revision.id, edit.printingId, quantity, edit.finish ?? 'nonfoil', edit.section ?? 'main', edit.commander ? 1 : 0],
           );
@@ -319,7 +308,7 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
             values.push(commander ? 1 : 0);
           }
           if (columns.length) {
-            await db.runAsync(`UPDATE deck_entry SET ${columns.join(', ')} WHERE id = ? AND revision_id = ?`, [
+            await tx.runAsync(`UPDATE deck_entry SET ${columns.join(', ')} WHERE id = ? AND revision_id = ?`, [
               ...values,
               entryId(edit.entryId),
               revision.id,
@@ -328,17 +317,13 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
           break;
         }
         case 'remove':
-          await db.runAsync('DELETE FROM deck_entry WHERE id = ? AND revision_id = ?', [entryId(edit.entryId), revision.id]);
+          await tx.runAsync('DELETE FROM deck_entry WHERE id = ? AND revision_id = ?', [entryId(edit.entryId), revision.id]);
           break;
       }
     }
-    await db.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
-    await db.execAsync('COMMIT;');
+    await tx.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
     return revision;
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  });
 }
 
 /** A card in one of your decks' current lists, for the home page's Card spotlight. */

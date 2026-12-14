@@ -1,8 +1,7 @@
 import { type CustomCardStatus, deleteCustomStatus, listCustomStatuses, saveCustomStatus } from '@cluestone/db';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase , readSelfProfile } from '@/data/database';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-import { readSelfProfile } from '@/data/database';
 
 interface CustomStatuses {
   /** Your custom card statuses, by label. */
@@ -23,7 +22,7 @@ const CustomStatusesContext = createContext<CustomStatuses>({
 
 /** Your custom card statuses (color and icon), shared by every deck. */
 export function CustomStatusesProvider({ children }: { children: ReactNode }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [statuses, setStatuses] = useState<readonly CustomCardStatus[]>([]);
   const [revision, setRevision] = useState(0);
   const profileId = useCallback(async () => {

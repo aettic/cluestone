@@ -12,10 +12,9 @@ import { type CardPrintingRow, type OracleCardRow, readJsonList } from './rows';
 export async function saveCards(db: SqlDatabase, cards: readonly PrintedCard[], now: Date = new Date()): Promise<void> {
   if (cards.length === 0) return;
   const at = now.toISOString();
-  await db.execAsync('BEGIN;');
-  try {
+  await db.transaction(async (tx) => {
     for (const card of cards) {
-      await db.runAsync(
+      await tx.runAsync(
         `INSERT INTO oracle_card (id, name, type_line, mana_cost, oracle_text, mana_value, colors, color_identity, commander_legality,
            game_changer, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -37,7 +36,7 @@ export async function saveCards(db: SqlDatabase, cards: readonly PrintedCard[], 
           at,
         ],
       );
-      await db.runAsync(
+      await tx.runAsync(
         `INSERT INTO card_printing (id, oracle_id, set_code, set_name, collector_number, language, finishes, image_uris, art_crop, artist,
            promo_types, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -61,11 +60,7 @@ export async function saveCards(db: SqlDatabase, cards: readonly PrintedCard[], 
         ],
       );
     }
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  });
 }
 
 type CardRow = CardPrintingRow &

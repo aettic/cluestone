@@ -2,7 +2,7 @@ import { type GameSummary, listGames } from '@cluestone/db';
 import { gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -20,7 +20,7 @@ import { usePalette } from '@/theme/use-palette';
  * without it.
  */
 export default function GamesScreen() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const { data, error } = useQuery(async () => {

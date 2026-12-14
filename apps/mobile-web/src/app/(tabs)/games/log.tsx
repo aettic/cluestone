@@ -2,7 +2,7 @@ import { type SeatPlayer, logGame, today } from '@cluestone/db';
 import { type GameEnding, seatCounts } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -38,7 +38,7 @@ function describePlayer(options: TableOptions | undefined, player: SeatPlayer | 
  */
 export default function LogGameScreen() {
   const { deck } = useLocalSearchParams<{ deck?: string }>();
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const { data: options, reload } = useQuery(() => loadTableOptions(db), 'table-options');

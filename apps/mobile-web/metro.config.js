@@ -18,4 +18,20 @@ config.server.enhanceMiddleware = (middleware) => {
   };
 };
 
+// PowerSync: the browser uses @powersync/web and the iPhone and iPad use
+// @powersync/react-native, each in its own open-powersync file. Expo drops the
+// "react-native" export condition on the web, so the web package's build for
+// React Native Web is picked with its own condition, and each platform skips the
+// other's package.
+config.resolver.unstable_conditionsByPlatform = {
+  ...config.resolver.unstable_conditionsByPlatform,
+  web: [...(config.resolver.unstable_conditionsByPlatform?.web ?? []), 'react-native-web'],
+};
+const resolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const skip = platform === 'web' ? '@powersync/react-native' : '@powersync/web';
+  if (moduleName === skip) return { type: 'empty' };
+  return (resolveRequest ?? context.resolveRequest)(context, moduleName, platform);
+};
+
 module.exports = config;

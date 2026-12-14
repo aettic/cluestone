@@ -1,7 +1,7 @@
 import { type PluginImportReport, importPluginGames } from '@cluestone/db';
 import { type PluginGamesResult, type VaultFile, readPluginGames } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 
@@ -40,7 +40,7 @@ const describeList = (items: readonly string[]) => items.join(', ');
  * plugin import later.
  */
 export function ObsidianGamesImport() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [found, setFound] = useState<PluginGamesResult & { files: number }>();
   const [report, setReport] = useState<PluginImportReport>();
   const [problem, setProblem] = useState<string>();

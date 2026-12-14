@@ -50,13 +50,44 @@ This starts the Expo development server and opens the app in your browser at htt
 
 ## Run it on your iPhone or iPad
 
-1. Install **Expo Go** from the App Store.
-2. Run `npm start` (instead of `npm run web`). Terminal shows a QR code.
-3. Point the iPhone camera at the QR code and open it in Expo Go. The phone and the Mac must be on the same Wi-Fi.
+Cluestone's database (PowerSync) needs native code that Expo Go doesn't include, so on the iPhone and iPad you use a **development build**: your own private copy of the Cluestone app, installed only on your devices. It works like Expo Go did. Start the development server on the Mac, open the app, and it loads the latest code and reloads when you save.
 
-Expo Go is for development only. Installing Cluestone as a real app (TestFlight, then the App Store) uses EAS Build with your Apple Developer account; that is set up at the end of the tracker milestone.
+### Set up the development build (once)
 
-To use the iOS Simulator on the Mac instead, install Xcode from the Mac App Store and run `npm run ios`.
+You need your Apple Developer account and a free [Expo account](https://expo.dev/signup). Run everything from the `cluestone` folder unless a step says otherwise.
+
+1. **Install EAS**, Expo's build tool:
+   ```bash
+   npm install --global eas-cli
+   ```
+2. **Sign in and connect the project to your Expo account:**
+   ```bash
+   cd apps/mobile-web
+   eas login
+   eas init
+   ```
+   `eas init` asks to create a project called Cluestone; say yes. It adds a project id to `app.json`. Commit that change (or paste `git diff app.json` to Claude to add it), so future builds use the same project.
+3. **Register your iPhone and iPad.** Run:
+   ```bash
+   eas device:create
+   ```
+   Choose *Website*, sign in with your Apple account when asked, and open the link or QR code it shows on each device. Safari downloads a small profile: open **Settings**, tap **Profile Downloaded** near the top, and install it. Do this once per device.
+4. **Turn on Developer Mode** on each device: **Settings › Privacy & Security › Developer Mode**, switch it on, and let the device restart. (The option appears once the device has a development build to run, so you may do this after step 6.)
+5. **Build the app** in Expo's cloud:
+   ```bash
+   eas build --profile development --platform ios
+   ```
+   The first time, EAS asks to sign in to your Apple account and to create the certificates it needs. Answer yes to each and let it manage them. The build takes about 15 to 20 minutes; the Terminal shows a link to follow it.
+6. **Install it.** When the build finishes, open the link or scan the QR code it shows with each device's camera, and tap **Install**. A Cluestone app with a development label appears on the home screen.
+
+You only build again when a pull request says it adds or updates native code (for example a new library that talks to the iPhone directly). Everyday code changes just reload.
+
+### Every day
+
+1. Run `npm start` on the Mac. The iPhone and the Mac must be on the same Wi-Fi.
+2. Open the Cluestone development app. It lists the Mac's development server; tap it (or scan the QR code Terminal shows with the camera).
+
+Installing Cluestone as a real app (TestFlight, then the App Store) uses the same EAS setup with a production build; that comes with the release milestone.
 
 ## Check your work
 
@@ -77,7 +108,7 @@ To keep the unit tests running while you edit, run `npm run test:watch --workspa
 
 ## How the database works
 
-Everything is stored on the device in SQLite (with `expo-sqlite`; in the browser it runs as WebAssembly and is kept in the browser's storage). When the app opens it runs any new **migrations**, which are numbered steps in `packages/db/src/migrations.ts` that create or change tables. The database remembers the last step it ran.
+Everything is stored on the device in SQLite, through PowerSync's database (OP-SQLite on iPhone and iPad; in the browser it runs as WebAssembly in a background worker and is kept in the browser's storage). Sync is off until you sign in, so nothing leaves the device. `packages/db` doesn't talk to PowerSync directly: `fromPowerSync` gives it the same few calls the tests use with Node's own SQLite, and `npm run test:powersync --workspace packages/db` runs all of its tests on PowerSync's database too. When the app opens it runs any new **migrations**, which are numbered steps in `packages/db/src/migrations.ts` that create or change tables. The database remembers the last step it ran.
 
 To change the database, add a new migration at the end of that list. Never edit one that has already been released, because devices that already ran it will not run it again.
 
@@ -185,4 +216,6 @@ The local test server in `apps/mobile-web/scripts/serve-web.mjs` shows the setup
 * **`npx supabase db push` says "failed to connect" to `127.0.0.1`:** add `--remote`, so it goes to your Supabase project instead of a local copy.
 * **`npx supabase db push --remote` says the password is wrong:** use the database password from step 1 of "Set up the sync server", not your Supabase account password. You can reset it under Project Settings › Database.
 * **PowerSync's Test Connection fails:** check the username is `powersync_role` (not `postgres`) and that the password is the one from section 3.
-* **Expo Go says the project is incompatible:** update Expo Go from the App Store; it supports the latest Expo SDK (this project uses SDK 58).
+* **The web app says it can't load `/@powersync/worker.js`:** run `npm install` again; it copies PowerSync's worker files into `apps/mobile-web/public/@powersync`.
+* **The development app can't find the Mac:** check both are on the same Wi-Fi and `npm start` is running, then type the address Terminal shows (like `http://192.168.1.20:8081`) into the app's *Enter URL manually*.
+* **The development app crashes right after a pull request:** that pull request probably added native code. Build again (`eas build --profile development --platform ios` in `apps/mobile-web`) and install the new build.

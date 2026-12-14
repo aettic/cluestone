@@ -1,5 +1,5 @@
 import { readSetting, writeSetting } from '@cluestone/db';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useEffect, useRef, useState } from 'react';
 import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
 
@@ -20,7 +20,7 @@ function maxWidthFor(windowWidth: number): number {
  * the width, a setter for while dragging, and one that also saves it.
  */
 export function useSidebarWidth(windowWidth: number): [number, (width: number) => void, (width: number) => void] {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [width, setWidth] = useState(defaultSidebarWidth);
   useEffect(() => {
     readSetting(db, widthKey, defaultSidebarWidth).then(setWidth, () => {});

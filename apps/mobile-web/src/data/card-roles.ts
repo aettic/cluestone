@@ -1,7 +1,7 @@
 import { loadRoleLists, saveRoleLists } from '@cluestone/db';
 import { CardRoleIndex, type CardRoleLists, cardRoles } from '@cluestone/domain';
-import { useSQLiteContext } from 'expo-sqlite';
-import type { SQLiteDatabase } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
+import type { SqlDatabase } from '@cluestone/db';
 import { useEffect, useState } from 'react';
 
 import { scryfall } from '@/data/scryfall';
@@ -16,7 +16,7 @@ function toIndex(lists: Record<string, string[]>): CardRoleIndex | undefined {
   return new CardRoleIndex(lists as unknown as CardRoleLists);
 }
 
-async function download(db: SQLiteDatabase): Promise<CardRoleIndex | undefined> {
+async function download(db: SqlDatabase): Promise<CardRoleIndex | undefined> {
   const lists: Record<string, string[]> = {};
   for (const { id } of cardRoles) {
     const names = await scryfall.cardNamesWithRole(id);
@@ -33,7 +33,7 @@ async function download(db: SQLiteDatabase): Promise<CardRoleIndex | undefined> 
  * background (about a minute, once a month) and replace them.
  */
 export function useCardRoleIndex(): CardRoleIndex | undefined {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [index, setIndex] = useState<CardRoleIndex>();
   useEffect(() => {
     let active = true;

@@ -55,19 +55,14 @@ export async function createFriend(db: SqlDatabase, name: string, ids: Ids): Pro
 export async function deleteFriend(db: SqlDatabase, id: string) {
   const played = await db.getFirstAsync<{ games: number }>('SELECT count(*) AS games FROM game_seat WHERE profile_id = ?', [id]);
   if (played && played.games > 0) throw new Error('This friend played in saved games, so they stay for the game history.');
-  await db.execAsync('BEGIN');
-  try {
-    await db.runAsync(
+  await db.transaction(async (tx) => {
+    await tx.runAsync(
       'UPDATE game_seat SET opponent_deck_id = NULL WHERE opponent_deck_id IN (SELECT id FROM opponent_deck WHERE guest_profile_id = ?)',
       [id],
     );
-    await db.runAsync('DELETE FROM opponent_deck WHERE guest_profile_id = ?', [id]);
-    await db.runAsync("DELETE FROM profile WHERE id = ? AND kind = 'guest'", [id]);
-    await db.execAsync('COMMIT');
-  } catch (error) {
-    await db.execAsync('ROLLBACK');
-    throw error;
-  }
+    await tx.runAsync('DELETE FROM opponent_deck WHERE guest_profile_id = ?', [id]);
+    await tx.runAsync("DELETE FROM profile WHERE id = ? AND kind = 'guest'", [id]);
+  });
 }
 
 /** Every friend's decks, by deck name. */

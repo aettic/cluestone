@@ -2,7 +2,7 @@ import { type SpotlightEntry, getCards, listSpotlightCards } from '@cluestone/db
 import { type PrintedCard, pickSpotlight } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { ExternalLink, Shuffle } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -20,7 +20,7 @@ import { usePalette } from '@/theme/use-palette';
  * Basic lands and staples are left out (isSpotlightCard).
  */
 export function CardSpotlight() {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const profileId = useSelfProfileId();

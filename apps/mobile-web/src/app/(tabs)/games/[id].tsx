@@ -2,7 +2,7 @@ import { type GameSeatDetail, deleteGame, getGame, setGameSeat, setSeatJournal, 
 import type { GameEnding } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -31,7 +31,7 @@ const message = (reason: unknown) => (reason instanceof Error ? reason.message :
  */
 export default function GameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const { data: game, error, reload } = useQuery(() => getGame(db, id), id);

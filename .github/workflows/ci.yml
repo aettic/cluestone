@@ -29,6 +29,8 @@ jobs:
         run: npm run lint
       - name: Unit tests (domain and db packages)
         run: npm test
+      - name: Database tests on PowerSync's SQLite
+        run: npm run test:powersync --workspace packages/db
       - name: Build the web app
         run: npm run build:web
       - name: Install Chromium for the smoke tests

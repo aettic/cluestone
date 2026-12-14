@@ -1,10 +1,9 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { Suspense } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 
-import { databaseName, initDatabase } from '@/data/database';
+import { DatabaseProvider } from '@/data/database';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { hoverCss } from '@/components/hover';
@@ -49,13 +48,13 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={theme}>
       <Suspense fallback={<Loading background={colors.background} />}>
-        <SQLiteProvider databaseName={databaseName} onInit={initDatabase} useSuspense>
+        <DatabaseProvider>
           <AppSettingsProvider>
             <CustomStatusesProvider>
               <Stack screenOptions={{ headerShown: false }} />
             </CustomStatusesProvider>
           </AppSettingsProvider>
-        </SQLiteProvider>
+        </DatabaseProvider>
       </Suspense>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
     </ThemeProvider>

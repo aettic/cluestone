@@ -20,7 +20,7 @@ import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJourn
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useFocusEffect, useIsFocused } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
+import { useDatabase } from '@/data/database';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
@@ -104,7 +104,7 @@ function Tracker({
   startOver: (game: TrackerGame, options?: { keepSeats?: boolean }) => void;
   withGame: (task: (id: string) => Promise<void>) => Promise<void>;
 }) {
-  const db = useSQLiteContext();
+  const db = useDatabase();
   const [panel, setPanel] = useState<Panel>();
   // Each seat's player and deck, from the game's record.
   const [seats, setSeats] = useState<GameSeatDetail[]>([]);

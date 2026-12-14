@@ -89,17 +89,12 @@ export async function loadRoleLists(db: SqlDatabase): Promise<{ lists: Record<st
 }
 
 export async function saveRoleLists(db: SqlDatabase, lists: Record<string, readonly string[]>, now: string): Promise<void> {
-  await db.execAsync('BEGIN');
-  try {
+  await db.transaction(async (tx) => {
     for (const [role, names] of Object.entries(lists)) {
-      await db.runAsync(
+      await tx.runAsync(
         'INSERT INTO card_role_list (id, names, updated_at) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET names = excluded.names, updated_at = excluded.updated_at',
         [role, JSON.stringify(names), now],
       );
     }
-    await db.execAsync('COMMIT');
-  } catch (error) {
-    await db.execAsync('ROLLBACK');
-    throw error;
-  }
+  });
 }

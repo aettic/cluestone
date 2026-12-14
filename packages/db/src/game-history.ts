@@ -283,9 +283,8 @@ export async function logGame(db: SqlDatabase, game: LoggedGame, ids: { newId: (
   const id = ids.newId();
   const now = (ids.now?.() ?? new Date()).toISOString();
   const { status, winner } = endingColumns(game.ending);
-  await db.execAsync('BEGIN;');
-  try {
-    await db.runAsync(
+  await db.transaction(async (tx) => {
+    await tx.runAsync(
       `INSERT INTO game (id, played_on, started_at, ended_at, status, winner_seat, starting_life, sync_commander_damage, starting_seat,
          live_state, seat_count, created_at, updated_at)
        VALUES (?, ?, NULL, ?, ?, ?, 40, 1, 0, NULL, ?, ?, ?)`,
@@ -294,15 +293,11 @@ export async function logGame(db: SqlDatabase, game: LoggedGame, ids: { newId: (
     for (let seat = 0; seat < game.seatCount; seat++) {
       const player = game.seats[seat];
       if (!player) continue;
-      await setGameSeat(db, id, seat, player, ids.newId);
+      await setGameSeat(tx, id, seat, player, ids.newId);
       const journal = game.journals?.[seat];
-      if (journal) await setSeatJournal(db, id, seat, journal);
+      if (journal) await setSeatJournal(tx, id, seat, journal);
     }
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  });
   return id;
 }
 
@@ -324,16 +319,11 @@ export async function updateGame(
 
 /** Deletes a game with its seats, journals and replay. */
 export async function deleteGame(db: SqlDatabase, id: string): Promise<void> {
-  await db.execAsync('BEGIN;');
-  try {
-    await db.runAsync('DELETE FROM game_snapshot WHERE game_id = ?', [id]);
-    await db.runAsync('DELETE FROM game_seat WHERE game_id = ?', [id]);
-    await db.runAsync('DELETE FROM game WHERE id = ?', [id]);
-    await db.execAsync('COMMIT;');
-  } catch (error) {
-    await db.execAsync('ROLLBACK;');
-    throw error;
-  }
+  await db.transaction(async (tx) => {
+    await tx.runAsync('DELETE FROM game_snapshot WHERE game_id = ?', [id]);
+    await tx.runAsync('DELETE FROM game_seat WHERE game_id = ?', [id]);
+    await tx.runAsync('DELETE FROM game WHERE id = ?', [id]);
+  });
 }
 
 /** A deck's record overall and for each revision that was played. */
