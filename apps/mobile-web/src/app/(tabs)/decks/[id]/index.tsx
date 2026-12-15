@@ -118,6 +118,11 @@ export default function DeckScreen() {
   const count = mainCount(deckCards);
   const roleIndex = useCardRoleIndex();
   const roleLabels = useMemo(() => roleDefinitions(deckCards), [deckCards]);
+  // Every card in the list, deck and maybeboard, for linking the names in a card's note.
+  const noteCards = useMemo(
+    () => entries.flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : [])),
+    [entries],
+  );
   const customStatuses = useMemo(() => [...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))], [entries]);
   const warnings = useMemo(() => {
     const found = commanderWarnings(deckCards);
@@ -488,6 +493,8 @@ export default function DeckScreen() {
 
       {opened && (
         <CardDialog
+          // A fresh dialog for each card, so following a link in a note starts that card's own note.
+          key={opened.id}
           entry={opened}
           warning={warnings.get(opened.id)}
           labels={
@@ -506,6 +513,8 @@ export default function DeckScreen() {
                     roleIndex={roleIndex}
                     roleLabels={roleLabels}
                     customStatuses={customStatuses}
+                    noteCards={noteCards.filter((card) => card.key !== opened.id)}
+                    onOpenCard={setOpenEntry}
                     onChange={async (changes) => {
                       if (!opened.card) return;
                       await annotateCard(db, id, opened.card.oracleId, changes);
