@@ -154,7 +154,8 @@ export function LabelCounts({ counts }: { counts: readonly { label: string; coun
 const styles = StyleSheet.create({
   labels: { gap: 8 },
   statusGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statusItem: { flexGrow: 1, flexBasis: '45%' },
+  // Two to a row at most, so the labels have room (a percentage width, which iOS honors where flexBasis wasn't).
+  statusItem: { flexGrow: 1, width: '46%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     paddingHorizontal: 12,

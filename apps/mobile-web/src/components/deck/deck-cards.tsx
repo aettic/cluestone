@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
+import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
 import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
@@ -287,7 +288,10 @@ function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps[
 
 export function CardImage({ entry, width }: { entry: ListEntry; width: number }) {
   const colors = usePalette();
-  const image = entry.card?.images[0]?.normal ?? entry.card?.images[0]?.small;
+  const faces = entry.card?.images ?? [];
+  // A double-faced card (a transforming or modal card) has a flip button to show its back.
+  const { face, flip, style: turning } = useCardFlip(faces.length);
+  const image = faces[face]?.normal ?? faces[face]?.small;
   const size = {
     width,
     height: (width * 680) / 488,
@@ -299,15 +303,18 @@ export function CardImage({ entry, width }: { entry: ListEntry; width: number })
   // so a card can't be dragged out of the page and macOS Live Text doesn't pick
   // up its words. Taps still reach the card's button around it.
   return image ? (
-    <View style={[size, styles.noSelect]}>
-      <Image
-        source={{ uri: image }}
-        style={[size, styles.passThrough]}
-        contentFit="cover"
-        cachePolicy="disk"
-        accessibilityIgnoresInvertColors
-      />
-      <FoilShine finish={entry.finish} radius={size.borderRadius} />
+    <View style={{ width: size.width, height: size.height }}>
+      <Animated.View style={[size, styles.noSelect, turning]}>
+        <Image
+          source={{ uri: image }}
+          style={[size, styles.passThrough]}
+          contentFit="cover"
+          cachePolicy="disk"
+          accessibilityIgnoresInvertColors
+        />
+        <FoilShine finish={entry.finish} radius={size.borderRadius} />
+      </Animated.View>
+      {faces.length > 1 && <FlipButton cardWidth={width} onFlip={flip} />}
     </View>
   ) : (
     <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
@@ -551,13 +558,15 @@ const styles = StyleSheet.create({
     default: {},
   }),
   gridCardHovered: { transform: [{ scale: 1.06 }], zIndex: 1 },
-  tabs: { position: 'absolute', left: -5, bottom: 10, gap: 5 },
+  // Apart by more than the fold's height, so one tab's fold doesn't sit on the tab above.
+  tabs: { position: 'absolute', left: -5, bottom: 10, gap: 10 },
   tab: {
     width: 30,
     height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopLeftRadius: 2,
+    // Square at the top left, where the fold meets it, so the fold reads as part of the ribbon.
+    borderTopLeftRadius: 0,
     borderBottomLeftRadius: 2,
     borderTopRightRadius: 8,
     borderBottomRightRadius: 8,

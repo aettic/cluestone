@@ -3,8 +3,6 @@ import { type Finish, type PrintedCard, canBeCommander, gameChangerStatus } from
 import { Image } from 'expo-image';
 import {
   ArrowRightLeft,
-  ChevronLeft,
-  ChevronRight,
   FolderInput,
   Images,
   type LucideIcon,
@@ -16,11 +14,12 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
+import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -44,10 +43,13 @@ export function CardDialog({
   labels,
   onEdit,
   onChooseCategory,
+  primary,
   onClose,
 }: {
   entry: ListEntry;
   warning?: string;
+  /** For one of a deck's two commanders: whether it's the primary one, shown in front. */
+  primary?: PrimaryCommander;
   /** The card's status switches or its roles, as the dialog asks for them. */
   labels?: (show: 'statuses' | 'roles') => ReactNode;
   /** Applies edits to the deck; a new printing comes with the card to cache. */
@@ -59,19 +61,21 @@ export function CardDialog({
   const colors = usePalette();
   const { width } = useWindowDimensions();
   const [editingCard, setEditingCard] = useState(false);
-  const [face, setFace] = useState(0);
   const [hint, setHint] = useState<string>();
   const card = entry.card;
   const edit = (changes: Extract<EntryEdit, { kind: 'update' }>['changes']) => onEdit([{ kind: 'update', entryId: entry.id, changes }]);
   const name = card?.name ?? 'Card';
 
+  const faces = card?.images ?? [];
+  const { face, flip, style: turning } = useCardFlip(faces.length);
+  const [cardWidth, setCardWidth] = useState(0);
+
   if (editingCard && card) {
-    return <EditCard entry={entry} card={card} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
+    return <EditCard entry={entry} card={card} primary={primary} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
   }
 
   const wide = width >= 760;
-  const faces = card?.images ?? [];
-  const image = faces[Math.min(face, faces.length - 1)]?.normal;
+  const image = faces[face]?.normal;
   const actions: {
     label: string;
     Icon: LucideIcon;
@@ -106,24 +110,21 @@ export function CardDialog({
       <View style={[styles.layout, wide && styles.layoutWide]}>
         <View style={[styles.imageColumn, wide && styles.imageColumnWide]}>
           {image ? (
-            <View style={styles.card}>
-              <Image
-                source={{ uri: image }}
-                style={[StyleSheet.absoluteFill, styles.noSelect]}
-                contentFit="contain"
-                cachePolicy="disk"
-                accessibilityLabel={`${name} card image`}
-              />
-              <FoilShine finish={entry.finish} radius={22} />
+            <View style={styles.cardFrame} onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}>
+              <Animated.View style={[styles.card, turning]}>
+                <Image
+                  source={{ uri: image }}
+                  style={[StyleSheet.absoluteFill, styles.noSelect]}
+                  contentFit="contain"
+                  cachePolicy="disk"
+                  accessibilityLabel={`${name} card image${faces.length > 1 ? (face === 0 ? ', front face' : ', back face') : ''}`}
+                />
+                <FoilShine finish={entry.finish} radius={22} />
+              </Animated.View>
+              {faces.length > 1 && <FlipButton cardWidth={cardWidth} onFlip={flip} />}
             </View>
           ) : (
             <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
-          )}
-          {faces.length > 1 && (
-            <View style={styles.flip}>
-              <RoundButton label="Front face" Icon={ChevronLeft} disabled={face === 0} onPress={() => setFace(face - 1)} />
-              <RoundButton label="Back face" Icon={ChevronRight} disabled={face >= faces.length - 1} onPress={() => setFace(face + 1)} />
-            </View>
           )}
         </View>
 
@@ -180,14 +181,21 @@ export function CardDialog({
  * Edit card: which printing, how many copies, which finish and whether it's a
  * commander. Nothing changes until Save changes.
  */
+export interface PrimaryCommander {
+  value: boolean;
+  onChange: (primary: boolean) => Promise<void>;
+}
+
 function EditCard({
   entry,
   card,
+  primary,
   onEdit,
   onClose,
 }: {
   entry: ListEntry;
   card: PrintedCard;
+  primary?: PrimaryCommander;
   onEdit: (edits: EntryEdit[], printing?: PrintedCard) => Promise<void>;
   onClose: () => void;
 }) {
@@ -197,6 +205,7 @@ function EditCard({
   const [quantity, setQuantity] = useState(entry.quantity);
   const [finish, setFinish] = useState<Finish>(entry.finish);
   const [commander, setCommander] = useState(entry.commander === 1);
+  const [isPrimary, setIsPrimary] = useState(primary?.value ?? false);
   const [choosing, setChoosing] = useState(false);
   const [saving, setSaving] = useState(false);
   const canCommand = entry.section === 'main' && (entry.commander === 1 || canBeCommander(card));
@@ -233,6 +242,7 @@ function EditCard({
       ],
       changed ? printing : undefined,
     );
+    if (primary && commander && isPrimary !== primary.value) await primary.onChange(isPrimary);
     onClose();
   };
 
@@ -281,6 +291,12 @@ function EditCard({
           {canCommand && (
             <Field label="Commander">
               <Switch accessibilityLabel="Commander" value={commander} onValueChange={setCommander} />
+            </Field>
+          )}
+          {/* Only with two commanders: which one shows in front on the deck page. */}
+          {primary && commander && (
+            <Field label="Primary commander">
+              <Switch accessibilityLabel="Primary commander" value={isPrimary} onValueChange={setIsPrimary} />
             </Field>
           )}
           <View style={styles.saveRow}>
@@ -440,9 +456,9 @@ const styles = StyleSheet.create({
   // On the web the card stays in view while the details scroll past it.
   imageColumnWide: { width: '40%', ...(Platform.OS === 'web' ? { position: 'sticky' as 'relative', top: 0 } : {}) },
   // Rounded to the card's own corners, so the white corners of the photo are clipped.
+  cardFrame: { width: '100%' },
   card: { width: '100%', aspectRatio: 488 / 680, borderRadius: 22, overflow: 'hidden' },
   noSelect: { userSelect: 'none', pointerEvents: 'none' },
-  flip: { flexDirection: 'row', gap: spacing.sm },
   details: { flex: 1, gap: spacing.md, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   name: { flex: 1, fontSize: 26, fontWeight: '700' },
