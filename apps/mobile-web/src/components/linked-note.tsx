@@ -18,6 +18,9 @@ export interface NoteCard extends MentionableCard {
  * (web) to see it. Tap anywhere else, or the pencil, to edit; while editing it's a plain
  * text box, and names link again once you're done. The saved note is the plain text.
  *
+ * While editing, the box grows with its text, and on the web its corner can be dragged to
+ * make it taller.
+ *
  * `saveDelay` saves that long after the last keystroke too; it always saves when the box
  * loses focus and when the note goes away (a dialog closing, say).
  */
@@ -46,6 +49,8 @@ export function LinkedNote({
   const [text, setText] = useState(value);
   const [editing, setEditing] = useState(autoFocus ?? false);
   const [hovered, setHovered] = useState<Hovered>();
+  // While editing, the box grows to fit what's in it (up to a limit, then it scrolls).
+  const [contentHeight, setContentHeight] = useState(0);
   const saved = useRef(value);
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef({ text, onSave });
@@ -77,12 +82,18 @@ export function LinkedNote({
           clearTimeout(pending.current);
           if (saveDelay !== undefined) pending.current = setTimeout(save, saveDelay);
         }}
+        onContentSizeChange={(event) => setContentHeight(event.nativeEvent.contentSize.height)}
         onFocus={() => setEditing(true)}
         onBlur={() => {
           save();
           setEditing(false);
         }}
-        style={[boxStyle, styles.input]}
+        // The web reports the box's whole scroll height, padding included; iOS reports the text's.
+        style={[
+          boxStyle,
+          styles.input,
+          { minHeight: Math.min(maxGrow, Math.max(minHeight, contentHeight + (Platform.OS === 'web' ? 2 : verticalPadding * 2 + 2))) },
+        ]}
       />
     );
   }
@@ -124,16 +135,27 @@ export function LinkedNote({
   );
 }
 
+const minHeight = 88;
+/** The tallest the box grows to fit its text before it scrolls instead. */
+const maxGrow = 640;
+const verticalPadding = 10;
+
 const styles = StyleSheet.create({
   box: {
-    minHeight: 88,
+    minHeight,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: verticalPadding,
     paddingRight: 34,
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  input: { fontSize: 15, lineHeight: 21, textAlignVertical: 'top' },
+  input: {
+    fontSize: 15,
+    lineHeight: 21,
+    textAlignVertical: 'top',
+    // On the web the corner can also be dragged to make the box taller.
+    ...(Platform.OS === 'web' ? ({ resize: 'vertical' } as object) : {}),
+  },
   text: { fontSize: 15, lineHeight: 21 },
   link: { fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' },
   pencil: { position: 'absolute', top: spacing.sm, right: spacing.sm },
