@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
-import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
+import { type CardTurn, CardWithButtons } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
 import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
@@ -286,11 +286,11 @@ function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps[
   };
 }
 
-export function CardImage({ entry, width }: { entry: ListEntry; width: number }) {
+export function CardImage({ entry, width, turn }: { entry: ListEntry; width: number; turn?: CardTurn }) {
   const colors = usePalette();
   const faces = entry.card?.images ?? [];
-  // A double-faced card (a transforming or modal card) has a flip button to show its back.
-  const { face, flip, style: turning } = useCardFlip(faces.length);
+  // A double-faced card shows the face its flip button (CardWithButtons) chose.
+  const face = Math.min(turn?.face ?? 0, Math.max(0, faces.length - 1));
   const image = faces[face]?.normal ?? faces[face]?.small;
   const size = {
     width,
@@ -303,19 +303,16 @@ export function CardImage({ entry, width }: { entry: ListEntry; width: number })
   // so a card can't be dragged out of the page and macOS Live Text doesn't pick
   // up its words. Taps still reach the card's button around it.
   return image ? (
-    <View style={{ width: size.width, height: size.height }}>
-      <Animated.View style={[size, styles.noSelect, turning]}>
-        <Image
-          source={{ uri: image }}
-          style={[size, styles.passThrough]}
-          contentFit="cover"
-          cachePolicy="disk"
-          accessibilityIgnoresInvertColors
-        />
-        <FoilShine finish={entry.finish} radius={size.borderRadius} />
-      </Animated.View>
-      {faces.length > 1 && <FlipButton cardWidth={width} onFlip={flip} />}
-    </View>
+    <Animated.View style={[size, styles.noSelect, turn?.turning]}>
+      <Image
+        source={{ uri: image }}
+        style={[size, styles.passThrough]}
+        contentFit="cover"
+        cachePolicy="disk"
+        accessibilityIgnoresInvertColors
+      />
+      <FoilShine finish={entry.finish} radius={size.borderRadius} />
+    </Animated.View>
   ) : (
     <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
       <Text numberOfLines={2} style={[styles.placeholderText, { color: colors.text }]}>
@@ -371,23 +368,27 @@ function DeckStacks({ groups, cardWidth, onHover, selected, highlighted, moving,
           {group.entries.map((entry, index) => {
             const last = index === group.entries.length - 1;
             return (
-              <Pressable
+              <CardWithButtons
                 key={entry.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                {...pressProps(entry, press)}
-                {...hoverProps(entry, 'image', onHover)}
-                {...moveCardData}
-                style={{
-                  marginBottom: last ? 0 : height * stripShare - height,
-                }}>
-                <CardImage entry={entry} width={cardWidth} />
-                <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} beside={!!moving} />
-                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
-                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
-                {handleFor(entry, moving)}
-              </Pressable>
+                entry={entry}
+                width={cardWidth}
+                style={{ marginBottom: last ? 0 : height * stripShare - height }}
+                extra={handleFor(entry, moving)}>
+                {(turn) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                    {...pressProps(entry, press)}
+                    {...hoverProps(entry, 'image', onHover)}
+                    {...moveCardData}>
+                    <CardImage entry={entry} width={cardWidth} turn={turn} />
+                    <StatusTabs entry={entry} />
+                    <Badge quantity={entry.quantity} beside={!!moving} />
+                    {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                    {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                  </Pressable>
+                )}
+              </CardWithButtons>
             );
           })}
         </DropZone>
@@ -404,25 +405,23 @@ function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, .
           <GroupHeader group={group} moving={moving} />
           <View style={[styles.grid, { gap: cardGap }]}>
             {group.entries.map((entry) => (
-              <Pressable
-                key={entry.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                {...pressProps(entry, press)}
-                {...hoverProps(entry, 'image', onHover)}
-                {...moveCardData}
-                style={(state) => [
-                  styles.gridCard,
-                  (state as { hovered?: boolean }).hovered && styles.gridCardHovered,
-                  state.pressed && styles.pressed,
-                ]}>
-                <CardImage entry={entry} width={cardWidth} />
-                <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} beside={!!moving} />
-                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
-                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
-                {handleFor(entry, moving)}
-              </Pressable>
+              <CardWithButtons key={entry.id} entry={entry} width={cardWidth} hoverGrow extra={handleFor(entry, moving)}>
+                {(turn) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                    {...pressProps(entry, press)}
+                    {...hoverProps(entry, 'image', onHover)}
+                    {...moveCardData}
+                    style={({ pressed }) => pressed && styles.pressed}>
+                    <CardImage entry={entry} width={cardWidth} turn={turn} />
+                    <StatusTabs entry={entry} />
+                    <Badge quantity={entry.quantity} beside={!!moving} />
+                    {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                    {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                  </Pressable>
+                )}
+              </CardWithButtons>
             ))}
           </View>
         </DropZone>
@@ -552,12 +551,6 @@ const styles = StyleSheet.create({
   badgeBeside: { right: 46 },
   badgeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.8 },
-  // Grid cards grow a little in place while hovered (web), easing in and out.
-  gridCard: Platform.select({
-    web: { transitionProperty: 'transform', transitionDuration: '150ms', transitionTimingFunction: 'ease-out' } as object,
-    default: {},
-  }),
-  gridCardHovered: { transform: [{ scale: 1.06 }], zIndex: 1 },
   // Apart by more than the fold's height, so one tab's fold doesn't sit on the tab above.
   tabs: { position: 'absolute', left: -5, bottom: 10, gap: 10 },
   tab: {

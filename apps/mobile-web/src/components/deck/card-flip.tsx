@@ -1,6 +1,8 @@
 import { CaretsToAxisDashedVertical } from 'lucide-react-native';
-import { useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+
+import type { ListEntry } from '@/data/deck-list';
 
 /** Half a turn: the card turns edge-on, swaps faces, then turns back, as in the plugin. */
 const halfTurn = 120;
@@ -56,7 +58,61 @@ export function FlipButton({ cardWidth, onFlip }: { cardWidth: number; onFlip: (
   );
 }
 
+/** Which face shows and how it's turning: for CardImage. */
+export interface CardTurn {
+  face: number;
+  turning: object;
+}
+
+/**
+ * A card with its own buttons beside it rather than inside it: the card's button (made by
+ * `children`, which gets the face to show) and, on top, the flip button for a double-faced
+ * card plus any `extra` (the maybeboard's move handle). A button can't hold another button
+ * on the web, so they're siblings here. With `hoverGrow`, the whole card grows a little
+ * under the pointer (web), buttons and all.
+ */
+export function CardWithButtons({
+  entry,
+  width,
+  style,
+  hoverGrow,
+  extra,
+  showFlip = true,
+  children,
+}: {
+  entry: ListEntry;
+  /** Off for a card mostly hidden behind another (the commander stack's back card). */
+  showFlip?: boolean;
+  width: number;
+  style?: ViewStyle;
+  hoverGrow?: boolean;
+  extra?: ReactNode;
+  children: (turn: CardTurn) => ReactNode;
+}) {
+  const faces = entry.card?.images.length ?? 0;
+  const { face, flip, style: turning } = useCardFlip(faces);
+  return (
+    <View style={[style, hoverGrow && styles.grow]} {...(hoverGrow ? growData : {})}>
+      {children({ face, turning })}
+      {showFlip && faces > 1 && <FlipButton cardWidth={width} onFlip={flip} />}
+      {extra}
+    </View>
+  );
+}
+
+const growData = { dataSet: { cardGrow: 'on' } } as object;
+
+/** The hover growth for CardWithButtons (web only, src/app/_layout.tsx). */
+export const cardGrowCss = `@media (hover: hover) {
+  [data-card-grow="on"]:hover { transform: scale(1.06); z-index: 1; }
+}`;
+
 const styles = StyleSheet.create({
+  // Eases in and out of the hover growth.
+  grow: Platform.select({
+    web: { transitionProperty: 'transform', transitionDuration: '150ms', transitionTimingFunction: 'ease-out' } as object,
+    default: {},
+  }),
   button: {
     position: 'absolute',
     top: '50%',

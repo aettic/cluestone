@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
 
+import { CardWithButtons } from '@/components/deck/card-flip';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
 import type { ListEntry } from '@/data/deck-list';
 
@@ -104,15 +105,19 @@ export function CommanderStack({
           <Animated.View
             key={entry.id}
             style={[styles.card, inFront && styles.shadow, { zIndex: index === onTop ? 2 : 1, transform: place(index as 0 | 1) }]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={inFront ? `Commander ${entry.card?.name ?? ''}` : `Bring ${entry.card?.name ?? 'the other commander'} to front`}
-              onPress={inFront ? () => onOpen(entry) : bringForward}
-              onHoverIn={inFront ? undefined : () => peekTo(index, 1)}
-              onHoverOut={() => peekTo(index, 0)}>
-              <CardImage entry={entry} width={cardWidth} />
-              {inFront && <StatusTabs entry={entry} />}
-            </Pressable>
+            <CardWithButtons entry={entry} width={cardWidth} showFlip={inFront}>
+              {(turn) => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={inFront ? `Commander ${entry.card?.name ?? ''}` : `Bring ${entry.card?.name ?? 'the other commander'} to front`}
+                  onPress={inFront ? () => onOpen(entry) : bringForward}
+                  onHoverIn={inFront ? undefined : () => peekTo(index, 1)}
+                  onHoverOut={() => peekTo(index, 0)}>
+                  <CardImage entry={entry} width={cardWidth} turn={turn} />
+                  {inFront && <StatusTabs entry={entry} />}
+                </Pressable>
+              )}
+            </CardWithButtons>
           </Animated.View>
         );
       })}
