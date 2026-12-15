@@ -18,7 +18,7 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { showArchivedDecks, setShowArchivedDecks } = useAppSettings();
+  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond } = useAppSettings();
   const colors = usePalette();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
@@ -57,6 +57,25 @@ export default function SettingsScreen() {
             accessibilityLabel="Show archived decks"
             value={showArchivedDecks}
             onValueChange={setShowArchivedDecks}
+            trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+            thumbColor="#fff"
+            {...{ activeThumbColor: '#fff' }}
+          />
+        </View>
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Hide Universes Beyond printings</Body>
+            <Body muted>
+              Card searches and printing lists start with Universes Beyond printings hidden. Each search has its own switch to show them
+              for a while. Off by default.
+            </Body>
+          </View>
+          <Switch
+            accessibilityLabel="Hide Universes Beyond printings"
+            value={hideUniversesBeyond}
+            onValueChange={setHideUniversesBeyond}
             trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
             thumbColor="#fff"
             {...{ activeThumbColor: '#fff' }}

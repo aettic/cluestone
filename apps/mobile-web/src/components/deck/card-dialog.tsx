@@ -22,6 +22,7 @@ import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import type { ListEntry } from '@/data/deck-list';
+import { UniversesBeyondMark, UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -386,11 +387,17 @@ function PrintingPicker({
 }) {
   const colors = usePalette();
   const [printings, setPrintings] = useState<PrintedCard[]>();
+  /** Ids of the Universes Beyond printings, marked in the list. */
+  const [universesBeyond, setUniversesBeyond] = useState<Set<string>>(new Set());
+  const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
   const [error, setError] = useState<string>();
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        // Scryfall's card data doesn't say which printings are Universes Beyond, so a second search finds them.
+        // Without it the list still shows, just unmarked.
+        const ubIds = scryfall.universesBeyondPrintingIds(card.oracleId).catch(() => new Set<string>());
         let page = await scryfall.printings(card.oracleId);
         const all = [...page.cards];
         // A few cards have hundreds of printings; four pages is plenty to choose from.
@@ -398,7 +405,11 @@ function PrintingPicker({
           page = await page.next();
           all.push(...page.cards);
         }
-        if (!cancelled) setPrintings(all);
+        const ids = await ubIds;
+        if (!cancelled) {
+          setUniversesBeyond(ids);
+          setPrintings(all);
+        }
       } catch (reason) {
         if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
       }
@@ -409,19 +420,26 @@ function PrintingPicker({
   }, [card.oracleId]);
 
   const { setHovered, preview } = useCardPreview();
+  // The printing in use stays in the list, even when it is Universes Beyond.
+  const shown = hideUniversesBeyond
+    ? printings?.filter((printing) => printing.id === card.id || !universesBeyond.has(printing.id))
+    : printings;
 
   return (
     <Dialog title={`Printings of ${card.name}`} onClose={onClose}>
       {error && <DialogText muted>{error}</DialogText>}
       {!printings && !error && <ActivityIndicator />}
+      <UniversesBeyondToggle value={hideUniversesBeyond} onChange={setHideUniversesBeyond} />
+      {printings && shown?.length === 0 && <DialogText muted>Every printing of this card is Universes Beyond.</DialogText>}
       <View style={styles.grid}>
-        {printings?.map((printing) => {
+        {shown?.map((printing) => {
           const selected = printing.id === card.id;
+          const ub = universesBeyond.has(printing.id);
           return (
             <Pressable
               key={printing.id}
               accessibilityRole="button"
-              accessibilityLabel={`${printing.setName} ${printing.collectorNumber}`}
+              accessibilityLabel={`${printing.setName} ${printing.collectorNumber}${ub ? ', Universes Beyond' : ''}`}
               accessibilityState={{ selected }}
               onPress={() => onChoose(printing)}
               // Hold Option or Alt over a printing to see it larger (web).
@@ -435,6 +453,11 @@ function PrintingPicker({
                 <Image source={{ uri: printing.images[0].small }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
               ) : (
                 <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
+              )}
+              {ub && (
+                <View style={styles.ubMark}>
+                  <UniversesBeyondMark size={14} />
+                </View>
               )}
               <Text numberOfLines={1} style={[styles.printingLabel, { color: colors.textMuted }]}>
                 {printing.set.toUpperCase()} {printing.collectorNumber}
@@ -526,4 +549,6 @@ const styles = StyleSheet.create({
   },
   thumb: { width: '100%', aspectRatio: 488 / 680, borderRadius: 5, overflow: 'hidden' },
   printingLabel: { fontSize: 11, textAlign: 'center' },
+  // Over the card's bottom corner, where it hides only the collector line.
+  ubMark: { position: 'absolute', right: 5, bottom: 20 },
 });
