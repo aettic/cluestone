@@ -22,6 +22,7 @@ import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
 import { CommanderStack } from '@/components/deck/commander-stack';
+import { CardWithButtons } from '@/components/deck/card-flip';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -70,14 +71,14 @@ export function CommanderPane({
       ) : (
         <View style={styles.commanders}>
           {commanders.map((entry) => (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Commander ${entry.card?.name ?? ''}`}
-              onPress={() => onOpen(entry)}>
-              <CardImage entry={entry} width={width} />
-              <StatusTabs entry={entry} />
-            </Pressable>
+            <CardWithButtons key={entry.id} entry={entry} width={width}>
+              {(turn) => (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Commander ${entry.card?.name ?? ''}`} onPress={() => onOpen(entry)}>
+                  <CardImage entry={entry} width={width} turn={turn} />
+                  <StatusTabs entry={entry} />
+                </Pressable>
+              )}
+            </CardWithButtons>
           ))}
         </View>
       )}

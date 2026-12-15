@@ -212,6 +212,8 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Rituals')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Move Dark Ritual to a category' })).toBeVisible();
+  // A button can't hold another on the web: card buttons and their move handles are siblings.
+  await expect(page.locator('button button')).toHaveCount(0);
 });
 
 /** A signed-in session as Supabase returns it, with a token that looks like a real one. */
