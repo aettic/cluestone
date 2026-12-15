@@ -12,3 +12,4 @@ export * from './deck-import';
 export * from './deck-export';
 export * from './plugin-games';
 export * from './spotlight';
+export * from './card-mentions';

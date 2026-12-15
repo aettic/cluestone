@@ -1,6 +1,7 @@
-import { type GameSeatDetail, deleteGame, getGame, setGameSeat, setSeatJournal, updateGame } from '@cluestone/db';
+import { type GameSeatDetail, deleteGame, getCards, getGame, listEntries, setGameSeat, setSeatJournal, updateGame } from '@cluestone/db';
 import type { GameEnding } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
+import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
@@ -8,6 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Chip } from '@/components/games/chip';
+import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { journalPrompt } from '@/components/games/game-record-dialog';
 import { Replay } from '@/components/games/replay';
 import { ResultBar } from '@/components/games/result-bar';
@@ -201,7 +203,23 @@ function SeatRow({
   onJournal: (text: string) => void;
 }) {
   const colors = usePalette();
-  const [journal, setJournal] = useState(detail?.journal ?? '');
+  const db = useDatabase();
+  // The cards of the deck this seat played, as its list stood for this game, so the notes link them.
+  const revisionId = detail?.deck_revision_id ?? null;
+  const { data: cards } = useQuery(async (): Promise<NoteCard[]> => {
+    if (!revisionId) return [];
+    const entries = await listEntries(db, revisionId);
+    const printings = await getCards(
+      db,
+      entries.map((entry) => entry.printing_id),
+    );
+    return entries.flatMap((entry) => {
+      const card = printings.get(entry.printing_id);
+      return card ? [{ key: entry.id, name: card.name, image: card.images[0]?.normal }] : [];
+    });
+  }, `seat-cards-${revisionId ?? 'none'}`);
+  const [peeking, setPeeking] = useState<NoteCard>();
+  const notesLabel = detail ? (detail.player_kind === 'self' ? 'Your notes' : `${detail.player_name}’s notes`) : '';
   // Other players' notes stay folded away until there's something in them.
   const [writing, setWriting] = useState(false);
   const showNotes = detail && (detail.player_kind === 'self' || detail.journal || writing);
@@ -217,20 +235,32 @@ function SeatRow({
         {won && <Text style={{ color: winColor, fontWeight: '700' }}>Winner</Text>}
       </View>
       {detail && showNotes && (
-        <TextField
-          label={detail.player_kind === 'self' ? 'Your notes' : `${detail.player_name}’s notes`}
-          placeholder={journalPrompt}
-          multiline
-          numberOfLines={3}
-          // Tall enough to read the notes without scrolling inside the box.
-          style={[styles.journal, { minHeight: Math.min(480, 72 + 22 * Math.ceil(journal.length / 90 + journal.split('\n').length)) }]}
-          value={journal}
-          onChangeText={setJournal}
-          autoFocus={writing}
-          onBlur={() => {
-            if (journal.trim() !== (detail.journal ?? '')) onJournal(journal);
-          }}
-        />
+        <View style={styles.notes}>
+          <Text style={[styles.notesLabel, { color: colors.textMuted }]}>{notesLabel}</Text>
+          <LinkedNote
+            value={detail.journal ?? ''}
+            onSave={(text) => {
+              if (text.trim() !== (detail.journal ?? '')) onJournal(text);
+            }}
+            cards={cards ?? []}
+            onOpenCard={(key) => setPeeking(cards?.find((card) => card.key === key))}
+            label={notesLabel}
+            placeholder={journalPrompt}
+            autoFocus={writing}
+          />
+        </View>
+      )}
+      {peeking && (
+        <Dialog title={peeking.name} onClose={() => setPeeking(undefined)} maxWidth={380}>
+          {peeking.image ? (
+            <Image source={{ uri: peeking.image }} style={styles.peek} contentFit="contain" cachePolicy="disk" accessibilityLabel={`${peeking.name} card image`} />
+          ) : (
+            <DialogText>{peeking.name}</DialogText>
+          )}
+          <DialogActions>
+            <DialogButton label="Close" onPress={() => setPeeking(undefined)} />
+          </DialogActions>
+        </Dialog>
       )}
       {!detail && <Text style={{ color: colors.textMuted }}>Nobody chosen. Tap the seat to add who played and their deck.</Text>}
     </View>
@@ -257,5 +287,7 @@ const styles = StyleSheet.create({
   seat: { gap: spacing.sm, paddingVertical: spacing.xs },
   seatLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   dot: { width: 14, height: 14, borderRadius: 7 },
-  journal: { minHeight: 72, textAlignVertical: 'top' },
+  notes: { gap: spacing.xs },
+  notesLabel: { fontSize: 14, fontWeight: '600' },
+  peek: { width: '100%', aspectRatio: 488 / 680 },
 });

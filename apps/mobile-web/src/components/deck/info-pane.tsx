@@ -21,6 +21,7 @@ import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, useStat
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
+import { CommanderStack } from '@/components/deck/commander-stack';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -46,9 +47,12 @@ export function CommanderPane({
   commanders,
   width,
   compact,
+  primaryId,
   onOpen,
 }: {
   commanders: readonly ListEntry[];
+  /** With two commanders, the one that starts in front of the other. */
+  primaryId?: string;
   width: number;
   compact?: boolean;
   onOpen: (entry: ListEntry) => void;
@@ -58,6 +62,11 @@ export function CommanderPane({
     <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length} compact={compact}>
       {commanders.length === 0 ? (
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Add card.</Text>
+      ) : commanders.length === 2 ? (
+        <CommanderStack
+          // A new primary (from Edit card) starts the stack over with that one in front.
+          key={primaryId ?? 'first'}
+          commanders={[commanders[0]!, commanders[1]!]} primaryId={primaryId} width={width} onOpen={onOpen} />
       ) : (
         <View style={styles.commanders}>
           {commanders.map((entry) => (

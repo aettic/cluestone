@@ -72,7 +72,8 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await page.getByRole('tab', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /Seat 3 won$/ }).click();
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
-  await expect(page.getByLabel('Your notes')).toHaveValue('Seat 3 drew every card.');
+  // Saved notes show as text (with any card names linked); tapping them edits.
+  await expect(page.getByRole('button', { name: 'Edit your notes' })).toHaveText('Seat 3 drew every card.');
   await expect(page.getByText('Replay')).toBeVisible();
 });
 
