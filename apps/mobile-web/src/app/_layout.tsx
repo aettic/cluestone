@@ -8,6 +8,7 @@ import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { hoverCss } from '@/components/hover';
+import { logoGlowCss } from '@/components/home/logo-glow';
 import { SyncProvider } from '@/sync/sync-provider';
 import { palette } from '@/theme/colors';
 
@@ -20,7 +21,8 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     -webkit-user-select: none;
     user-select: none;
   }
-  ${hoverCss}`;
+  ${hoverCss}
+  ${logoGlowCss}`;
   document.head.appendChild(style);
 
   // The tab icon. Expo's dev server shows its own default, so the page names ours (public/favicon.png).

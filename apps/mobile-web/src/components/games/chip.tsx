@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { radius, spacing } from '@/theme/colors';
@@ -9,8 +10,11 @@ export function Chip({
   selected,
   onPress,
   accessibilityLabel,
+  icon: Icon,
 }: {
   label: string;
+  /** An icon before the label. */
+  icon?: LucideIcon;
   selected?: boolean;
   onPress: () => void;
   accessibilityLabel?: string;
@@ -24,9 +28,11 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         styles.chip,
+        Icon && styles.withIcon,
         { backgroundColor: selected ? colors.accent : colors.surfaceRaised, borderColor: colors.border },
         pressed && styles.pressed,
       ]}>
+      {Icon && <Icon size={17} color={selected ? colors.background : colors.text} />}
       <Text numberOfLines={1} style={[styles.text, { color: selected ? colors.background : colors.text }]}>
         {label}
       </Text>
@@ -42,6 +48,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     maxWidth: '100%',
   },
+  withIcon: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12 },
   text: { fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.7 },
 });

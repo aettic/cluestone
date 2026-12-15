@@ -27,7 +27,7 @@ import {
   Wrench,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
@@ -178,9 +178,10 @@ export default function DeckScreen() {
     else next.add(entry.id);
     setSelectedIds(next);
   };
-  // Escape stops selecting (web), unless a dialog is open to close first.
+  // Escape stops selecting (web), unless a dialog is open to close first. On iOS and
+  // Android `window` exists but has no addEventListener, so this checks the platform.
   useEffect(() => {
-    if (typeof window === 'undefined' || !choosing || editing || openEntry) return;
+    if (Platform.OS !== 'web' || !choosing || editing || openEntry) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setSelecting(false);
@@ -367,8 +368,9 @@ export default function DeckScreen() {
                   <View style={styles.besideRow}>
                     <View style={[styles.besideCommander, { width: commanderWidth }]}>
                       {commanderPane}
+                      {/* Folded at first here, so the stats and cards come first. */}
                       {!!deck.overview && (
-                        <FoldSection title="Overview" compact>
+                        <FoldSection title="Overview" compact startOpen={false}>
                           <Text style={[styles.besideOverview, { color: colors.text }]}>{deck.overview}</Text>
                         </FoldSection>
                       )}
