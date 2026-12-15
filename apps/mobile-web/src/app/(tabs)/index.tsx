@@ -4,9 +4,8 @@ import { type Href, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { HeartPulse, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
-import { SvgXml } from 'react-native-svg';
 
-import { cluestoneLogo } from '@/components/home/logo-data';
+import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
@@ -46,7 +45,7 @@ export default function HomeScreen() {
     <Screen title="Cluestone" showTitle={false} maxWidth={760}>
       <View style={styles.brand}>
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <SvgXml xml={cluestoneLogo} width={150} height={150} color={dark ? '#fff' : '#000'} />
+          <HomeLogo size={150} color={dark ? '#fff' : '#000'} />
         </View>
         <Text accessibilityRole="header" style={[styles.wordmark, { color: colors.text, fontFamily: fontsLoaded ? 'GalataSans' : undefined }]}>
           CLUESTONE

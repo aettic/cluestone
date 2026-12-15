@@ -237,7 +237,7 @@ export function DeckCards({
         ) : view === 'grid' ? (
           <DeckGrid groups={cards} cardWidth={cardWidth} {...props} />
         ) : (
-          <DeckList groups={cards} cardWidth={cardWidth} {...props} />
+          <DeckList groups={cards} cardWidth={cardWidth} width={width} {...props} />
         ))}
     </View>
   );
@@ -334,7 +334,7 @@ export function StatusTabs({ entry }: { entry: ListEntry }) {
     <View style={styles.tabs} pointerEvents="none">
       {tabs.map((status) => (
         <View key={status.id} accessibilityLabel={status.label} style={[styles.tab, { backgroundColor: status.color }]}>
-          <View style={[styles.tabFold, { borderLeftColor: mixColors(status.color, '#000000', 0.22) }]} />
+          <View style={[styles.tabFold, { borderRightColor: mixColors(status.color, '#000000', 0.22) }]} />
           <StatusIcon icon={status.icon} size={15} color={status.ink} />
         </View>
       ))}
@@ -424,14 +424,38 @@ function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, .
   );
 }
 
-function DeckList({ groups, onHover, selected, highlighted, moving, ...press }: ViewProps) {
+/** The narrowest a list column gets before there's one column fewer. */
+const listColumnWidth = 260;
+
+/**
+ * Spreads the list's groups over masonry columns: each group in turn goes to the
+ * column with the fewest rows so far, so a long group (Creatures) doesn't leave a
+ * tall gap beside the short ones. Groups keep their order within each column.
+ */
+export function listColumns<T extends { entries: readonly unknown[] }>(groups: readonly T[], columns: number): T[][] {
+  const stacks: T[][] = Array.from({ length: Math.max(1, columns) }, () => []);
+  const heights = stacks.map(() => 0);
+  for (const group of groups) {
+    const shortest = heights.indexOf(Math.min(...heights));
+    stacks[shortest]!.push(group);
+    // A heading is worth about three rows.
+    heights[shortest]! += Math.max(1, group.entries.length) + 3;
+  }
+  return stacks;
+}
+
+function DeckList({ groups, width, onHover, selected, highlighted, moving, ...press }: ViewProps & { width: number }) {
   const colors = usePalette();
+  const columnCount = Math.max(1, Math.floor((width + spacing.lg) / (listColumnWidth + spacing.lg)));
+  const stacks = listColumns(groups, columnCount);
   const deckCards = groups.flatMap((group) => group.entries).map((entry) => [entry, toDeckCard(entry)] as const);
   const warnings = commanderWarnings(deckCards.map(([, card]) => card));
   const warningFor = new Map(deckCards.map(([entry, card]) => [entry.id, warnings.get(card)]));
   return (
-    <View style={[styles.columns, { gap: spacing.lg }]}>
-      {groups.map((group) => (
+    <View style={[styles.listColumns, { gap: spacing.lg }]}>
+      {stacks.map((stack, column) => (
+        <View key={column} style={styles.listColumn}>
+      {stack.map((group) => (
         <DropZone key={group.key} category={group.category ?? null} moving={moving} style={styles.group}>
           <GroupHeader group={group} moving={moving} />
           {group.entries.map((entry) => {
@@ -464,13 +488,17 @@ function DeckList({ groups, onHover, selected, highlighted, moving, ...press }: 
           })}
         </DropZone>
       ))}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', flexWrap: 'wrap' },
-  group: { flexGrow: 1, flexBasis: 260, maxWidth: 420, gap: 2 },
+  listColumns: { flexDirection: 'row', alignItems: 'flex-start' },
+  listColumn: { flex: 1, minWidth: 0, gap: spacing.lg },
+  group: { gap: 2 },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -535,14 +563,15 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 8,
     boxShadow: '2px 3px 6px rgba(0, 0, 0, 0.4)',
   },
-  // The fold above the tab where it bends round behind the card.
+  // The fold above the tab where it bends round behind the card: a dark corner sloping up
+  // to the card's edge, as if the ribbon passes behind it.
   tabFold: {
     position: 'absolute',
     top: -6,
     left: 0,
     width: 0,
     height: 0,
-    borderLeftWidth: 5,
+    borderRightWidth: 5,
     borderTopWidth: 6,
     borderTopColor: 'transparent',
   },
