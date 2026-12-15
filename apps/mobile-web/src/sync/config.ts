@@ -16,6 +16,17 @@ export interface SyncConfig {
   powerSyncUrl: string;
 }
 
+/** Google's OAuth client IDs for the native sign-in sheet, set in app.config.ts. Blank until made in Google Cloud. */
+export interface GoogleClientIds {
+  iosClientId: string;
+  webClientId: string;
+}
+
+export function readGoogleClientIds(extra: Record<string, unknown> | undefined): GoogleClientIds {
+  const google = (extra?.googleSignIn ?? {}) as Partial<GoogleClientIds>;
+  return { iosClientId: google.iosClientId ?? '', webClientId: google.webClientId ?? '' };
+}
+
 const developmentProject: SyncConfig = {
   url: 'https://ckuwnpxjzmmwdndlbbdi.supabase.co',
   publishableKey: 'sb_publishable_t8JO2XdAfKVKYJuBF2Q2hg__jxUmarH',
