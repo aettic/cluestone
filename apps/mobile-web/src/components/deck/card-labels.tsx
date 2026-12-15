@@ -1,6 +1,6 @@
 import type { CardAnnotation } from '@cluestone/db';
 import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } from '@cluestone/domain';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
@@ -22,8 +22,8 @@ export function CardLabels({
   onChange,
   show,
 }: {
-  /** Which half to show: the card dialog puts statuses and roles in different places. */
-  show: 'statuses' | 'roles';
+  /** Which part to show: the card dialog puts statuses, the note and roles in different places. */
+  show: 'statuses' | 'roles' | 'note';
   name: string;
   annotation: CardAnnotation;
   roleIndex?: CardRoleIndex;
@@ -49,6 +49,7 @@ export function CardLabels({
   const toggleRole = (id: string, label: string) =>
     setRoles(roles.has(id) ? selectedLabels.filter((selected) => selected !== label) : [...selectedLabels, label]);
 
+  if (show === 'note') return <CardNote note={annotation.note ?? ''} onSave={(note) => onChange({ note })} />;
   if (show === 'statuses') {
     return (
       <View style={styles.labels}>
@@ -137,6 +138,50 @@ export function AddLabel({ placeholder, onAdd }: { placeholder: string; onAdd: (
 }
 
 /** Small read-only counts, for the info pane. */
+/** How long after the last keystroke a note saves. It also saves when the box loses focus or the dialog closes. */
+const noteSaveDelay = 800;
+
+/**
+ * Your own note on a card in this deck, such as why it's in or what to swap it for. Kept
+ * with the card's statuses and roles (per deck and Oracle card), so it survives printing
+ * swaps, the maybeboard and new revisions. It saves as you type.
+ */
+function CardNote({ note, onSave }: { note: string; onSave: (note: string) => void }) {
+  const colors = usePalette();
+  const [text, setText] = useState(note);
+  const saved = useRef(note);
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const latest = useRef({ text, onSave });
+  useEffect(() => {
+    latest.current = { text, onSave };
+  });
+  const save = () => {
+    clearTimeout(pending.current);
+    const { text: current, onSave: write } = latest.current;
+    if (current.trim() === saved.current.trim()) return;
+    saved.current = current;
+    write(current);
+  };
+  // Whatever is still unsaved goes when the dialog closes.
+  useEffect(() => () => save(), []);
+  return (
+    <TextInput
+      accessibilityLabel="Card note"
+      placeholder="Add a note: why it's in, what to swap it for…"
+      placeholderTextColor={colors.textMuted}
+      multiline
+      value={text}
+      onChangeText={(value) => {
+        setText(value);
+        clearTimeout(pending.current);
+        pending.current = setTimeout(save, noteSaveDelay);
+      }}
+      onBlur={save}
+      style={[styles.note, { color: colors.text, backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
+    />
+  );
+}
+
 export function LabelCounts({ counts }: { counts: readonly { label: string; count: number }[] }) {
   const colors = usePalette();
   return (
@@ -174,6 +219,16 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   counts: { gap: 4 },
+  note: {
+    minHeight: 88,
+    fontSize: 15,
+    lineHeight: 21,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+    textAlignVertical: 'top',
+  },
   countRow: { flexDirection: 'row', justifyContent: 'space-between' },
   countLabel: { fontSize: 14 },
   countValue: { fontSize: 14, fontVariant: ['tabular-nums'] },

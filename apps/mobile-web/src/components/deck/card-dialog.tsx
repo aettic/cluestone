@@ -51,7 +51,7 @@ export function CardDialog({
   /** For one of a deck's two commanders: whether it's the primary one, shown in front. */
   primary?: PrimaryCommander;
   /** The card's status switches or its roles, as the dialog asks for them. */
-  labels?: (show: 'statuses' | 'roles') => ReactNode;
+  labels?: (show: 'statuses' | 'roles' | 'note') => ReactNode;
   /** Applies edits to the deck; a new printing comes with the card to cache. */
   onEdit: (edits: EntryEdit[], printing?: PrintedCard) => Promise<void>;
   /** For a maybeboard card: offers its categories to move it to. */
@@ -162,6 +162,8 @@ export function CardDialog({
           {warning && <DialogText>⚠️ {warning}</DialogText>}
 
           {labels && <Section title="Card status">{labels('statuses')}</Section>}
+
+          {labels && <Section title="Notes">{labels('note')}</Section>}
 
           {card?.oracleText && (
             <Section title="Card text">
