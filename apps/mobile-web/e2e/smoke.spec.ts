@@ -218,10 +218,30 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
 });
 
 /** A signed-in session as Supabase returns it, with a token that looks like a real one. */
+function fakeUser(email: string) {
+  return {
+    id: '11111111-2222-4333-8444-555555555555',
+    aud: 'authenticated',
+    role: 'authenticated',
+    email,
+    app_metadata: {},
+    user_metadata: {},
+    identities: [
+      {
+        identity_id: '66666666-2222-4333-8444-555555555555',
+        id: '11111111-2222-4333-8444-555555555555',
+        user_id: '11111111-2222-4333-8444-555555555555',
+        provider: 'email',
+        identity_data: { email },
+      },
+    ],
+  };
+}
+
 function fakeSession(email: string) {
   const encode = (value: object) => btoa(JSON.stringify(value)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
   const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-  const user = { id: '11111111-2222-4333-8444-555555555555', aud: 'authenticated', role: 'authenticated', email, app_metadata: {}, user_metadata: {} };
+  const user = fakeUser(email);
   return {
     access_token: `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user.id, email, role: 'authenticated', exp: expiresAt })}.signature`,
     token_type: 'bearer',
@@ -250,6 +270,9 @@ async function fakeSignIn(page: Page): Promise<string[]> {
       return route.fulfill({ status: 200, headers: cors, json: fakeSession(email) });
     }
     if (path.endsWith('/logout')) return route.fulfill({ status: 204, headers: cors });
+    // The server offers Google (but not Apple) sign-in.
+    if (path.endsWith('/settings')) return route.fulfill({ status: 200, headers: cors, json: { external: { email: true, google: true, apple: false } } });
+    if (path.endsWith('/user') && request.method() === 'GET') return route.fulfill({ status: 200, headers: cors, json: fakeUser('taylor@example.com') });
     return route.fulfill({ status: 404, headers: cors, json: {} });
   });
   return requests;
@@ -298,6 +321,61 @@ test('signs in with an email code and signs out', async ({ page }) => {
   await page.reload();
   await expect(page.getByLabel('Email')).toBeVisible();
   expect(requests).toContain('POST /auth/v1/logout');
+});
+
+test('Google sign-in on the web goes to the sync server, and an account can be deleted', async ({ page }) => {
+  const requests = await fakeSignIn(page);
+  await page.route('https://*.supabase.co/rest/v1/**', async (route) => {
+    const request = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    if (request.method() === 'GET') return route.fulfill({ status: 406, headers: cors, json: { code: 'PGRST116', message: 'no rows', details: '', hint: null } });
+    return route.fulfill({ status: 201, headers: cors, json: [] });
+  });
+  await page.route('https://*.powersync.journeyapps.com/**', (route) => route.abort());
+  let deleteBody: unknown;
+  await page.route('https://*.supabase.co/functions/v1/delete-account', async (route) => {
+    const request = route.request();
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
+    deleteBody = request.postDataJSON();
+    return route.fulfill({ status: 200, headers: cors, json: { deleted: true, apple: 'not-needed' } });
+  });
+
+  // Only the methods the server has turned on are offered.
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in with Apple' })).toHaveCount(0);
+
+  // The web goes to the server's Google sign-in and comes back to Settings.
+  await page.route('https://*.supabase.co/auth/v1/authorize**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Google' }));
+  await page.getByRole('button', { name: 'Sign in with Google' }).click();
+  await page.waitForURL(/\/auth\/v1\/authorize/);
+  const authorize = new URL(page.url());
+  expect(authorize.searchParams.get('provider')).toBe('google');
+  expect(authorize.searchParams.get('redirect_to')).toMatch(/\/settings$/);
+
+  // Coming back with a problem shows it in words, and tidies the address.
+  await page.goto('/settings?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked+to+another+user');
+  await expect(page.getByText('That Google account is already used by another Cluestone account')).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+
+  // Signed in with an email code, Google can be added and the account deleted.
+  await page.getByLabel('Email').fill('taylor@example.com');
+  await page.getByRole('button', { name: 'Send code' }).click();
+  await page.getByLabel('Code from the email').fill('123456');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByText('Sign-in methods')).toBeVisible();
+  await expect(page.getByText('Email code')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add Google' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Delete account' }).click();
+  await expect(page.getByText('Delete your Cluestone account?')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete, keep a copy here' }).click();
+  await expect(page.getByText('Your account was deleted.')).toBeVisible();
+  await expect(page.getByLabel('Email')).toBeVisible();
+  expect(deleteBody).toEqual({});
+  expect(requests).toContain('GET /auth/v1/user');
 });
 
 test('first sign-in on a device whose account has the same deck asks what to do', async ({ page }) => {

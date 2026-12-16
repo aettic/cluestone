@@ -220,6 +220,84 @@ To check it worked: after signing in on the web, open the Supabase dashboard, **
 
 The app already knows your Supabase project's address and publishable key (`apps/mobile-web/src/sync/config.ts`). They're public values, so they're kept in the code. Never share the database passwords or Supabase's *secret* key.
 
+### 8. Set up Apple and Google sign-in
+
+This connects the *Sign in with Apple* and *Sign in with Google* buttons. Until a company's part is done, the app simply doesn't show its button (it asks the server which ones are on). Allow about an hour. Nothing here costs money beyond the Apple Developer membership you already have.
+
+You'll collect a few values along the way. Paste them into a note as you go:
+
+| Value | Where it comes from | Secret? |
+| --- | --- | --- |
+| Apple Team ID | developer.apple.com, top right under your name | No |
+| Apple Services ID (`com.aettic.cluestone.web`) | You make it in step A2 | No |
+| Apple Key ID and `.p8` key file | Step A3 | **The `.p8` file is secret** |
+| Google web client ID and client secret | Step G2 | **The client secret is secret** |
+| Google iOS client ID | Step G3 | No |
+
+Supabase's callback address, used several times below, is `https://ckuwnpxjzmmwdndlbbdi.supabase.co/auth/v1/callback`.
+
+#### Apple
+
+In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list):
+
+1. **A1. The app's identifier.** Under **Identifiers**, open `com.aettic.cluestone` (EAS made it with your first build). In **Capabilities**, tick **Sign in with Apple** if it isn't already, leave its *Server-to-Server Notification Endpoint* blank, and **Save**.
+2. **A2. A Services ID, for the web app.** Click **+**, choose **Services IDs**, and continue. Description `Cluestone web`, identifier `com.aettic.cluestone.web`. Register it, open it again, tick **Sign in with Apple** and click **Configure**:
+   * *Primary App ID:* `com.aettic.cluestone`.
+   * *Domains and Subdomains:* `ckuwnpxjzmmwdndlbbdi.supabase.co`
+   * *Return URLs:* the Supabase callback address above.
+   * **Next**, **Done**, **Continue**, **Save**.
+3. **A3. A key.** Under **Keys**, click **+**. Name it `Cluestone sign in`, tick **Sign in with Apple**, click **Configure** and choose `com.aettic.cluestone` as the primary App ID. **Save**, **Continue**, **Register**, then **Download** the `AuthKey_XXXXXXXXXX.p8` file. Apple lets you download it **only once**: put it in your password manager. The 10 characters in the file name are the **Key ID**.
+4. **A4. Let Apple forward Cluestone's emails.** People who choose *Hide My Email* get a private `@privaterelay.appleid.com` address, and Apple only forwards mail to it from senders you list. Under **Services**, open **Sign in with Apple for Email Communication**, click **+** and add the domain you send codes from (`cluestoneapp.com`, once it's verified in Resend) or the sender address. Without this, those people won't receive their email codes (Apple and Google sign-in still work).
+5. **A5. The web secret.** Supabase needs a "secret" made from the key for the web button. Open [Supabase's Apple guide](https://supabase.com/docs/guides/auth/social-login/auth-apple#configuration-web-oauth), scroll to the secret generator, and fill in the Team ID, the Services ID `com.aettic.cluestone.web`, the Key ID and the contents of the `.p8` file. It runs in your browser. Copy the long result. **It expires after six months**: put a reminder in your calendar to make a new one (the iPhone and iPad buttons keep working without it; only the web button stops).
+
+#### Google
+
+In the [Google Cloud console](https://console.cloud.google.com/):
+
+1. **G1. A project and its sign-in screen.** Create a project called `Cluestone`. Open **Google Auth Platform** (search for it at the top) and click **Get started**: app name `Cluestone`, your email for support and contact, audience **External**. Under **Data Access**, click **Add or remove scopes**, tick `openid` (email and profile are there already), and **Update**, then **Save**. Under **Audience**, the app starts in *Testing*: add yourself and anyone else who'll try it as **Test users**. Publishing it for everyone needs a privacy policy and home page later (Milestone 7).
+2. **G2. The web client.** Under **Clients**, **Create client**, type **Web application**, name `Cluestone web`. Under *Authorized JavaScript origins* add `http://localhost:8081` (and later `https://cluestoneapp.com`). Under *Authorized redirect URIs* add the Supabase callback address. **Create**, then copy the **Client ID** and **Client secret**.
+3. **G3. The iOS client.** **Create client** again, type **iOS**, name `Cluestone iPhone and iPad`, bundle ID `com.aettic.cluestone`. Leave the App Store ID and Team ID blank. **Create** and copy its **Client ID**.
+4. **G4. Tell the app.** Send me (or put into `apps/mobile-web/app.config.ts`) the two client IDs: the web one and the iOS one. They're public. The iPhone and iPad app needs them built in, so a new development build follows (step 10).
+
+#### Supabase
+
+In the Supabase dashboard, under **Authentication**:
+
+1. **Sign In / Providers › Apple:** turn it on. *Client IDs:* `com.aettic.cluestone.web,com.aettic.cluestone` (the Services ID **first**, then the bundle ID). *Secret Key (for OAuth):* the long secret from A5. **Save**.
+2. **Sign In / Providers › Google:** turn it on. *Client IDs:* the web client ID, a comma, then the iOS client ID (web **first**). *Client Secret (for OAuth):* the web client's secret. Turn on **Skip nonce check** (Google's iPhone sheet doesn't support the extra check). **Save**.
+3. **Sign In / Providers**, at the top (*User Signups*): turn on **Allow manual linking**. This is what *Add another sign-in method* uses.
+4. **URL Configuration:** set *Site URL* to `http://localhost:8081` for now. Under *Redirect URLs*, **Add URL** for `http://localhost:8081/**` and `cluestone://**` (later also `https://cluestoneapp.com/**`).
+
+### 9. Turn on delete account
+
+*Delete account* (Settings › Sync) is a small server program, a Supabase Edge Function, in `supabase/functions/delete-account`. Put it on your project from `~/workspace/cluestone`:
+
+```sh
+npx supabase db push --remote
+npx supabase functions deploy delete-account --no-verify-jwt
+```
+
+The first line adds the database part (what happens to games when an account is deleted). The second uploads the function; `--no-verify-jwt` is right, because the function checks who's asking itself.
+
+For accounts that sign in with Apple, the function also tells Apple to remove Cluestone's access, which Apple requires. It needs the key from A3, given to it as secrets (stored in Supabase, never in the repository). In the dashboard, open **Edge Functions › Secrets** and add:
+
+* `APPLE_TEAM_ID`: your Team ID.
+* `APPLE_KEY_ID`: the Key ID.
+* `APPLE_PRIVATE_KEY`: the whole text of the `.p8` file, including the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines.
+
+Without them, deleting still works, and the app tells the person how to remove Cluestone from their Apple ID by hand.
+
+### 10. Build again and try it
+
+Apple's and Google's sign-in sheets are native code, so the iPhone and iPad need a new development build. Once the Google client IDs are in the app:
+
+1. `git pull` and `npm install`, then in `apps/mobile-web`: `eas build --profile development --platform ios`. EAS turns on Sign in with Apple for the app and asks to update its provisioning profile: say yes.
+2. Install the new build on the iPhone and iPad, then `npm start` as usual.
+3. In Settings › Sync, **Sign in with Apple** shows Apple's sheet (Face ID), and **Sign in with Google** shows Google's.
+4. Signed in, **Sign-in methods** lists how you sign in. **Add Apple** or **Add Google** attaches another one to the same account, so the same decks show up whichever you use. Your email code keeps working too, even when you signed up with Apple or Google.
+5. On the web (`npm run web`), the same buttons go to Apple's or Google's page and come back to Settings signed in.
+6. **Delete account** asks what to do with this device's copy. With Apple, Apple's sheet asks you to confirm first. Try it with a test account, not your real one: it can't be undone.
+
 ### Good to know
 
 * **Free projects fall asleep** after about a week with no activity, on both services. Nothing is lost: open the dashboard and click **Resume** (Supabase) or **Restart** (PowerSync).
@@ -247,4 +325,7 @@ The local test server in `apps/mobile-web/scripts/serve-web.mjs` shows the setup
 * **PowerSync's Test Connection fails:** check the username is `powersync_role` (not `postgres`) and that the password is the one from section 3.
 * **The web app says it can't load `/@powersync/worker.js`:** run `npm install` again; it copies PowerSync's worker files into `apps/mobile-web/public/@powersync`.
 * **The development app can't find the Mac:** check both are on the same Wi-Fi and `npm start` is running, then type the address Terminal shows (like `http://192.168.1.20:8081`) into the app's *Enter URL manually*.
+* **Sign in with Google on the web says "Unsupported provider" or the button is missing:** the provider isn't turned on in Supabase (step 8, Supabase 2). The app hides buttons the server has off.
+* **Google says "Error 400: redirect_uri_mismatch":** the web client's *Authorized redirect URIs* must hold the Supabase callback address exactly (step G2).
+* **Apple's web page says "invalid_client":** in Supabase's Apple provider, the Services ID must come first in *Client IDs*, and the secret may have expired (it lasts six months; step A5).
 * **The development app crashes right after a pull request:** that pull request probably added native code. Build again (`eas build --profile development --platform ios` in `apps/mobile-web`) and install the new build.

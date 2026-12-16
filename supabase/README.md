@@ -9,6 +9,9 @@ fully without it; nothing here runs on the device.
   pushed to a real project; add a new file (`npx supabase migration new <name>`).
 * `tests/database/`: pgTAP tests that sign in as different accounts and check what
   each may read and change. CI runs them on every pull request.
+* `functions/delete-account/`: the Edge Function behind Settings › Sync › Delete
+  account (deployed with `npx supabase functions deploy delete-account --no-verify-jwt`;
+  its Apple secrets are listed in docs/getting-started.md, step 9).
 * `config.jsonc`: settings for the local copy started by `npx supabase start`.
   The hosted project's settings live in its dashboard.
 

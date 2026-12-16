@@ -22,8 +22,10 @@ export function getSupabase(): SupabaseClient | null {
       storage: sessionStorage,
       persistSession: true,
       autoRefreshToken: true,
-      // Sign-in is by code, never by a link back into the page.
-      detectSessionInUrl: false,
+      // The web app finishes Apple and Google sign-ins when the page comes back from them
+      // (?code=… in the address). Email sign-in is by code, never by a link.
+      flowType: 'pkce',
+      detectSessionInUrl: Platform.OS === 'web',
     },
   });
   if (Platform.OS !== 'web') {

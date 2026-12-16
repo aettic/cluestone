@@ -58,9 +58,18 @@ interface SyncContextValue {
   dismissNotice: () => void;
   status: SyncStatus;
   signOut: (choice: SignOutChoice) => Promise<void>;
+  /**
+   * Deletes the account on the server, then stops syncing like signing out does. `appleCode`
+   * (from Apple's sheet) lets the server revoke Cluestone's access to the Apple ID. Throws with a
+   * plain-language message if the server refused; returns what happened with Apple.
+   */
+  deleteAccount: (choice: SignOutChoice, appleCode?: string) => Promise<AppleRevoke>;
   cancelSetup: () => Promise<void>;
   retry: () => void;
 }
+
+/** What the server did about Apple when deleting: revoked access, didn't need to, or couldn't. */
+export type AppleRevoke = 'revoked' | 'not-needed' | 'not-set-up' | 'no-code' | 'failed';
 
 const emptyStatus: SyncStatus = { connected: false, hasSynced: false, uploading: false, downloading: false, pending: 0, refused: 0 };
 
@@ -69,6 +78,7 @@ const SyncContext = createContext<SyncContextValue>({
   dismissNotice: () => {},
   status: emptyStatus,
   signOut: async () => {},
+  deleteAccount: async () => 'not-needed',
   cancelSetup: async () => {},
   retry: () => {},
 });
@@ -223,6 +233,30 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [parts, phase, supabase],
   );
 
+  const deleteAccount = useCallback(
+    async (choice: SignOutChoice, appleCode?: string): Promise<AppleRevoke> => {
+      if (!parts || !supabase) throw new Error('This build isn\'t connected to a sync server.');
+      const { data, error } = await supabase.functions.invoke<{ deleted?: boolean; apple?: AppleRevoke; error?: string }>('delete-account', {
+        body: appleCode ? { appleAuthorizationCode: appleCode } : {},
+      });
+      if (error || !data?.deleted) {
+        const context = (error as { context?: Response } | null)?.context;
+        const reason = context ? ((await context.json().catch(() => null)) as { error?: string } | null)?.error : undefined;
+        throw new Error(reason ?? 'Could not reach the sync server. Check your connection and try again.');
+      }
+      // The account is gone: stop syncing and forget the session, without asking the server again.
+      setupAbort.current?.abort();
+      await turnOffSync(parts, choice, randomUUID).catch(() => {});
+      await supabase.auth.signOut({ scope: 'local' });
+      setPhase('off');
+      setMessage(undefined);
+      setNotice(undefined);
+      setGeneration((value) => value + 1);
+      return data.apple ?? 'not-needed';
+    },
+    [parts, supabase],
+  );
+
   const confirmMerge = useCallback(
     async (choices: Record<string, DeckChoice>) => {
       if (!parts || !userId) return;
@@ -257,10 +291,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       dismissNotice: () => setNotice(undefined),
       status: { ...status, refused },
       signOut,
+      deleteAccount,
       cancelSetup,
       retry: () => setAttempt((count) => count + 1),
     }),
-    [phase, message, notice, status, refused, signOut, cancelSetup],
+    [phase, message, notice, status, refused, signOut, deleteAccount, cancelSetup],
   );
 
   return (
