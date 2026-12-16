@@ -375,6 +375,15 @@ function RoundButton({
   );
 }
 
+/**
+ * A printing's set code and collector number as printed on the card, like
+ * CMM-004: Scryfall leaves out the leading zeros, so the number is padded to three digits.
+ */
+export function printingCode(printing: Pick<PrintedCard, 'set' | 'collectorNumber'>): string {
+  const number = printing.collectorNumber.replace(/^\d+/, (digits) => digits.padStart(3, '0'));
+  return `${printing.set.toUpperCase()}-${number}`;
+}
+
 /** Every paper printing of a card, as images to pick from. */
 function PrintingPicker({
   card,
@@ -426,7 +435,7 @@ function PrintingPicker({
     : printings;
 
   return (
-    <Dialog title={`Printings of ${card.name}`} onClose={onClose}>
+    <Dialog title={`Printings of ${card.name}`} onClose={onClose} maxWidth={760}>
       {error && <DialogText muted>{error}</DialogText>}
       {!printings && !error && <ActivityIndicator />}
       <UniversesBeyondToggle value={hideUniversesBeyond} onChange={setHideUniversesBeyond} />
@@ -449,18 +458,18 @@ function PrintingPicker({
               }}
               onHoverOut={() => setHovered(undefined)}
               style={[styles.printing, { borderColor: selected ? colors.tint : 'transparent' }]}>
-              {printing.images[0]?.small ? (
-                <Image source={{ uri: printing.images[0].small }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
+              {printing.images[0]?.normal ? (
+                <Image source={{ uri: printing.images[0].normal }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
               ) : (
                 <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
               )}
               {ub && (
                 <View style={styles.ubMark}>
-                  <UniversesBeyondMark size={14} />
+                  <UniversesBeyondMark size={16} />
                 </View>
               )}
-              <Text numberOfLines={1} style={[styles.printingLabel, { color: colors.textMuted }]}>
-                {printing.set.toUpperCase()} {printing.collectorNumber}
+              <Text numberOfLines={1} style={[styles.printingLabel, { color: colors.text }]}>
+                {printingCode(printing)}
               </Text>
             </Pressable>
           );
@@ -541,14 +550,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   printing: {
-    width: 92,
-    padding: 2,
+    // Big enough to judge the art, two across on a phone.
+    width: 144,
+    padding: 3,
     borderWidth: 2,
     borderRadius: radius.sm,
     gap: 2,
   },
-  thumb: { width: '100%', aspectRatio: 488 / 680, borderRadius: 5, overflow: 'hidden' },
-  printingLabel: { fontSize: 11, textAlign: 'center' },
+  thumb: { width: '100%', aspectRatio: 488 / 680, borderRadius: 8, overflow: 'hidden' },
+  printingLabel: { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 2 },
   // Over the card's bottom corner, where it hides only the collector line.
-  ubMark: { position: 'absolute', right: 5, bottom: 20 },
+  ubMark: { position: 'absolute', right: 8, bottom: 28 },
 });
