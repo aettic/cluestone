@@ -30,7 +30,7 @@ import {
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { PageSafeArea } from '@/components/page-safe-area';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -456,6 +456,7 @@ export default function DeckScreen() {
               </View>
             )}
           </View>
+          <BottomInset />
         </ScrollView>
         {deck && wide && (
           // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
@@ -471,6 +472,7 @@ export default function DeckScreen() {
               onFilter={setFilter}
               games={<DeckGames deckId={id} onLogGame={logGame} />}
             />
+            <BottomInset />
           </ScrollView>
           <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} onResizeEnd={saveSidebarWidth} />
           </View>

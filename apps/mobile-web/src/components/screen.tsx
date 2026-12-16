@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { PageSafeArea } from '@/components/page-safe-area';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
@@ -54,6 +54,7 @@ export function Screen({
           )}
           {children}
         </View>
+        <BottomInset />
       </ScrollView>
     </PageSafeArea>
   );
