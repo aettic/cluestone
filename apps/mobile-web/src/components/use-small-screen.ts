@@ -1,5 +1,6 @@
 import * as Device from 'expo-device';
 import { Platform, useWindowDimensions } from 'react-native';
+import type { Edge } from 'react-native-safe-area-context';
 
 /**
  * A small phone: a window whose shorter side is under 700 points. That covers every
@@ -17,6 +18,16 @@ export function useSmallScreen() {
  * where it uses horizontal bars, the same buttons sit in a native bar along the top.
  */
 export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').startsWith('iPhone Duo');
+
+/**
+ * The safe-area edges a page pads by, so the side bar's controls never cover its content.
+ * On iPhone Duo that includes the tab bar at the bottom. Elsewhere pages keep clear of the
+ * sides (the camera cutout when turned sideways), and `bottom` adds the bottom edge.
+ */
+export function pageEdges(bottom = false): Edge[] {
+  if (isIPhoneDuo || bottom) return ['left', 'right', 'bottom'];
+  return ['left', 'right'];
+}
 
 /**
  * On an iPhone the display's corners are rounded far more than a seat's or a panel's. iOS

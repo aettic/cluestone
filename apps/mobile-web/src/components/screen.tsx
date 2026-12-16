@@ -1,9 +1,11 @@
 import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { PageSafeArea } from '@/components/page-safe-area';
+import { useToolbarBack } from '@/components/toolbar-actions';
+import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -31,13 +33,15 @@ export function Screen({
 }) {
   const colors = usePalette();
   const inset = useToolbarInset();
+  // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
+  useToolbarBack(isIPhoneDuo ? back : undefined);
   return (
-    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.md }]}>
         <View style={[styles.content, { maxWidth }]} aria-label={showTitle ? undefined : title}>
           {showTitle && (
             <View style={styles.titleRow}>
-              {back && (
+              {back && !isIPhoneDuo && (
                 <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress} style={styles.back} hitSlop={8}>
                   <ChevronLeft size={26} color={colors.text} />
                 </Pressable>
@@ -51,7 +55,7 @@ export function Screen({
           {children}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </PageSafeArea>
   );
 }
 

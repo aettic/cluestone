@@ -30,7 +30,7 @@ import {
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { PageSafeArea } from '@/components/page-safe-area';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -65,8 +65,10 @@ import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
-import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
+import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { ListControls } from '@/components/deck/list-controls';
+import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
@@ -248,49 +250,54 @@ export default function DeckScreen() {
       })),
     );
 
-  const actions: ToolbarAction[] = [
-    {
-      key: 'add',
-      label: 'Add card',
-      Icon: Plus,
-      sfSymbol: 'plus',
-      primary: true,
-      onPress: () => router.push(`/decks/${id}/add`),
-    },
-    {
-      key: 'filter',
-      label: 'Filter cards',
-      Icon: ListFilter,
-      sfSymbol: 'line.3.horizontal.decrease',
-      selected: filtering,
-      onPress: () => setEditing('filter'),
-    },
-    ...(compact
-      ? []
-      : cardViews.map((option) => ({
-          key: option.id,
-          label: `${option.label} view`,
-          Icon: viewIcons[option.id],
-          sfSymbol: viewSymbols[option.id],
-          selected: view === option.id,
-          onPress: () => setView(option.id),
-        }))),
-    {
-      key: 'select',
-      label: choosing ? 'Stop selecting' : 'Select cards',
-      Icon: SquareDashedMousePointer,
-      sfSymbol: 'checkmark.circle',
-      selected: choosing,
-      onPress: () => (choosing ? stopSelecting() : setSelecting(true)),
-    },
-    {
-      key: 'more',
-      label: 'More',
-      Icon: EllipsisVertical,
-      sfSymbol: 'ellipsis',
-      onPress: () => setEditing('more'),
-    },
-  ];
+  const add: ToolbarAction = {
+    key: 'add',
+    label: 'Add card',
+    Icon: Plus,
+    sfSymbol: 'plus',
+    primary: true,
+    onPress: () => router.push(`/decks/${id}/add`),
+  };
+  const more: ToolbarAction = {
+    key: 'more',
+    label: 'More',
+    Icon: EllipsisVertical,
+    sfSymbol: 'ellipsis',
+    onPress: () => setEditing('more'),
+  };
+  const actions: ToolbarAction[] = isIPhoneDuo
+    ? // On iPhone Duo the side bar has Add card and More; Filter, the views and Select sit above the card list.
+      [add, more]
+    : [
+        add,
+        {
+          key: 'filter',
+          label: 'Filter cards',
+          Icon: ListFilter,
+          sfSymbol: 'line.3.horizontal.decrease',
+          selected: filtering,
+          onPress: () => setEditing('filter'),
+        },
+        ...(compact
+          ? []
+          : cardViews.map((option) => ({
+              key: option.id,
+              label: `${option.label} view`,
+              Icon: viewIcons[option.id],
+              sfSymbol: viewSymbols[option.id],
+              selected: view === option.id,
+              onPress: () => setView(option.id),
+            }))),
+        {
+          key: 'select',
+          label: choosing ? 'Stop selecting' : 'Select cards',
+          Icon: SquareDashedMousePointer,
+          sfSymbol: 'checkmark.circle',
+          selected: choosing,
+          onPress: () => (choosing ? stopSelecting() : setSelecting(true)),
+        },
+        more,
+      ];
   useToolbarActions(actions, `${id} ${view} ${filtering} ${compact} ${choosing}`);
 
   const editList = async (edits: EntryEdit[], printing?: PrintedCard) => {
@@ -303,6 +310,8 @@ export default function DeckScreen() {
     reload();
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
+  // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
+  useToolbarBack(isIPhoneDuo ? { label: 'Back to decks', onPress: back } : undefined);
   const logGame = () => router.push(`/games/log?deck=${id}`);
 
   // What the deck's cards and the maybeboard's share.
@@ -344,16 +353,18 @@ export default function DeckScreen() {
   );
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
         <ScrollView
           style={styles.fill}
           contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>
             <View style={styles.header}>
-              <Pressable accessibilityRole="button" accessibilityLabel="Back to decks" onPress={back} style={styles.iconButton} hitSlop={8}>
-                <ChevronLeft size={26} color={colors.text} />
-              </Pressable>
+              {!isIPhoneDuo && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Back to decks" onPress={back} style={styles.iconButton} hitSlop={8}>
+                  <ChevronLeft size={26} color={colors.text} />
+                </Pressable>
+              )}
               {deck && (
                 <>
                   <Pressable
@@ -408,6 +419,17 @@ export default function DeckScreen() {
                     </View>
                     <View style={styles.besideStats}>{deckStats}</View>
                   </View>
+                )}
+                {isIPhoneDuo && entries.length > 0 && (
+                  <ListControls
+                    filtering={filtering}
+                    onFilter={() => setEditing('filter')}
+                    views={cardViews.map((option) => ({ key: option.id, label: `${option.label} view`, Icon: viewIcons[option.id], iconOnly: true }))}
+                    view={view}
+                    onView={setView}
+                    choosing={choosing}
+                    onChoose={() => (choosing ? stopSelecting() : setSelecting(true))}
+                  />
                 )}
                 {entries.length === 0 ? (
                   <Card>
@@ -592,7 +614,7 @@ export default function DeckScreen() {
       {editing === 'more' && (
         <MoreMenu
           views={
-            compact
+            compact && !isIPhoneDuo
               ? cardViews.map((option) => ({
                   label: option.label,
                   selected: view === option.id,
@@ -649,7 +671,7 @@ export default function DeckScreen() {
           </DialogActions>
         </Dialog>
       )}
-    </SafeAreaView>
+    </PageSafeArea>
   );
 }
 

@@ -6,10 +6,12 @@ import { useDatabase } from '@/data/database';
 import { Check, ChevronLeft, Crown, Plus, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PageSafeArea } from '@/components/page-safe-area';
 import { Body } from '@/components/screen';
+import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -28,6 +30,7 @@ export default function AddCardsScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
+  useToolbarBack(isIPhoneDuo ? { label: 'Back to the deck', onPress: () => router.back() } : undefined);
   const inset = useToolbarInset();
   const [text, setText] = useState('');
   const [results, setResults] = useState<{ cards: PrintedCard[]; page?: CardPage; total?: number }>();
@@ -95,13 +98,15 @@ export default function AddCardsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <PageSafeArea edges={pageEdges(true)} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={[styles.top, { paddingTop: inset + spacing.md }]}>
         <View style={styles.content}>
           <View style={styles.header}>
-            <Pressable accessibilityRole="button" accessibilityLabel="Back to the deck" onPress={() => router.back()} hitSlop={8}>
-              <ChevronLeft size={26} color={colors.text} />
-            </Pressable>
+            {isIPhoneDuo ? null : (
+              <Pressable accessibilityRole="button" accessibilityLabel="Back to the deck" onPress={() => router.back()} hitSlop={8}>
+                <ChevronLeft size={26} color={colors.text} />
+              </Pressable>
+            )}
             <Text style={[styles.title, { color: colors.text }]}>Add cards</Text>
           </View>
           <View style={styles.options}>
@@ -174,7 +179,7 @@ export default function AddCardsScreen() {
         )}
       />
       <Text style={[styles.credit, { color: colors.textMuted }]}>Card data and images from Scryfall</Text>
-    </SafeAreaView>
+    </PageSafeArea>
   );
 }
 

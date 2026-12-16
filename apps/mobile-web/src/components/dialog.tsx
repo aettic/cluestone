@@ -1,8 +1,9 @@
-import type { LucideIcon } from 'lucide-react-native';
+import { Check, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { noHover } from '@/components/hover';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -117,6 +118,7 @@ export function DialogButton({
   accessibilityLabel,
   icon: Icon,
   fit,
+  save,
 }: {
   label: string;
   onPress: () => void;
@@ -128,8 +130,26 @@ export function DialogButton({
   selected?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
+  /**
+   * A Save button. On iPhone Duo it is a round checkmark in the app's accent, like Notes' check,
+   * instead of a wide labelled button; the label still names it for screen readers.
+   */
+  save?: boolean;
 }) {
   const colors = usePalette();
+  if (save && isIPhoneDuo) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={onPress}
+        style={({ pressed }) => [styles.saveCheck, { backgroundColor: colors.tint }, pressed && styles.pressed, disabled && styles.disabled]}>
+        <Check size={24} strokeWidth={2.5} color="#fff" />
+      </Pressable>
+    );
+  }
   const fill = kind === 'warning' ? '#b3362f' : kind === 'primary' || selected ? colors.accent : colors.surfaceRaised;
   const text = kind === 'warning' ? '#fff' : kind === 'primary' || selected ? colors.background : colors.text;
   return (
@@ -184,7 +204,8 @@ const styles = StyleSheet.create({
   bodyContent: { gap: spacing.md },
   title: { fontSize: 20, fontWeight: '700' },
   text: { fontSize: 16, lineHeight: 22 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  saveCheck: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   button: {
     flexGrow: 1,
     flexBasis: 0,

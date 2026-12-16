@@ -243,7 +243,7 @@ export function NameDialog({
       )}
       <DialogActions>
         <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label={action} kind="primary" disabled={!name.trim()} onPress={save} />
+        <DialogButton label={action} save={action === 'Save'} kind="primary" disabled={!name.trim()} onPress={save} />
       </DialogActions>
     </Dialog>
   );
@@ -376,7 +376,7 @@ function OpponentDeckDialog({
       )}
       <DialogActions>
         <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label={deck ? 'Save' : 'Add'} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
+        <DialogButton label={deck ? 'Save' : 'Add'} save={!!deck} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
       </DialogActions>
     </Dialog>
   );

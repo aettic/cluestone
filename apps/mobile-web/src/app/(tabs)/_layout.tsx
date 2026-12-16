@@ -1,15 +1,20 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NativeTabs } from 'expo-router/native-tabs';
 
-import { NoToolbar } from '@/components/duo-bar';
-import { Toolbar } from '@/components/toolbar';
+import { useDuoPageInset } from '@/components/duo-bar';
+import { Toolbar, tabButtons } from '@/components/toolbar';
+import { useTrackerFullScreen } from '@/components/tracker-status';
 import { isIPhoneDuo } from '@/components/use-small-screen';
+import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
-  // iPhone Duo: the buttons are native bar buttons in the system's side bar (see duo-bar.tsx),
-  // so the top bar steps aside.
-  const tabs = (
-    <Tabs tabBar={(props) => (isIPhoneDuo ? <NoToolbar /> : <Toolbar {...props} />)} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
+  return isIPhoneDuo ? <DuoTabs /> : <TopBarTabs />;
+}
+
+/** Everywhere but iPhone Duo: the app's own toolbar along the top. */
+function TopBarTabs() {
+  return (
+    <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
       <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
       <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
       <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
@@ -17,8 +22,25 @@ export default function TabsLayout() {
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );
-  // The side bar adds a safe area on its side, but only inside this screen: the app's root
-  // safe-area provider sits above the native header and can't see it. A provider here can,
-  // so every page's safe-area padding keeps its content clear of the bar.
-  return isIPhoneDuo ? <SafeAreaProvider>{tabs}</SafeAreaProvider> : tabs;
+}
+
+/**
+ * iPhone Duo: the five tabs are the native tab bar, which iOS puts at the bottom of its side
+ * bar (or along the bottom, where it uses horizontal bars). The page's actions are native
+ * bar buttons at the top (see duo-bar.tsx). The tab bar hides while the tracker is full screen.
+ */
+function DuoTabs() {
+  const colors = usePalette();
+  const [trackerFullScreen] = useTrackerFullScreen();
+  useDuoPageInset();
+  return (
+    <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen}>
+      {tabButtons.map(({ route, label, sfSymbol }) => (
+        <NativeTabs.Trigger key={route} name={route}>
+          <NativeTabs.Trigger.Icon sf={sfSymbol} />
+          <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
+        </NativeTabs.Trigger>
+      ))}
+    </NativeTabs>
+  );
 }

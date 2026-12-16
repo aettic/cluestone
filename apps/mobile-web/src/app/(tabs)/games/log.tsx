@@ -13,6 +13,8 @@ import { DateField } from '@/components/date-field';
 import { type LogSeat, LogSeats } from '@/components/games/log-seats';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Card, Screen } from '@/components/screen';
+import { saveAction, useToolbarActions } from '@/components/toolbar-actions';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { SelectField } from '@/components/select-field';
 import { TextField } from '@/components/text-field';
 import { type TableOptions, loadTableOptions } from '@/data/games';
@@ -84,8 +86,12 @@ export default function LogGameScreen() {
     }
   };
 
+  const cancel = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+  // On iPhone Duo Back (cancel) and a teal Save check are buttons in the side bar.
+  useToolbarActions(isIPhoneDuo ? [saveAction(() => void save(), !ending || saving, 'Save game')] : [], `${!!ending} ${saving}`);
+
   return (
-    <Screen title="Log game">
+    <Screen title="Log game" back={isIPhoneDuo ? { label: 'Cancel', onPress: cancel } : undefined}>
       <Body muted>For a game played without the tracker. Choose who played which deck, and the result.</Body>
       {/* Above the seats, so the open Players list covers them on every platform. */}
       <View style={styles.raised}>
@@ -131,10 +137,12 @@ export default function LogGameScreen() {
         </Card>
       )}
       {problem && <Body muted>{problem}</Body>}
-      <DialogActions>
-        <DialogButton label="Cancel" onPress={() => (router.canGoBack() ? router.back() : router.replace('/games'))} />
-        <DialogButton label="Save game" kind="primary" disabled={!ending || saving} onPress={() => void save()} />
-      </DialogActions>
+      {!isIPhoneDuo && (
+        <DialogActions>
+          <DialogButton label="Cancel" onPress={cancel} />
+          <DialogButton label="Save game" kind="primary" disabled={!ending || saving} onPress={() => void save()} />
+        </DialogActions>
+      )}
 
       {picking !== undefined && (
         <SeatPlayerDialog

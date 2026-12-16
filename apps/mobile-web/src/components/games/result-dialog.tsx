@@ -60,7 +60,7 @@ export function ResultDialog({
       <ResultChoices names={names} ending={ending} onChange={setEnding} />
       <DialogActions>
         <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label="Save" kind="primary" disabled={!ending} onPress={() => ending && onSave(ending)} />
+        <DialogButton label="Save" save kind="primary" disabled={!ending} onPress={() => ending && onSave(ending)} />
       </DialogActions>
     </Dialog>
   );
