@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Body } from '@/components/screen';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
@@ -35,15 +36,19 @@ export default function AddCardsScreen() {
   const [added, setAdded] = useState<Record<string, { deck: number; maybe: number; commander: boolean }>>({});
   const search = useRef(0);
   const [kind, setKind] = useState<'cards' | 'tokens'>('cards');
+  const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
 
-  const run = async () => {
+  const run = async (hide = hideUniversesBeyond) => {
     const query = text.trim();
     if (!query) return;
     const request = ++search.current;
     setBusy(true);
     setError(undefined);
     try {
-      const page = kind === 'tokens' ? await scryfall.searchTokens(query) : await scryfall.search(query);
+      const page =
+        kind === 'tokens'
+          ? await scryfall.searchTokens(query, { hideUniversesBeyond: hide })
+          : await scryfall.search(query, { hideUniversesBeyond: hide });
       if (request === search.current) setResults({ cards: page.cards, page, total: page.total });
     } catch (reason) {
       if (request === search.current) setError(reason instanceof Error ? reason.message : String(reason));
@@ -98,28 +103,38 @@ export default function AddCardsScreen() {
             </Pressable>
             <Text style={[styles.title, { color: colors.text }]}>Add cards</Text>
           </View>
-          <View accessibilityRole="tablist" style={styles.kinds}>
-            {(['cards', 'tokens'] as const).map((option) => {
-              const selected = kind === option;
-              return (
-                <Pressable
-                  key={option}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => {
-                    setKind(option);
-                    setResults(undefined);
-                  }}
-                  style={[
-                    styles.kind,
-                    { borderColor: selected ? colors.tint : colors.border, backgroundColor: selected ? colors.tint : 'transparent' },
-                  ]}>
-                  <Text style={[styles.kindText, { color: selected ? '#fff' : colors.text }]}>
-                    {option === 'cards' ? 'Cards' : 'Tokens'}
-                  </Text>
-                </Pressable>
-              );
-            })}
+          <View style={styles.options}>
+            <View accessibilityRole="tablist" style={styles.kinds}>
+              {(['cards', 'tokens'] as const).map((option) => {
+                const selected = kind === option;
+                return (
+                  <Pressable
+                    key={option}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setKind(option);
+                      setResults(undefined);
+                    }}
+                    style={[
+                      styles.kind,
+                      { borderColor: selected ? colors.tint : colors.border, backgroundColor: selected ? colors.tint : 'transparent' },
+                    ]}>
+                    <Text style={[styles.kindText, { color: selected ? '#fff' : colors.text }]}>
+                      {option === 'cards' ? 'Cards' : 'Tokens'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <UniversesBeyondToggle
+              value={hideUniversesBeyond}
+              onChange={(hide) => {
+                setHideUniversesBeyond(hide);
+                // Search again so the results follow the switch.
+                if (results) void run(hide);
+              }}
+            />
           </View>
           <View style={[styles.searchBox, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
             <Search size={20} color={colors.textMuted} />
@@ -127,7 +142,7 @@ export default function AddCardsScreen() {
               accessibilityLabel="Search Scryfall"
               value={text}
               onChangeText={setText}
-              onSubmitEditing={run}
+              onSubmitEditing={() => void run()}
               returnKeyType="search"
               autoFocus
               autoCorrect={false}
@@ -270,6 +285,7 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: maxContentWidth, gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { fontSize: 28, fontWeight: '700' },
+  options: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   kinds: { flexDirection: 'row', gap: spacing.xs },
   kind: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg, borderWidth: 1 },
   kindText: { fontSize: 14, fontWeight: '600' },

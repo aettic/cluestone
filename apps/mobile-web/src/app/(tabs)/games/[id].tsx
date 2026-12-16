@@ -84,10 +84,7 @@ export default function GameScreen() {
   const unfinished = game.status === 'in_progress' || game.status === 'paused';
 
   return (
-    <Screen title={formatPlayedOn(game.played_on)}>
-      <DialogActions>
-        <DialogButton label="‹ Games" onPress={back} />
-      </DialogActions>
+    <Screen title={formatPlayedOn(game.played_on)} back={{ label: 'Back to Games', onPress: back }}>
       {problem && <Body muted>{problem}</Body>}
       <Card>
         <ResultBar

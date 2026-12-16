@@ -5,18 +5,32 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { TextField } from '@/components/text-field';
+import { UniversesBeyondMark, UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** One card's art, cropped the way the gallery tile shows it. */
-function ArtTile({ card, label, selected, onPress }: { card: PrintedCard; label: string; selected?: boolean; onPress: () => void }) {
+function ArtTile({
+  card,
+  label,
+  selected,
+  universesBeyond,
+  onPress,
+}: {
+  card: PrintedCard;
+  label: string;
+  selected?: boolean;
+  /** Marks the art as a Universes Beyond printing. */
+  universesBeyond?: boolean;
+  onPress: () => void;
+}) {
   const colors = usePalette();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={universesBeyond ? `${label}, Universes Beyond` : label}
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => [styles.tile, { borderColor: selected ? colors.tint : colors.border }, pressed && styles.pressed]}>
@@ -24,6 +38,11 @@ function ArtTile({ card, label, selected, onPress }: { card: PrintedCard; label:
         <Image source={{ uri: card.artCrop }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]} />
+      )}
+      {universesBeyond && (
+        <View style={styles.ubMark}>
+          <UniversesBeyondMark size={14} />
+        </View>
       )}
       <Text numberOfLines={1} style={[styles.label, { color: colors.textMuted }]}>
         {label}
@@ -52,7 +71,8 @@ export function ArtworkPicker({
   const [choosingCommander, setChoosingCommander] = useState(false);
   const [text, setText] = useState('');
   const [cards, setCards] = useState<PrintedCard[]>();
-  const [printings, setPrintings] = useState<{ card: PrintedCard; all?: PrintedCard[] }>();
+  const [printings, setPrintings] = useState<{ card: PrintedCard; all?: PrintedCard[]; universesBeyond?: Set<string> }>();
+  const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const latest = useRef(0);
@@ -69,7 +89,7 @@ export function ArtworkPicker({
       setBusy(true);
       setError(undefined);
       try {
-        const page = await scryfall.search(query, { extras: true });
+        const page = await scryfall.search(query, { extras: true, hideUniversesBeyond });
         if (request === latest.current) setCards(page.cards);
       } catch (reason) {
         if (request === latest.current) {
@@ -81,7 +101,7 @@ export function ArtworkPicker({
       }
     }, 400);
     return () => clearTimeout(timer);
-  }, [text]);
+  }, [text, hideUniversesBeyond]);
 
   const choose = async (printing: PrintedCard) => {
     try {
@@ -96,6 +116,8 @@ export function ArtworkPicker({
     setPrintings({ card });
     setError(undefined);
     try {
+      // Scryfall's card data doesn't say which printings are Universes Beyond, so a second search finds them.
+      const ubIds = scryfall.universesBeyondPrintingIds(card.oracleId).catch(() => new Set<string>());
       let page = await scryfall.printings(card.oracleId);
       const all = [...page.cards];
       // A few cards have hundreds of printings; four pages is plenty to choose from.
@@ -107,7 +129,7 @@ export function ArtworkPicker({
       const seen = new Set<string>();
       const distinct = all.filter((printing) => printing.artCrop && !seen.has(printing.artCrop) && seen.add(printing.artCrop));
       if (distinct.length <= 1) await choose(distinct[0] ?? card);
-      else setPrintings({ card, all: distinct });
+      else setPrintings({ card, all: distinct, universesBeyond: await ubIds });
     } catch (reason) {
       setPrintings(undefined);
       setError(reason instanceof Error ? reason.message : String(reason));
@@ -144,17 +166,23 @@ export function ArtworkPicker({
   }
 
   if (printings) {
+    const shownPrintings = hideUniversesBeyond
+      ? printings.all?.filter((printing) => !printings.universesBeyond?.has(printing.id))
+      : printings.all;
     return (
       <Dialog title={`Art for ${printings.card.name}`} onClose={onClose} maxWidth={620}>
         {error && <DialogText muted>{error}</DialogText>}
         {!printings.all && !error && <ActivityIndicator />}
+        <UniversesBeyondToggle value={hideUniversesBeyond} onChange={setHideUniversesBeyond} />
+        {shownPrintings?.length === 0 && <DialogText muted>Every printing of this card is Universes Beyond.</DialogText>}
         <View style={styles.grid}>
-          {printings.all?.map((printing) => (
+          {shownPrintings?.map((printing) => (
             <ArtTile
               key={printing.id}
               card={printing}
               label={`${printing.set.toUpperCase()} ${printing.collectorNumber} · ${printing.setName}`}
               selected={printing.id === printings.card.id}
+              universesBeyond={printings.universesBeyond?.has(printing.id)}
               onPress={() => void choose(printing)}
             />
           ))}
@@ -176,6 +204,7 @@ export function ArtworkPicker({
         placeholder="Valgavoth, Harrower of Souls"
         returnKeyType="search"
       />
+      <UniversesBeyondToggle value={hideUniversesBeyond} onChange={setHideUniversesBeyond} />
       {busy && <ActivityIndicator />}
       {error && <DialogText muted>{error}</DialogText>}
       {shownCards?.length === 0 && !busy && !error && <DialogText muted>No cards found.</DialogText>}
@@ -208,4 +237,5 @@ const styles = StyleSheet.create({
   art: { width: '100%', aspectRatio: 32 / 19 },
   label: { fontSize: 13, paddingHorizontal: 8, paddingVertical: 5 },
   pressed: { opacity: 0.75 },
+  ubMark: { position: 'absolute', top: 6, right: 6 },
 });

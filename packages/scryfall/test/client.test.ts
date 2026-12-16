@@ -90,6 +90,32 @@ describe('Scryfall', () => {
     expect(urls[1]).toContain('include_extras=true');
   });
 
+  it('leaves out Universes Beyond printings when asked', async () => {
+    const urls: string[] = [];
+    const fetch: Fetch = async (url) => {
+      urls.push(decodeURIComponent(url));
+      return respond(200, { data: [valgavoth] });
+    };
+    const client = new Scryfall(fetch, {}, 0);
+    await client.search('sol ring', { hideUniversesBeyond: true });
+    await client.searchTokens('treasure', { hideUniversesBeyond: true });
+    await client.searchTokens('treasure');
+    expect(urls[0]).toContain('q=(sol ring) game:paper not:universesbeyond prefer:notub');
+    expect(urls[1]).toContain('game:paper not:universesbeyond (layout:token');
+    expect(urls[2]).not.toContain('universesbeyond');
+  });
+
+  it('finds the ids of a card’s Universes Beyond printings', async () => {
+    const urls: string[] = [];
+    const fetch: Fetch = async (url) => {
+      urls.push(decodeURIComponent(url));
+      return respond(200, urls.length === 1 ? { data: [valgavoth], has_more: true, next_page: 'https://api.scryfall.com/next' } : { data: [{ ...valgavoth, id: 'other' }] });
+    };
+    const ids = await new Scryfall(fetch, {}, 0).universesBeyondPrintingIds('oracle-1');
+    expect(urls[0]).toContain('oracleid:oracle-1 game:paper is:universesbeyond');
+    expect([...ids]).toEqual([valgavoth.id, 'other']);
+  });
+
   it('treats no results as an empty page', async () => {
     const page = await new Scryfall(async () => respond(404, {}), {}, 0).search('zzzz');
     expect(page.cards).toEqual([]);
