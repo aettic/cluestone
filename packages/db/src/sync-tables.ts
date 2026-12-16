@@ -86,24 +86,54 @@ export function rawTables() {
 
 const writes = ['INSERT', 'UPDATE', 'DELETE'] as const;
 
+// One setup at a time per database: the app can ask twice at nearly the same moment (the phone
+// waking up while the sign-in token is renewed), and two runs interleaving their drops and
+// creates made the second fail on a trigger the first had just made.
+const settingUp = new WeakMap<SqlDatabase, Promise<void>>();
+
+function oneAtATime(db: SqlDatabase, task: () => Promise<void>): Promise<void> {
+  const previous = settingUp.get(db) ?? Promise.resolve();
+  const run = previous.catch(() => {}).then(task);
+  settingUp.set(db, run);
+  return run;
+}
+
 /**
  * Starts recording every local change to the synced tables, for upload. Only done while sync is
  * on, so a device that never signs in queues nothing. `toJson` is PowerSync's
  * `(table) => Schema.rawTableToJson(table)`, passed in so this package needn't depend on PowerSync.
+ * Safe to call again while recording: the triggers are replaced in one transaction.
  */
-export async function startRecordingChanges(db: SqlDatabase, toJson: (table: { name: string; schema: unknown }) => unknown): Promise<void> {
-  await stopRecordingChanges(db);
-  for (const table of syncTables) {
-    const declaration = JSON.stringify(toJson({ name: table.name, schema: { tableName: table.name, syncedColumns: [...table.columns] } }));
-    for (const write of writes) {
-      await db.runAsync('SELECT powersync_create_raw_table_crud_trigger(?, ?, ?)', [declaration, `sync_${table.name}_${write.toLowerCase()}`, write]);
-    }
-  }
+export function startRecordingChanges(db: SqlDatabase, toJson: (table: { name: string; schema: unknown }) => unknown): Promise<void> {
+  return oneAtATime(db, () =>
+    db.transaction(async (tx) => {
+      await dropTriggers(tx);
+      for (const table of syncTables) {
+        const declaration = JSON.stringify(toJson({ name: table.name, schema: { tableName: table.name, syncedColumns: [...table.columns] } }));
+        for (const write of writes) {
+          try {
+            await tx.runAsync('SELECT powersync_create_raw_table_crud_trigger(?, ?, ?)', [declaration, triggerName(table, write), write]);
+          } catch (error) {
+            // Already there (made by another copy of the app's connection): that's the trigger we want.
+            if (!/already exists/i.test(error instanceof Error ? error.message : String(error))) throw error;
+          }
+        }
+      }
+    }),
+  );
 }
 
 /** Stops recording local changes (sign out). */
-export async function stopRecordingChanges(db: SqlDatabase): Promise<void> {
+export function stopRecordingChanges(db: SqlDatabase): Promise<void> {
+  return oneAtATime(db, () => dropTriggers(db));
+}
+
+async function dropTriggers(db: SqlDatabase): Promise<void> {
   for (const table of syncTables) {
-    for (const write of writes) await db.execAsync(`DROP TRIGGER IF EXISTS sync_${table.name}_${write.toLowerCase()}`);
+    for (const write of writes) await db.execAsync(`DROP TRIGGER IF EXISTS ${triggerName(table, write)}`);
   }
+}
+
+function triggerName(table: SyncTable, write: (typeof writes)[number]): string {
+  return `sync_${table.name}_${write.toLowerCase()}`;
 }

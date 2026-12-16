@@ -21,8 +21,21 @@ export class CluestoneConnector implements PowerSyncBackendConnector {
   async fetchCredentials(): Promise<PowerSyncCredentials | null> {
     const { data, error } = await this.supabase.auth.getSession();
     if (error) throw error;
-    if (!data.session) return null;
-    return { endpoint: readSyncConfig().powerSyncUrl, token: data.session.access_token };
+    let session = data.session;
+    if (!session) return null;
+    // A phone that slept past the token's hour wakes with an expired (or nearly expired) token, before
+    // Supabase's own renewal timer has run again: renew it here so PowerSync never connects with it.
+    if (expiresSoon(session.expires_at)) {
+      const renewed = await this.supabase.auth.refreshSession();
+      if (renewed.error) throw renewed.error;
+      session = renewed.data.session;
+      if (!session) return null;
+    }
+    return {
+      endpoint: readSyncConfig().powerSyncUrl,
+      token: session.access_token,
+      expiresAt: session.expires_at ? new Date(session.expires_at * 1000) : undefined,
+    };
   }
 
   async uploadData(database: CommonPowerSyncDatabase): Promise<void> {
@@ -42,4 +55,12 @@ export class CluestoneConnector implements PowerSyncBackendConnector {
       await batch.complete();
     }
   }
+}
+
+/** How close to expiry a session token is renewed before PowerSync gets it. */
+const renewMarginSeconds = 60;
+
+/** Whether a token (its expiry in seconds since 1970, as Supabase gives it) has expired or is about to. */
+export function expiresSoon(expiresAt: number | undefined, now = Date.now()): boolean {
+  return expiresAt !== undefined && expiresAt * 1000 - now < renewMarginSeconds * 1000;
 }
