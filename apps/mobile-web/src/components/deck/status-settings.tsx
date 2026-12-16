@@ -11,7 +11,7 @@ import { ColorPicker } from '@/components/color-picker';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { lucideIconNames } from '@/components/lucide-icons';
 import { TextField } from '@/components/text-field';
-import { radius, spacing } from '@/theme/colors';
+import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** Quick colors; the picker below them reaches any other. The first six match the built-in statuses' tones. */
@@ -64,7 +64,7 @@ export function CustomStatusSettings({ usedInDeck = [] }: { usedInDeck?: readonl
             accessibilityRole="button"
             accessibilityLabel={`Edit status ${status.label}`}
             onPress={() => setEditing(status)}
-            style={[styles.row, { backgroundColor: colors.surfaceRaised }]}>
+            style={[styles.row, { backgroundColor: withAlpha(color, 0.4) }]}>
             <View style={[styles.swatch, { backgroundColor: color }]}>
               <StatusIcon icon={status.icon ?? 'tag'} size={18} color={inkFor(color)} />
             </View>
@@ -136,7 +136,7 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
 
   return (
     <Dialog title={status.label ? 'Edit status' : 'New status'} onClose={onClose} maxWidth={560}>
-      <View style={[styles.preview, { backgroundColor: `${color}55` }]}>
+      <View style={[styles.preview, { backgroundColor: withAlpha(color, 0.4) }]}>
         <View style={[styles.swatch, { backgroundColor: color }]}>
           <StatusIcon icon={icon} size={18} color={ink} />
         </View>
