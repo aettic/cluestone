@@ -9,6 +9,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { Chip } from '@/components/games/chip';
 import { journalPrompt } from '@/components/games/game-record-dialog';
+import { DateField } from '@/components/date-field';
 import { ResultChoices } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Card, Screen } from '@/components/screen';
@@ -83,7 +84,7 @@ export default function LogGameScreen() {
     <Screen title="Log game">
       <Body muted>For a game played without the tracker. Choose who played which deck, and the result.</Body>
       <Card>
-        <TextField label="Played on (YYYY-MM-DD)" value={playedOn} onChangeText={setPlayedOn} inputMode="numeric" />
+        <DateField label="Played on" value={playedOn} onChange={setPlayedOn} />
         <Text style={[styles.label, { color: colors.textMuted }]}>Number of players</Text>
         <View style={styles.wrap}>
           {seatCounts.map((count) => (

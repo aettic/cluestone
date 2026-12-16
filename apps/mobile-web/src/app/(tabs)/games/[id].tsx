@@ -7,6 +7,7 @@ import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { DateField } from '@/components/date-field';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Chip } from '@/components/games/chip';
 import { LinkedNote, type NoteCard } from '@/components/linked-note';
@@ -16,7 +17,6 @@ import { ResultBar } from '@/components/games/result-bar';
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Card, Screen } from '@/components/screen';
-import { TextField } from '@/components/text-field';
 import { describeLength, formatPlayedOn, seatTitle, winColor } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { seatColorValues, spacing } from '@/theme/colors';
@@ -267,13 +267,12 @@ function SeatRow({
 function PlayedOn({ date, onSave }: { date: string; onSave: (date: string) => Promise<void> }) {
   const [value, setValue] = useState(date);
   return (
-    <TextField
-      label="Played on (YYYY-MM-DD)"
+    <DateField
+      label="Played on"
       value={value}
-      onChangeText={setValue}
-      inputMode="numeric"
-      onBlur={() => {
-        if (value !== date) void onSave(value.trim()).then(undefined, () => setValue(date));
+      onChange={(day) => {
+        setValue(day);
+        if (day !== date) void onSave(day).then(undefined, () => setValue(date));
       }}
     />
   );
