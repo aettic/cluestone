@@ -74,16 +74,22 @@ export function CardLabels({
   if (show === 'statuses') {
     return (
       <View style={styles.labels}>
+        {/* Two to a row, each half the row; plain flex rather than percentage widths, which went wrong after turning the phone. */}
         <View style={styles.statusGrid}>
-          {statusOptions.map((status) => (
-            <StatusButton
-              key={status.id}
-              toggle
-              status={status}
-              chosen={annotation.statuses}
-              onPress={() => toggleStatus(status.id)}
-              style={styles.statusItem}
-            />
+          {pairs(statusOptions).map((pair) => (
+            <View key={pair[0]!.id} style={styles.statusRow}>
+              {pair.map((status) => (
+                <StatusButton
+                  key={status.id}
+                  toggle
+                  status={status}
+                  chosen={annotation.statuses}
+                  onPress={() => toggleStatus(status.id)}
+                  style={styles.statusItem}
+                />
+              ))}
+              {pair.length === 1 && <View style={styles.statusItem} />}
+            </View>
           ))}
         </View>
         <AddLabel placeholder="New status" onAdd={(label) => toggleStatus(label)} />
@@ -176,11 +182,19 @@ export function LabelCounts({ counts }: { counts: readonly { label: string; coun
   );
 }
 
+/** Items two at a time, for a two-column grid. */
+function pairs<T>(items: readonly T[]): T[][] {
+  const rows: T[][] = [];
+  for (let index = 0; index < items.length; index += 2) rows.push(items.slice(index, index + 2));
+  return rows;
+}
+
 const styles = StyleSheet.create({
   labels: { gap: 8 },
-  statusGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  statusGrid: { gap: 8 },
+  statusRow: { flexDirection: 'row', gap: 8 },
   // Two to a row at most, so the labels have room (a percentage width, which iOS honors where flexBasis wasn't).
-  statusItem: { flexGrow: 1, width: '46%' },
+  statusItem: { flex: 1, minWidth: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     paddingHorizontal: 12,
