@@ -318,7 +318,7 @@ export function CategoryDialog({
       <DialogText muted>Deleting the category keeps its cards in the maybeboard, under Uncategorized.</DialogText>
       <DialogActions>
         <DialogButton label="Delete" kind="warning" onPress={onDelete} />
-        <DialogButton label="Save" kind="primary" disabled={!name.trim()} onPress={save} />
+        <DialogButton label="Save" save kind="primary" disabled={!name.trim()} onPress={save} />
       </DialogActions>
     </Dialog>
   );

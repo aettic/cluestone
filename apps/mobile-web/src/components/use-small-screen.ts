@@ -20,14 +20,13 @@ export function useSmallScreen() {
 export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').startsWith('iPhone Duo');
 
 /**
- * The safe-area edges a page pads by. On iPhone Duo the side bar may overlap a page, like
- * Safari and Books, so pages pad only for the tab bar at the bottom and design their content
- * toward the left instead of shrinking the window. Elsewhere pages keep clear of the sides
- * (the camera cutout when turned sideways), and `bottom` adds the bottom edge.
+ * The safe-area edges a page pads by, so the side bar's controls never cover its content.
+ * On iPhone Duo that includes the tab bar at the bottom. Elsewhere pages keep clear of the
+ * sides (the camera cutout when turned sideways), and `bottom` adds the bottom edge.
  */
 export function pageEdges(bottom = false): Edge[] {
-  if (isIPhoneDuo) return ['bottom'];
-  return bottom ? ['left', 'right', 'bottom'] : ['left', 'right'];
+  if (isIPhoneDuo || bottom) return ['left', 'right', 'bottom'];
+  return ['left', 'right'];
 }
 
 /**

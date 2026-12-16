@@ -223,7 +223,7 @@ function Tracker({
       style={[
         styles.screen,
         { backgroundColor: colors.background, paddingTop: duo ? 0 : inset },
-        duo && !fullScreen && { paddingLeft: Math.max(spacing.sm, safe.left), paddingRight: Math.max(spacing.sm, safe.right) },
+        duo && { paddingLeft: Math.max(spacing.sm, safe.left), paddingRight: Math.max(spacing.sm, safe.right) },
       ]}>
       {/*
         Full screen while the tracker is open, like a game: the status bar is hidden.
@@ -232,7 +232,7 @@ function Tracker({
         the top, where `hidden` applies. The Duo keeps its side bar, clock and all
         (with the app's buttons in it), until the tracker goes full screen.
       */}
-      {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
+      {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo ? 'automatic' : 'disabled'} />}
       {duo && status !== '' && (
         <Text testID="tracker-status-line" numberOfLines={1} style={[styles.statusLine, { color: colors.text }]}>
           {status}

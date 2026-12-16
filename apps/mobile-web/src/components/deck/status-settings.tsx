@@ -190,7 +190,7 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
       <DialogActions>
         {!isNew && <DialogButton label="Delete" kind="warning" onPress={() => setConfirmingDelete(true)} />}
         <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label="Save" kind="primary" onPress={done} />
+        <DialogButton label="Save" save kind="primary" onPress={done} />
       </DialogActions>
     </Dialog>
   );

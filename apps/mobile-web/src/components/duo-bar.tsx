@@ -3,38 +3,53 @@ import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-r
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useToolbarActionList } from '@/components/toolbar-actions';
+import { useToolbarActionList, useToolbarBackItem } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerFullScreen } from '@/components/tracker-status';
 import { isIPhoneDuo } from '@/components/use-small-screen';
 import { spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 /**
- * iPhone Duo, in every position: the app uses Apple's side bar, like Safari and Books.
+ * iPhone Duo, in every position: the app uses Apple's side bar, like Safari, Books and Notes.
  * The system's clock, Wi-Fi and battery sit at the top of the strip, and the controls are
  * native bar buttons from UIKit's own bars (custom-drawn views aren't considered by the
- * strip). They split the way Apple's apps do:
+ * strip). They follow Apple's order:
  *
- * - The open page's actions (Add card, Filter, and so on) are navigation bar buttons. They
- *   gather at the top of the strip, just under the clock.
+ * - First the page's Back button, then its prominent action (Add card, Save), then the rest.
+ *   These are navigation bar buttons, gathered at the top of the strip under the clock.
  * - The five tabs are the native tab bar (see the tabs layout), at the bottom.
  *
  * Where iOS uses horizontal bars instead, the same buttons sit in a native bar along the top
  * and the tab bar along the bottom.
  *
  * These are the options for the root stack's tabs screen. The header is only shown while the
- * page has actions, and not while the tracker is full screen.
+ * page has a Back or actions, and not while the tracker is full screen.
  */
 export function useDuoBarOptions(): NativeStackNavigationOptions {
   const segments = useSegments() as string[];
   const actions = useToolbarActionList();
+  const back = useToolbarBackItem();
+  const colors = usePalette();
   const [trackerFullScreen] = useTrackerFullScreen();
 
   // Inside the tabs group, the first segment after it names the tab; none is Home.
   const tabIndex = segments.indexOf('(tabs)');
   const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
 
-  if (!isIPhoneDuo || actions.length === 0 || (route === 'tracker' && trackerFullScreen)) return { headerShown: false };
+  if (!isIPhoneDuo || (actions.length === 0 && !back) || (route === 'tracker' && trackerFullScreen)) return { headerShown: false };
+
+  const backItems: NativeStackHeaderItem[] = back
+    ? [
+        {
+          type: 'button',
+          label: back.label,
+          icon: { type: 'sfSymbol', name: 'chevron.left' },
+          identifier: 'back',
+          onPress: back.onPress,
+        },
+      ]
+    : [];
 
   const items = actions.map(
     (action): NativeStackHeaderItem => ({
@@ -42,8 +57,11 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
       label: action.label,
       icon: { type: 'sfSymbol', name: action.sfSymbol },
       identifier: action.key,
+      // The one prominent action (Add card, Save) is filled with the app's accent, like Notes' yellow check.
       variant: action.primary ? 'prominent' : 'plain',
+      tintColor: action.primary ? colors.tint : action.destructive ? '#d9453e' : undefined,
       selected: action.selected,
+      disabled: action.disabled,
       onPress: action.onPress,
     }),
   );
@@ -52,6 +70,8 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
     headerShown: true,
     title: '',
     headerShadowVisible: false,
+    // Leading items go first in the strip (Back), then the trailing ones.
+    unstable_headerLeftItems: () => backItems,
     unstable_headerRightItems: () => items,
   };
 }

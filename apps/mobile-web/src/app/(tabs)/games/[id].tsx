@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
+import { Pencil, Trash2 } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
@@ -17,6 +18,8 @@ import { ResultBar } from '@/components/games/result-bar';
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Card, Screen } from '@/components/screen';
+import { useToolbarActions } from '@/components/toolbar-actions';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { describeLength, formatPlayedOn, seatTitle, winColor } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { seatColorValues, spacing } from '@/theme/colors';
@@ -50,6 +53,19 @@ export default function GameScreen() {
       (reason: unknown) => setProblem(message(reason)),
     );
   const back = () => (router.canGoBack() ? router.back() : router.replace('/games'));
+  // On iPhone Duo Change result and Delete are buttons in the side bar, under Back.
+  const finished = !!game && game.status !== 'in_progress' && game.status !== 'paused';
+  useToolbarActions(
+    isIPhoneDuo && game
+      ? [
+          ...(finished
+            ? [{ key: 'result', label: 'Change result', Icon: Pencil, sfSymbol: 'pencil' as const, onPress: () => setEditing({ kind: 'result' }) }]
+            : []),
+          { key: 'delete', label: 'Delete game', Icon: Trash2, sfSymbol: 'trash', destructive: true, onPress: () => setEditing({ kind: 'delete' }) },
+        ]
+      : [],
+    `${!!game} ${finished}`,
+  );
 
   if (error) {
     return (
@@ -100,7 +116,7 @@ export default function GameScreen() {
         <Body muted>{[game.status === 'completed' && game.winner_seat === null ? 'Winner not recorded' : undefined, describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
         {unfinished ? (
           <Body muted>This game is still going in the tracker.</Body>
-        ) : (
+        ) : isIPhoneDuo ? null : (
           <DialogActions>
             <DialogButton label="Change result" onPress={() => setEditing({ kind: 'result' })} />
           </DialogActions>
@@ -131,9 +147,11 @@ export default function GameScreen() {
         </Card>
       )}
 
-      <DialogActions>
-        <DialogButton label="Delete game" kind="warning" onPress={() => setEditing({ kind: 'delete' })} />
-      </DialogActions>
+      {!isIPhoneDuo && (
+        <DialogActions>
+          <DialogButton label="Delete game" kind="warning" onPress={() => setEditing({ kind: 'delete' })} />
+        </DialogActions>
+      )}
 
       {editing?.kind === 'result' && (
         <ResultDialog

@@ -7,6 +7,8 @@ import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, T
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DialogButton } from '@/components/dialog';
+import { useToolbarActions } from '@/components/toolbar-actions';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { GameTile } from '@/components/games/game-tile';
 import { Body, Card, Screen } from '@/components/screen';
 import { describeWinRate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -30,9 +32,16 @@ export default function GamesScreen() {
   const played = data?.games.filter((game) => yourSeat(game) && game.status !== 'abandoned') ?? [];
   const record = gameRecord(played.map(yourOutcome));
   const top = topDeck(played);
+  // On iPhone Duo Log game is the prominent button in the side bar, with the icon Notes uses to write a note.
+  useToolbarActions(
+    isIPhoneDuo ? [{ key: 'log', label: 'Log game', Icon: NotebookPen, sfSymbol: 'square.and.pencil', primary: true, onPress: () => router.push('/games/log') }] : [],
+    'log',
+  );
 
   return (
-    <Screen title="Games" titleAction={<DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
+    <Screen
+      title="Games"
+      titleAction={isIPhoneDuo ? undefined : <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {data && data.games.length === 0 && (
         <Card>

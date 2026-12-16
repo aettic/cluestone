@@ -1,0 +1,78 @@
+import { ListFilter, SquareDashedMousePointer } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { SegmentedSwitch, type SwitchOption } from '@/components/segmented-switch';
+import { withAlpha } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/**
+ * Filter, the card view and Select, in a row above the card list. On iPhone Duo these sit with
+ * the list they affect instead of in the side bar: Apple keeps controls near the content they
+ * change, and a segmented control is too wide for the bar.
+ */
+export function ListControls<View extends string>({
+  filtering,
+  onFilter,
+  views,
+  view,
+  onView,
+  choosing,
+  onChoose,
+}: {
+  filtering: boolean;
+  onFilter: () => void;
+  views: readonly SwitchOption<View>[];
+  view: View;
+  onView: (view: View) => void;
+  choosing: boolean;
+  onChoose: () => void;
+}) {
+  return (
+    <ViewRow>
+      <PillButton label="Filter" Icon={ListFilter} selected={filtering} onPress={onFilter} />
+      <SegmentedSwitch options={views} value={view} onChange={onView} />
+      <PillButton label={choosing ? 'Done selecting' : 'Select'} Icon={SquareDashedMousePointer} selected={choosing} onPress={onChoose} />
+    </ViewRow>
+  );
+}
+
+function ViewRow({ children }: { children: React.ReactNode }) {
+  return <View style={styles.row}>{children}</View>;
+}
+
+function PillButton({
+  label,
+  Icon,
+  selected,
+  onPress,
+}: {
+  label: string;
+  Icon: typeof ListFilter;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const colors = usePalette();
+  const color = selected ? '#fff' : colors.textMuted;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.pill,
+        { backgroundColor: selected ? colors.tint : withAlpha(colors.surfaceRaised, 0.55) },
+        pressed && styles.pressed,
+      ]}>
+      <Icon size={18} strokeWidth={2} color={color} />
+      <Text style={[styles.text, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  pill: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, borderRadius: 22 },
+  text: { fontSize: 15, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
+});

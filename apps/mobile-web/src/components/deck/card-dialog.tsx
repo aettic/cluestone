@@ -307,7 +307,7 @@ function EditCard({
           )}
           <View style={styles.saveRow}>
             <DialogButton label="Cancel" onPress={onClose} />
-            <DialogButton label={saving ? 'Saving…' : 'Save changes'} kind="primary" disabled={saving} onPress={() => void save()} />
+            <DialogButton label={saving ? 'Saving…' : 'Save changes'} save kind="primary" disabled={saving} onPress={() => void save()} />
           </View>
         </View>
       </View>
