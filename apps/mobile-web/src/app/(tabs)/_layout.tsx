@@ -1,33 +1,20 @@
 import { Tabs } from 'expo-router/js-tabs';
 
-import { Sidebar } from '@/components/sidebar';
+import { NoToolbar } from '@/components/duo-bar';
 import { Toolbar } from '@/components/toolbar';
-import { ToolbarActionsProvider } from '@/components/toolbar-actions';
-import { ToolbarInsetProvider } from '@/components/toolbar-inset';
-import { TrackerSettingsProvider } from '@/components/tracker-settings';
-import { TrackerStatusProvider } from '@/components/tracker-status';
-import { useDuoSidebar } from '@/components/use-small-screen';
+import { useDuoWide } from '@/components/use-small-screen';
 
 export default function TabsLayout() {
-  // iPhone Duo held wide: the toolbar becomes a rail down one side, beside the system's strip.
-  const sidebar = useDuoSidebar();
+  // iPhone Duo held wide: the buttons are native bar buttons in the system's side strip
+  // (see duo-bar.tsx), so the top bar steps aside.
+  const duo = useDuoWide();
   return (
-    <ToolbarInsetProvider>
-      <ToolbarActionsProvider>
-      <TrackerSettingsProvider>
-        <TrackerStatusProvider>
-          <Tabs
-            tabBar={(props) => (sidebar ? <Sidebar {...props} side={sidebar} /> : <Toolbar {...props} />)}
-            screenOptions={{ headerShown: false, tabBarPosition: sidebar ?? 'top' }}>
-            <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
-            <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
-            <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
-            <Tabs.Screen name="games" options={{ title: 'Games' }} />
-            <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
-          </Tabs>
-        </TrackerStatusProvider>
-      </TrackerSettingsProvider>
-      </ToolbarActionsProvider>
-    </ToolbarInsetProvider>
+    <Tabs tabBar={(props) => (duo ? <NoToolbar /> : <Toolbar {...props} />)} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
+      <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
+      <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
+      <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
+      <Tabs.Screen name="games" options={{ title: 'Games' }} />
+      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+    </Tabs>
   );
 }

@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import type { LucideIcon } from 'lucide-react-native';
+import type { SFSymbol } from 'sf-symbols-typescript';
 import { type ReactNode, createContext, useCallback, useContext, useState } from 'react';
 
 /** A button a page puts on the right of the toolbar, like the plugin's deck actions. */
@@ -7,6 +8,8 @@ export interface ToolbarAction {
   key: string;
   label: string;
   Icon: LucideIcon;
+  /** The SF Symbol for the native iOS bar button (iPhone Duo's side strip), standing in for `Icon`. */
+  sfSymbol: SFSymbol;
   onPress: () => void;
   /** Shown as a teal pill with its label, like Add card. */
   primary?: boolean;

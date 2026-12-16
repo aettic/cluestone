@@ -76,6 +76,7 @@ import { usePalette } from '@/theme/use-palette';
 type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'remove';
 
 const viewIcons = { grid: LayoutGrid, stacks: SquareStack, list: List };
+const viewSymbols = { grid: 'square.grid.2x2', stacks: 'rectangle.stack', list: 'list.bullet' } as const;
 const statusIcons = { ready: CircleCheck, wip: Wrench, archived: Archive };
 const statusLabels = {
   ready: 'Ready',
@@ -252,6 +253,7 @@ export default function DeckScreen() {
       key: 'add',
       label: 'Add card',
       Icon: Plus,
+      sfSymbol: 'plus',
       primary: true,
       onPress: () => router.push(`/decks/${id}/add`),
     },
@@ -259,6 +261,7 @@ export default function DeckScreen() {
       key: 'filter',
       label: 'Filter cards',
       Icon: ListFilter,
+      sfSymbol: 'line.3.horizontal.decrease',
       selected: filtering,
       onPress: () => setEditing('filter'),
     },
@@ -268,6 +271,7 @@ export default function DeckScreen() {
           key: option.id,
           label: `${option.label} view`,
           Icon: viewIcons[option.id],
+          sfSymbol: viewSymbols[option.id],
           selected: view === option.id,
           onPress: () => setView(option.id),
         }))),
@@ -275,6 +279,7 @@ export default function DeckScreen() {
       key: 'select',
       label: choosing ? 'Stop selecting' : 'Select cards',
       Icon: SquareDashedMousePointer,
+      sfSymbol: 'checkmark.circle',
       selected: choosing,
       onPress: () => (choosing ? stopSelecting() : setSelecting(true)),
     },
@@ -282,6 +287,7 @@ export default function DeckScreen() {
       key: 'more',
       label: 'More',
       Icon: EllipsisVertical,
+      sfSymbol: 'ellipsis',
       onPress: () => setEditing('more'),
     },
   ];

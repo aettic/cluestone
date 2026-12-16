@@ -7,6 +7,11 @@ import { DatabaseProvider } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
+import { useDuoBarOptions } from '@/components/duo-bar';
+import { ToolbarActionsProvider } from '@/components/toolbar-actions';
+import { ToolbarInsetProvider } from '@/components/toolbar-inset';
+import { TrackerSettingsProvider } from '@/components/tracker-settings';
+import { TrackerStatusProvider } from '@/components/tracker-status';
 import { useDuoWide } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
@@ -61,7 +66,15 @@ export default function RootLayout() {
             <SyncProvider>
               <AppSettingsProvider>
                 <CustomStatusesProvider>
-                  <Stack screenOptions={{ headerShown: false }} />
+                  <ToolbarInsetProvider>
+                    <ToolbarActionsProvider>
+                      <TrackerSettingsProvider>
+                        <TrackerStatusProvider>
+                          <RootStack />
+                        </TrackerStatusProvider>
+                      </TrackerSettingsProvider>
+                    </ToolbarActionsProvider>
+                  </ToolbarInsetProvider>
                 </CustomStatusesProvider>
               </AppSettingsProvider>
             </SyncProvider>
@@ -76,6 +89,20 @@ export default function RootLayout() {
       */}
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} hidden verticalBarBehaviorIOS={duoWide ? 'automatic' : 'disabled'} />
     </ThemeProvider>
+  );
+}
+
+/**
+ * The app's screens. The tabs screen's native header is hidden except on iPhone Duo held
+ * wide, where its bar buttons fill the system's side strip (see duo-bar.tsx). The providers
+ * the toolbar shares with pages sit above this, so the header can read the page's actions.
+ */
+function RootStack() {
+  const duoBar = useDuoBarOptions();
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="(tabs)" options={duoBar} />
+    </Stack>
   );
 }
 
