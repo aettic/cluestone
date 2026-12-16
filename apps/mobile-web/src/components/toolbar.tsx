@@ -2,6 +2,7 @@ import { type Href, usePathname, useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { HeartPulse, House, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
+import type { SFSymbol } from 'sf-symbols-typescript';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 
@@ -13,12 +14,13 @@ import { usePalette } from '@/theme/use-palette';
 
 /** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
 // `path` is the tab's main page: pressing the tab you're already on goes back to it.
-const buttons: { route?: string; path: Href; label: string; Icon: LucideIcon }[] = [
-  { route: 'index', path: '/', label: 'Home', Icon: House },
-  { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers },
-  { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight },
-  { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse },
-  { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings },
+// `sfSymbol` stands in for the icon in the native menu on iPhone Duo (see duo-bar.tsx).
+export const tabButtons: { route: string; path: Href; label: string; Icon: LucideIcon; sfSymbol: SFSymbol }[] = [
+  { route: 'index', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
+  { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers, sfSymbol: 'square.stack.3d.up' },
+  { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight, sfSymbol: 'trophy' },
+  { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse, sfSymbol: 'waveform.path.ecg' },
+  { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings, sfSymbol: 'gearshape' },
 ];
 
 /** Button size for a window: 44 on big screens, down to 34 on a phone in landscape. */
@@ -87,7 +89,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         {/* Darkens the blur so the icons and text stay readable over busy art. */}
         <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.3) }]} />
         <View style={styles.buttons}>
-          {buttons.map(({ route, path, label, Icon }) => {
+          {tabButtons.map(({ route, path, label, Icon }) => {
             const target = route ? state.routes.find((r) => r.name === route) : undefined;
             const active = route !== undefined && route === focused;
             return (
@@ -144,7 +146,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 /** The actions in order, with each run of options sharing a `toggle` name gathered into one list. */
-function groupToggles(actions: readonly ToolbarAction[]): (ToolbarAction | ToolbarAction[])[] {
+export function groupToggles(actions: readonly ToolbarAction[]): (ToolbarAction | ToolbarAction[])[] {
   const out: (ToolbarAction | ToolbarAction[])[] = [];
   for (const action of actions) {
     const last = out[out.length - 1];

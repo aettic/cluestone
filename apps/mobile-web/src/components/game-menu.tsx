@@ -1,4 +1,4 @@
-import { Dices, Flag, type LucideIcon, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { Dices, Flag, type LucideIcon, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
 import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -17,20 +17,28 @@ export const gameMenuOptions = [
   { action: 'pause', label: 'Pause', Icon: Pause },
 ] as const satisfies readonly { action: string; label: string; Icon: LucideIcon }[];
 
-export type GameMenuAction = (typeof gameMenuOptions)[number]['action'];
+/** Added last, while the tracker is full screen on iPhone Duo: the way back to the rail. */
+const exitFullScreenOption = { action: 'exitFullScreen', label: 'Exit full screen', Icon: Minimize } as const;
 
-const sectorAngle = 360 / gameMenuOptions.length;
+export type GameMenuAction = (typeof gameMenuOptions)[number]['action'] | (typeof exitFullScreenOption)['action'];
 
 /**
  * Which part of the menu a point falls on, measured from the menu's center:
  * an option's index, or undefined for the center (close) and outside the disc.
  */
-export function sectorAt(dx: number, dy: number, outerRadius: number, innerRadius: number): number | undefined {
+export function sectorAt(
+  dx: number,
+  dy: number,
+  outerRadius: number,
+  innerRadius: number,
+  count: number = gameMenuOptions.length,
+): number | undefined {
+  const sectorAngle = 360 / count;
   const distance = Math.hypot(dx, dy);
   if (distance <= innerRadius || distance > outerRadius) return undefined;
   // 0° points up and angles grow clockwise, like the options.
   const degrees = ((Math.atan2(dx, -dy) * 180) / Math.PI + 360 + sectorAngle / 2) % 360;
-  return Math.floor(degrees / sectorAngle) % gameMenuOptions.length;
+  return Math.floor(degrees / sectorAngle) % count;
 }
 
 /**
@@ -45,6 +53,7 @@ export function GameMenu({
   centerSize,
   disabled,
   paused = false,
+  fullScreen = false,
   onChoose,
   onClose,
 }: {
@@ -54,6 +63,8 @@ export function GameMenu({
   disabled: Partial<Record<GameMenuAction, boolean>>;
   /** While the game is paused, the Pause option reads Resume. */
   paused?: boolean;
+  /** While the tracker is full screen, a last option leaves it. */
+  fullScreen?: boolean;
   onChoose: (action: GameMenuAction) => void;
   onClose: () => void;
 }) {
@@ -69,12 +80,22 @@ export function GameMenu({
   const disc = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
   const [lit, setLit] = useState<number>();
+  const options: readonly { action: GameMenuAction; label: string; Icon: LucideIcon }[] = fullScreen
+    ? [...gameMenuOptions, exitFullScreenOption]
+    : gameMenuOptions;
+  const sectorAngle = 360 / options.length;
 
   const locate = (event: GestureResponderEvent) =>
-    sectorAt(event.nativeEvent.pageX - origin.current.x, event.nativeEvent.pageY - origin.current.y, size / 2, centerSize / 2);
+    sectorAt(
+      event.nativeEvent.pageX - origin.current.x,
+      event.nativeEvent.pageY - origin.current.y,
+      size / 2,
+      centerSize / 2,
+      options.length,
+    );
   const choose = (index: number | undefined) => {
     if (index === undefined) return onClose();
-    const { action } = gameMenuOptions[index]!;
+    const { action } = options[index]!;
     if (disabled[action]) return;
     onChoose(action);
   };
@@ -110,7 +131,7 @@ export function GameMenu({
               styles.disc,
               { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
-            {gameMenuOptions.map((option, index) => (
+            {options.map((option, index) => (
               <View
                 key={`line-${option.action}`}
                 style={[
@@ -121,7 +142,7 @@ export function GameMenu({
                 <View style={[styles.line, { backgroundColor: colors.border }]} />
               </View>
             ))}
-            {gameMenuOptions.map((option, index) => {
+            {options.map((option, index) => {
               const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
               const off = disabled[action] === true;

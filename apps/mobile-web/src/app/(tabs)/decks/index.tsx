@@ -80,8 +80,8 @@ export default function DecksScreen() {
   // The two views switch from a pill-shaped toggle on the right of the toolbar.
   useToolbarActions(
     [
-      { key: 'mine', label: 'My decks', Icon: PlayingCards, toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
-      { key: 'friends', label: 'Friends', Icon: Users, toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
+      { key: 'mine', label: 'My decks', Icon: PlayingCards, sfSymbol: 'rectangle.stack', toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
+      { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
     ],
     view,
   );

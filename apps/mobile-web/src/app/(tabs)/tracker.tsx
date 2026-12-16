@@ -19,11 +19,13 @@ import {
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
+import { Maximize } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { useDatabase } from '@/data/database';
-import { StatusBar } from 'expo-status-bar';
+import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -35,11 +37,12 @@ import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { useSmallScreen } from '@/components/use-small-screen';
+import { screenCornerRadius, useDuoWide, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
-import { useTrackerStatus } from '@/components/tracker-status';
+import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
+import { useToolbarActions } from '@/components/toolbar-actions';
 import { type Point, TurnButton } from '@/components/turn-button';
 import { radius, seatColorValues, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -145,6 +148,21 @@ function Tracker({
   // Only an iPhone's display has corners rounder than a seat's (an iPad's are about as round).
   const smallScreen = useSmallScreen();
   const screenCorners = Platform.OS === 'ios' && smallScreen;
+  // iPhone Duo held wide: the buttons sit in the system's side strip, and the round and turn go
+  // in a line along the top. A Full screen button in the strip hides the strip; the center
+  // button's menu has the way back.
+  const duo = useDuoWide();
+  const [fullScreenSetting, setFullScreen] = useTrackerFullScreen();
+  const fullScreen = duo && fullScreenSetting;
+  useToolbarActions(
+    duo && !fullScreen ? [{ key: 'full-screen', label: 'Full screen', Icon: Maximize, sfSymbol: 'arrow.up.left.and.arrow.down.right', onPress: () => setFullScreen(true) }] : [],
+    `${duo} ${fullScreen}`,
+  );
+  // The strip is a safe area on its side: the seats stop short of it, and the seats on that
+  // side aren't in the display's corners.
+  const stripEdge = useVerticalBarEdgeIOS();
+  const strip = !duo || fullScreen || stripEdge === null ? undefined : stripEdge === 'leading' ? 'left' : 'right';
+  const safe = useSafeAreaInsets();
   const focused = useIsFocused();
   // Everything on the board scales with its size, so small screens fit.
   const [boardSize, setBoardSize] = useState({ width: 0, height: 0 });
@@ -177,7 +195,8 @@ function Tracker({
 
   const choose = (action: GameMenuAction) => {
     setMenuAt(undefined);
-    if (action === 'extra') setGame((current) => advanceTurn(current, { extra: true }));
+    if (action === 'exitFullScreen') setFullScreen(false);
+    else if (action === 'extra') setGame((current) => advanceTurn(current, { extra: true }));
     else if (action === 'pause') setGame((current) => (current.status === 'paused' ? resumeGame(current) : pauseGame(current)));
     else setDialog(action);
   };
@@ -187,14 +206,26 @@ function Tracker({
 
   // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
   return (
-    <View style={[styles.screen, { backgroundColor: colors.background, paddingTop: inset }]}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: colors.background, paddingTop: duo ? 0 : inset },
+        strip === 'left' && { paddingLeft: Math.max(spacing.sm, safe.left) },
+        strip === 'right' && { paddingRight: Math.max(spacing.sm, safe.right) },
+      ]}>
       {/*
         Full screen while the tracker is open, like a game: the status bar is hidden.
         On iPhone Duo the status bar sits in a vertical bar beside the app, which
         `hidden` alone doesn't affect; turning the vertical bar off moves it back to
-        the top, where `hidden` applies.
+        the top, where `hidden` applies. Held wide, the Duo keeps its strip (with the
+        app's buttons in it) until the tracker goes full screen.
       */}
-      {focused && <StatusBar hidden verticalBarBehaviorIOS="disabled" />}
+      {focused && <StatusBar hidden verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
+      {duo && status !== '' && (
+        <Text testID="tracker-status-line" numberOfLines={1} style={[styles.statusLine, { color: colors.text }]}>
+          {status}
+        </Text>
+      )}
       {(offer || !playing) && (
         <Card>
           {playing && offer && (
@@ -229,11 +260,12 @@ function Tracker({
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
             {row.map((seat, place) => {
-              // The seats in the screen's bottom corners follow the curve of the display.
+              // The seats in the screen's bottom corners follow the curve of the display. Beside the
+              // Duo's side strip, the seats on its side aren't in a corner.
               const bottom = index === rows.length - 1 && screenCorners;
               const corners = bottom && {
-                ...(place === 0 && { borderBottomLeftRadius: screenCornerSeatRadius }),
-                ...(place === row.length - 1 && { borderBottomRightRadius: screenCornerSeatRadius }),
+                ...(place === 0 && strip !== 'left' && { borderBottomLeftRadius: screenCornerSeatRadius }),
+                ...(place === row.length - 1 && strip !== 'right' && { borderBottomRightRadius: screenCornerSeatRadius }),
               };
               const damage = editing[seat];
               // A partner's damage can't be edited once that seat's Partner toggle is off.
@@ -319,6 +351,7 @@ function Tracker({
           centerSize={centerSize}
           disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
           paused={paused}
+          fullScreen={fullScreen}
           onChoose={choose}
           onClose={() => setMenuAt(undefined)}
         />
@@ -401,17 +434,12 @@ function Tracker({
   );
 }
 
-/**
- * On an iPhone the display's corners are rounded far more than a seat's. The seats in the
- * bottom corners match that curve, less the gap between them and the screen's edge, so the
- * two run side by side. iOS doesn't tell apps the display's radius; this one is measured
- * by eye from iPhone Duo, and close to other recent iPhones'.
- */
-const screenCornerRadius = 52;
 const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
+  // The round, turn and active player along the top, on iPhone Duo held wide: a slim line, so the seats keep the height.
+  statusLine: { textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], paddingTop: spacing.xs, marginBottom: -2 },
   board: { flex: 1, position: 'relative', gap: spacing.sm },
   row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
