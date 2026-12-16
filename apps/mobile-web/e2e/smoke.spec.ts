@@ -80,11 +80,12 @@ test('holding the center button opens the game menu', async ({ page }) => {
 test('logs a game played without the tracker', async ({ page }) => {
   await page.goto('/games');
   await page.getByRole('button', { name: 'Log game' }).click();
-  await page.getByRole('button', { name: '3 players' }).click();
+  await page.getByRole('button', { name: 'Players: 4 players' }).click();
+  await page.getByRole('menuitem', { name: '3 players' }).click();
   await page.getByRole('button', { name: 'Choose the player and deck for seat 2' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
-  await page.getByRole('button', { name: 'You won' }).click();
+  await page.getByRole('checkbox', { name: 'You won' }).click();
   await page.getByRole('button', { name: 'Save game' }).click();
   await expect(page.getByLabel('Result: Win')).toBeVisible();
   await expect(page.getByText('Logged by hand')).toBeVisible();
