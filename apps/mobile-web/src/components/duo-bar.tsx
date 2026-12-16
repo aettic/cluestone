@@ -1,12 +1,14 @@
 import { type Href, useRouter, useSegments } from 'expo-router';
 import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useEffect } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { tabButtons } from '@/components/toolbar';
 import { useToolbarActionList } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerFullScreen } from '@/components/tracker-status';
 import { isIPhoneDuo } from '@/components/use-small-screen';
+import { spacing } from '@/theme/colors';
 
 /**
  * iPhone Duo, in every position: the app's toolbar becomes real iOS bar buttons on the
@@ -81,11 +83,13 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
 }
 
 /**
- * Stands in for the top bar on iPhone Duo, where the native bar has the buttons:
- * it draws nothing, and pages start at the top instead of below a floating bar.
+ * Stands in for the top bar on iPhone Duo, where the native bar has the buttons: it draws
+ * nothing, and pages start a comfortable gap below the top of the screen (and any camera
+ * cutout there) instead of below a floating bar.
  */
 export function NoToolbar() {
   const setInset = useSetToolbarInset();
-  useEffect(() => setInset(0), [setInset]);
+  const { top } = useSafeAreaInsets();
+  useEffect(() => setInset(top + spacing.md), [setInset, top]);
   return null;
 }
