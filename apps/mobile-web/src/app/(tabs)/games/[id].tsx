@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
-import { Pencil, Trash2 } from 'lucide-react-native';
+import { ClipboardPen, Trash2 } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
@@ -59,7 +59,7 @@ export default function GameScreen() {
     isIPhoneDuo && game
       ? [
           ...(finished
-            ? [{ key: 'result', label: 'Change result', Icon: Pencil, sfSymbol: 'pencil' as const, onPress: () => setEditing({ kind: 'result' }) }]
+            ? [{ key: 'result', label: 'Change result', Icon: ClipboardPen, sfSymbol: 'pencil.and.list.clipboard' as const, onPress: () => setEditing({ kind: 'result' }) }]
             : []),
           { key: 'delete', label: 'Delete game', Icon: Trash2, sfSymbol: 'trash', destructive: true, onPress: () => setEditing({ kind: 'delete' }) },
         ]

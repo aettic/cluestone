@@ -23,8 +23,10 @@ import { usePalette } from '@/theme/use-palette';
  * Where iOS uses horizontal bars instead, the same buttons sit in a native bar along the top
  * and the tab bar along the bottom.
  *
- * These are the options for the root stack's tabs screen. The header is only shown while the
- * page has a Back or actions, and not while the tracker is full screen.
+ * These are the options for the root stack's tabs screen. The header is always there on Duo
+ * (empty on pages with no buttons), so pages start at the same height, buttons appear without
+ * the header having to change, and nothing flashes when pages move; only the tracker's
+ * full screen hides it.
  */
 export function useDuoBarOptions(): NativeStackNavigationOptions {
   const segments = useSegments() as string[];
@@ -37,7 +39,8 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
   const tabIndex = segments.indexOf('(tabs)');
   const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
 
-  if (!isIPhoneDuo || (actions.length === 0 && !back) || (route === 'tracker' && trackerFullScreen)) return { headerShown: false };
+  // The title is always empty, so the route's name "(tabs)" never shows while the header moves.
+  if (!isIPhoneDuo || (route === 'tracker' && trackerFullScreen)) return { headerShown: false, title: '' };
 
   const backItems: NativeStackHeaderItem[] = back
     ? [

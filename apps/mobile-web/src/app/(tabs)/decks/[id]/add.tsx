@@ -7,7 +7,7 @@ import { Check, ChevronLeft, Crown, Plus, Search } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { PageSafeArea } from '@/components/page-safe-area';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body } from '@/components/screen';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -179,6 +179,7 @@ export default function AddCardsScreen() {
         )}
       />
       <Text style={[styles.credit, { color: colors.textMuted }]}>Card data and images from Scryfall</Text>
+      <BottomInset />
     </PageSafeArea>
   );
 }

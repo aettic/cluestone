@@ -27,11 +27,10 @@ import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
-import { SegmentedSwitch } from '@/components/segmented-switch';
 import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
-import { useToolbarActions } from '@/components/toolbar-actions';
+import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
 import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
@@ -78,15 +77,14 @@ export default function DecksScreen() {
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
-  // The two views switch from a pill-shaped toggle on the right of the toolbar. On iPhone Duo that
-  // switch sits in the page instead (Apple keeps segmented controls out of the side bar).
+  // The two views switch from a pill-shaped toggle on the right of the toolbar. On iPhone Duo the
+  // side bar holds New deck (the prominent button) and, under it, the two views.
+  const views: ToolbarAction[] = [
+    { key: 'mine', label: 'My decks', Icon: PlayingCards, sfSymbol: 'rectangle.stack', toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
+    { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
+  ];
   useToolbarActions(
-    isIPhoneDuo
-      ? []
-      : [
-      { key: 'mine', label: 'My decks', Icon: PlayingCards, sfSymbol: 'rectangle.stack', toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
-      { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
-    ],
+    isIPhoneDuo ? [{ key: 'new-deck', label: 'New deck', Icon: Plus, sfSymbol: 'plus', primary: true, onPress: () => setCreating(true) }, ...views] : views,
     view,
   );
 
@@ -118,16 +116,6 @@ export default function DecksScreen() {
 
   return (
     <Screen title="Decks" showTitle={false} maxWidth={1500}>
-      {isIPhoneDuo && (
-        <SegmentedSwitch
-          value={view}
-          onChange={setView}
-          options={[
-            { key: 'mine', label: 'My decks', Icon: PlayingCards },
-            { key: 'friends', label: 'Friends', Icon: Users },
-          ]}
-        />
-      )}
       {view === 'friends' && <Friends />}
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>

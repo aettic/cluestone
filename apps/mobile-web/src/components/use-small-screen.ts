@@ -21,11 +21,15 @@ export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').sta
 
 /**
  * The safe-area edges a page pads by, so the side bar's controls never cover its content.
- * On iPhone Duo that includes the tab bar at the bottom. Elsewhere pages keep clear of the
- * sides (the camera cutout when turned sideways), and `bottom` adds the bottom edge.
+ * Pages keep clear of the sides (the camera cutout when turned sideways, or Duo's side bar),
+ * and `bottom` adds the bottom edge, except on Duo, where scrolling content runs to the screen's
+ * bottom edge.
  */
 export function pageEdges(bottom = false): Edge[] {
-  if (isIPhoneDuo || bottom) return ['left', 'right', 'bottom'];
+  // On Duo the page runs to the bottom of the screen under the tab bar; it pads its end by the
+  // bar's inset instead (see BottomInset).
+  if (isIPhoneDuo) return ['left', 'right'];
+  if (bottom) return ['left', 'right', 'bottom'];
   return ['left', 'right'];
 }
 
