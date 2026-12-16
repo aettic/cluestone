@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
+import { describeError } from '@/components/error-details';
 
 /** Game notes are in each deck's Games folder, and their tracker data in Games/History. */
 const gameNote = /(?:^|\/)Deck\/[^/]+\/Games\/(?:History\/)?[^/]+\.md$/i;
@@ -75,7 +76,7 @@ export function ObsidianGamesImport() {
       setReport(await importPluginGames(db, found.games, { newId: randomUUID }));
       setFound(undefined);
     } catch (reason) {
-      setProblem(reason instanceof Error ? reason.message : String(reason));
+      setProblem(describeError(reason));
     } finally {
       setBusy(false);
     }

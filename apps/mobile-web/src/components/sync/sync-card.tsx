@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, StyleSheet, View } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
+import { ErrorDetails } from '@/components/error-details';
 import { Body, Card } from '@/components/screen';
 import { SocialButton } from '@/components/sync/social-button';
 import { TextField } from '@/components/text-field';
@@ -390,6 +391,7 @@ function SignedIn({
     <Card>
       <Body>Signed in as {session.user.email ?? describeIdentities(linked)}</Body>
       <Body muted>{describeSync(sync)}</Body>
+      <ErrorDetails detail={syncDetail(sync)} />
       {sync.notice ? (
         <>
           <Body muted>Merged this device into your account: {sync.notice}</Body>
@@ -486,6 +488,13 @@ function describeDeleted(apple: AppleRevoke): string {
   return `${done} To also remove Cluestone from your Apple ID, open Settings on an iPhone, iPad or Mac, tap your name, then Sign in with Apple, and choose Cluestone.`;
 }
 
+/** The technical text behind what describeSync says, if anything went wrong. */
+function syncDetail(sync: ReturnType<typeof useSync>): string | undefined {
+  if (sync.phase === 'error') return sync.detail;
+  if (sync.phase === 'on' && sync.status.problem && !sync.status.connected) return sync.status.problem;
+  return undefined;
+}
+
 /** One plain sentence about how sync is going. */
 function describeSync(sync: ReturnType<typeof useSync>): string {
   const { phase, status, message } = sync;
@@ -493,7 +502,7 @@ function describeSync(sync: ReturnType<typeof useSync>): string {
   if (phase === 'merge-review') return 'Choose what to do with the decks this account and this device both have.';
   if (phase === 'error') return message ?? 'Sync hit a problem.';
   if (phase === 'off') return 'Not syncing.';
-  if (status.problem && !status.connected) return `Can't reach the sync server right now (${status.problem}). Changes are saved here and will upload when it's back.`;
+  if (status.problem && !status.connected) return "Can't reach the sync server right now. Changes are saved here and will upload when it's back.";
   if (!status.connected) return 'Connecting…';
   if (!status.hasSynced || status.downloading) return 'Syncing…';
   if (status.uploading || status.pending > 0) return `Uploading ${status.pending} ${status.pending === 1 ? 'change' : 'changes'}…`;

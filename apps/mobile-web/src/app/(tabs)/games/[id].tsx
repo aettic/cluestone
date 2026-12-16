@@ -21,10 +21,11 @@ import { describeLength, formatPlayedOn, seatTitle, winColor } from '@/data/game
 import { useQuery } from '@/data/use-query';
 import { seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 type Editing = { kind: 'result' } | { kind: 'seat'; seat: number } | { kind: 'delete' };
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const message = (reason: unknown) => describeError(reason);
 
 /**
  * One game: its result, who played which deck, each player's notes, and a

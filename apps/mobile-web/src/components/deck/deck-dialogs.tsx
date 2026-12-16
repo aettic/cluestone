@@ -25,8 +25,9 @@ import type { ListEntry } from '@/data/deck-list';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const message = (reason: unknown) => describeError(reason);
 
 /** Name, status, bracket and Theorycrafted, plus Delete: what used to be the banner at the top of the deck. */
 /** A deck's tags from their JSON column. */

@@ -26,6 +26,7 @@ import { UniversesBeyondMark, UniversesBeyondToggle, useHideUniversesBeyond } fr
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 const finishLabels: Record<Finish, string> = {
   nonfoil: 'Nonfoil',
@@ -108,7 +109,8 @@ export function CardDialog({
 
   return (
     <Dialog title={name} onClose={onClose} maxWidth={wide ? 1040 : 480} showTitle={false}>
-      <View style={[styles.layout, wide && styles.layoutWide]}>
+      {/* Rebuilt when the layout switches (turning the phone), so no width measured for the other layout lingers. */}
+      <View key={wide ? 'wide' : 'narrow'} style={[styles.layout, wide && styles.layoutWide]}>
         <View style={[styles.imageColumn, wide && styles.imageColumnWide]}>
           {image ? (
             <View style={styles.cardFrame} onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}>
@@ -253,7 +255,8 @@ function EditCard({
   const image = printing.images[0]?.normal;
   return (
     <Dialog title="Edit card" onClose={onClose} maxWidth={wide ? 900 : 480}>
-      <View style={[styles.layout, wide && styles.layoutWide]}>
+      {/* Rebuilt when the layout switches (turning the phone), so no width measured for the other layout lingers. */}
+      <View key={wide ? 'wide' : 'narrow'} style={[styles.layout, wide && styles.layoutWide]}>
         <View style={[styles.imageColumn, wide && styles.editImage]}>
           {image ? (
             <Image source={{ uri: image }} style={[styles.card, styles.noSelect]} contentFit="contain" cachePolicy="disk" />
@@ -420,7 +423,7 @@ function PrintingPicker({
           setPrintings(all);
         }
       } catch (reason) {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+        if (!cancelled) setError(describeError(reason));
       }
     })();
     return () => {

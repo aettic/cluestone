@@ -1,60 +1,75 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CalendarDays } from 'lucide-react-native';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { formatDay, parseDay } from '@/components/date-field-days';
+import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /**
- * A labelled date, picked with the system's calendar: iOS's compact date
- * button that opens its calendar, or Android's date dialog. The value is a
- * day as YYYY-MM-DD. (The web version is date-field.web.tsx.)
+ * A labelled date, picked with the system's calendar. On iOS the calendar
+ * sits inline in the app's own dialog (iOS's compact pop-up closed at once
+ * there, with the status bar hidden app-wide); Android uses its date dialog.
+ * The value is a day as YYYY-MM-DD. (The web version is date-field.web.tsx.)
  */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
   const colors = usePalette();
   const scheme = useColorScheme();
   const [open, setOpen] = useState(false);
-  const date = parseDay(value) ?? new Date();
+  // The day being picked in the iOS dialog, kept until Done.
+  const [draft, setDraft] = useState<Date>();
+  const date = useMemo(() => parseDay(value) ?? new Date(), [value]);
 
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
-      {Platform.OS === 'ios' ? (
-        <View style={styles.row}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}`}
+        onPress={() => {
+          setDraft(date);
+          setOpen(true);
+        }}
+        style={[styles.button, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+        <CalendarDays size={20} color={colors.text} />
+        <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
+      </Pressable>
+      {open && Platform.OS === 'ios' && (
+        <Dialog title={label} onClose={() => setOpen(false)} maxWidth={400}>
           <DateTimePicker
-            accessibilityLabel={label}
-            value={date}
+            value={draft ?? date}
             mode="date"
-            display="compact"
+            display="inline"
             accentColor={colors.tint}
             themeVariant={scheme === 'light' ? 'light' : 'dark'}
-            onValueChange={(_event, picked) => onChange(formatDay(picked))}
+            onValueChange={(_event, picked) => setDraft(picked)}
+            style={styles.calendar}
           />
-        </View>
-      ) : (
-        <>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${label}: ${value}`}
-            onPress={() => setOpen(true)}
-            style={[styles.button, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-            <CalendarDays size={20} color={colors.text} />
-            <Text style={[styles.value, { color: colors.text }]}>{value}</Text>
-          </Pressable>
-          {open && (
-            <DateTimePicker
-              value={date}
-              mode="date"
-              onValueChange={(_event, picked) => {
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={() => setOpen(false)} />
+            <DialogButton
+              label="Done"
+              kind="primary"
+              onPress={() => {
                 setOpen(false);
-                onChange(formatDay(picked));
+                if (draft) onChange(formatDay(draft));
               }}
-              onDismiss={() => setOpen(false)}
             />
-          )}
-        </>
+          </DialogActions>
+        </Dialog>
+      )}
+      {open && Platform.OS !== 'ios' && (
+        <DateTimePicker
+          value={date}
+          mode="date"
+          onValueChange={(_event, picked) => {
+            setOpen(false);
+            onChange(formatDay(picked));
+          }}
+          onDismiss={() => setOpen(false)}
+        />
       )}
     </View>
   );
@@ -63,7 +78,7 @@ export function DateField({ label, value, onChange }: { label: string; value: st
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
   label: { fontSize: 14, fontWeight: '600' },
-  row: { flexDirection: 'row' },
+  calendar: { alignSelf: 'stretch', height: 340 },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

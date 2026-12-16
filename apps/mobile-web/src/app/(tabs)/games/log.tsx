@@ -19,8 +19,9 @@ import { type TableOptions, loadTableOptions } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const message = (reason: unknown) => describeError(reason);
 
 /** Who sits at a seat being logged: their name, their deck and its art. */
 function describeSeat(options: TableOptions | undefined, player: SeatPlayer | null | undefined, seat: number): LogSeat {

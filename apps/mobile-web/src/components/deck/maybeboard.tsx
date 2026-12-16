@@ -8,6 +8,7 @@ import { TextField } from '@/components/text-field';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 /** A group of maybeboard cards: Uncategorized (null) or one of the deck's categories. */
 export interface CategoryGroup {
@@ -310,7 +311,7 @@ export function CategoryDialog({
   const save = () =>
     void onRename(name)
       .then(onClose)
-      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+      .catch((reason: unknown) => setError(describeError(reason)));
   return (
     <Dialog title="Edit category" onClose={onClose}>
       <TextField label="Name" value={name} onChangeText={setName} onSubmitEditing={save} error={error} autoFocus />

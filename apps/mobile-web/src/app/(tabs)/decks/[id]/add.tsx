@@ -15,6 +15,7 @@ import { addCard } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 /**
  * Card search for adding to a deck. Uses Scryfall's search, so plain names
@@ -51,7 +52,7 @@ export default function AddCardsScreen() {
           : await scryfall.search(query, { hideUniversesBeyond: hide });
       if (request === search.current) setResults({ cards: page.cards, page, total: page.total });
     } catch (reason) {
-      if (request === search.current) setError(reason instanceof Error ? reason.message : String(reason));
+      if (request === search.current) setError(describeError(reason));
     } finally {
       if (request === search.current) setBusy(false);
     }
@@ -65,7 +66,7 @@ export default function AddCardsScreen() {
       const page = await next();
       setResults((current) => ({ cards: [...(current?.cards ?? []), ...page.cards], page, total: current?.total }));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     } finally {
       setBusy(false);
     }
@@ -89,7 +90,7 @@ export default function AddCardsScreen() {
         };
       });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     }
   };
 

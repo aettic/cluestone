@@ -60,13 +60,22 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   const edge = window.width < 700 ? spacing.sm : toolbarEdge;
   const systemCorner = fullScreen && insets.top > 0 ? (window.width > window.height ? 64 : 136) : 0;
 
+  // The status bar is hidden app-wide, so the top safe area is only the camera cutout (on iPhone Duo's
+  // closed display, its camera in the corner). The bar goes right to the top and the cutout sits inside
+  // it. Turned sideways, the cutout is at the left or right end of the bar instead, so the buttons
+  // there move in by that much to keep clear of it.
+  const barPadding = {
+    paddingLeft: spacing.sm + Math.max(0, insets.left - edge),
+    paddingRight: spacing.sm + Math.max(0, insets.right - edge),
+  };
+
   return (
     <View
       onLayout={(event) => setInset(event.nativeEvent.layout.height)}
       style={[
         styles.outer,
         {
-          paddingTop: (fullScreen ? 0 : insets.top) + edge,
+          paddingTop: edge,
           paddingHorizontal: edge,
         },
       ]}>
@@ -74,7 +83,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         accessibilityRole="toolbar"
         tint={scheme}
         intensity={60}
-        style={[styles.bar, { borderColor: withAlpha(colors.border, 0.6) }]}>
+        style={[styles.bar, barPadding, { borderColor: withAlpha(colors.border, 0.6) }]}>
         {/* Darkens the blur so the icons and text stay readable over busy art. */}
         <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.3) }]} />
         <View style={styles.buttons}>
