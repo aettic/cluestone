@@ -375,6 +375,15 @@ function RoundButton({
   );
 }
 
+/**
+ * A printing's set code and collector number as printed on the card, like
+ * CMM-004: Scryfall leaves out the leading zeros, so the number is padded to three digits.
+ */
+export function printingCode(printing: Pick<PrintedCard, 'set' | 'collectorNumber'>): string {
+  const number = printing.collectorNumber.replace(/^\d+/, (digits) => digits.padStart(3, '0'));
+  return `${printing.set.toUpperCase()}-${number}`;
+}
+
 /** Every paper printing of a card, as images to pick from. */
 function PrintingPicker({
   card,
@@ -460,10 +469,7 @@ function PrintingPicker({
                 </View>
               )}
               <Text numberOfLines={1} style={[styles.printingLabel, { color: colors.text }]}>
-                {printing.set.toUpperCase()} · {printing.collectorNumber}
-              </Text>
-              <Text numberOfLines={1} style={[styles.printingSet, { color: colors.textMuted }]}>
-                {printing.setName}
+                {printingCode(printing)}
               </Text>
             </Pressable>
           );
@@ -553,7 +559,6 @@ const styles = StyleSheet.create({
   },
   thumb: { width: '100%', aspectRatio: 488 / 680, borderRadius: 8, overflow: 'hidden' },
   printingLabel: { fontSize: 14, fontWeight: '600', textAlign: 'center', marginTop: 2 },
-  printingSet: { fontSize: 12, textAlign: 'center' },
   // Over the card's bottom corner, where it hides only the collector line.
-  ubMark: { position: 'absolute', right: 8, bottom: 44 },
+  ubMark: { position: 'absolute', right: 8, bottom: 28 },
 });
