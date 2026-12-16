@@ -90,6 +90,12 @@ describe('recording changes for upload', () => {
     expect(entries[1]!.opData).toMatchObject({ name: 'Renamed' });
   });
 
+  it('can be started twice at once (phone waking while the token renews) and records each change once', async () => {
+    await Promise.all([startRecordingChanges(db, toJson), startRecordingChanges(db, toJson), startRecordingChanges(db, toJson)]);
+    const deck = await addDeck(db);
+    expect((await crud()).map((entry) => `${entry.op} ${entry.id}`)).toEqual([`PUT ${deck}`]);
+  });
+
   it('stops recording when sync is turned off', async () => {
     await startRecordingChanges(db, toJson);
     await stopRecordingChanges(db);

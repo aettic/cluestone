@@ -96,6 +96,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const { powersync, sql } = useDatabaseConnection();
   const session = useSession();
   const userId = session?.user.id;
+  /** Signed in or out (undefined while the device reads its saved session). */
+  const signedIn = session === undefined ? undefined : session !== null;
   const supabase = getSupabase();
 
   const [phase, setPhase] = useState<SyncPhase>('off');
@@ -136,8 +138,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [powersync]);
 
   useEffect(() => {
-    if (!parts || session === undefined || !userId) {
-      if (parts && session === null) {
+    if (!parts || signedIn === undefined || !userId) {
+      if (parts && signedIn === false) {
         // Signed out: stop talking to the server. Changes keep being recorded and upload at the next sign-in.
         void powersync.disconnect().catch(() => {});
       }
@@ -191,7 +193,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       active = false;
     };
     // `attempt` lets "Try again" rerun this.
-  }, [parts, session, userId, sql, powersync, attempt]);
+    // Not `session` itself: it's replaced every time the sign-in token renews (hourly, and on waking),
+    // which would set sync up again each time.
+  }, [parts, signedIn, userId, sql, powersync, attempt]);
 
   // Each time a download finishes, changes from other devices may have landed: screens read again.
   const wasDownloading = useRef(false);
