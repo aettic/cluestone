@@ -248,11 +248,22 @@ function onlyMaybeboard(edits: readonly EntryEdit[], entries: readonly DeckEntry
   });
 }
 
+/** Whether an edit would leave the list as it is, like saving a card without changing anything. */
+function changesNothing(edit: EntryEdit, entries: ReadonlyMap<string, DeckEntryRow>): boolean {
+  if (edit.kind !== 'update') return false;
+  const entry = entries.get(edit.entryId);
+  if (!entry) return false;
+  const { commander, ...rest } = edit.changes;
+  if (commander !== undefined && (commander ? 1 : 0) !== entry.commander) return false;
+  return Object.entries(rest).every(([column, value]) => value === undefined || entry[column as keyof DeckEntryRow] === value);
+}
+
 /**
  * Changes a deck's card list. If the current revision has been played, the
  * list is first copied into a new revision, and the edits apply to the copy;
  * entry ids from the old revision are matched to their copies. Edits that
- * only touch the maybeboard apply in place. Returns the revision that was
+ * only touch the maybeboard apply in place, and edits that change nothing are
+ * skipped, so neither starts a new revision. Returns the revision that was
  * changed.
  */
 export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
@@ -260,8 +271,12 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
   return db.transaction(async (tx) => {
     let revision = await currentRevision(tx, deckId);
     if (!revision) throw new Error('This deck has no revision.');
+    const current = await listEntries(tx, revision.id);
+    const byId = new Map(current.map((entry) => [entry.id, entry]));
+    edits = edits.filter((edit) => !changesNothing(edit, byId));
+    if (!edits.length) return revision;
     const copies = new Map<string, string>();
-    if (!onlyMaybeboard(edits, await listEntries(tx, revision.id)) && (await isRevisionPlayed(tx, revision.id))) {
+    if (!onlyMaybeboard(edits, current) && (await isRevisionPlayed(tx, revision.id))) {
       const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
       await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,
