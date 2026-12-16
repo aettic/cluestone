@@ -12,7 +12,7 @@ import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
-import { useDuoWide } from '@/components/use-small-screen';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -44,7 +44,6 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
-  const duoWide = useDuoWide();
   const colors = palette[scheme];
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const theme = {
@@ -83,18 +82,22 @@ export default function RootLayout() {
       </DatabaseErrorBoundary>
       {/*
         Cluestone uses the whole screen, like a game: the system's clock and battery are hidden
-        everywhere but iPhone Duo held wide. There they sit in a vertical strip beside the app
-        (which `hidden` doesn't affect), and the app's own rail goes next to it. Held tall, turning
-        the vertical bar off moves the clock back to the top, where `hidden` applies.
+        everywhere but iPhone Duo. There they show in Apple's side bar, with the app's buttons
+        under them (see duo-bar.tsx). Elsewhere, turning the vertical bar off keeps the status
+        bar at the top, where `hidden` applies.
       */}
-      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} hidden verticalBarBehaviorIOS={duoWide ? 'automatic' : 'disabled'} />
+      <StatusBar
+        style={scheme === 'light' ? 'dark' : 'light'}
+        hidden={!isIPhoneDuo}
+        verticalBarBehaviorIOS={isIPhoneDuo ? 'automatic' : 'disabled'}
+      />
     </ThemeProvider>
   );
 }
 
 /**
- * The app's screens. The tabs screen's native header is hidden except on iPhone Duo held
- * wide, where its bar buttons fill the system's side strip (see duo-bar.tsx). The providers
+ * The app's screens. The tabs screen's native header is hidden except on iPhone Duo, where
+ * its bar buttons fill the system's side bar (see duo-bar.tsx). The providers
  * the toolbar shares with pages sit above this, so the header can read the page's actions.
  */
 function RootStack() {

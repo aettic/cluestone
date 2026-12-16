@@ -37,7 +37,7 @@ import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { screenCornerRadius, useDuoWide, useSmallScreen } from '@/components/use-small-screen';
+import { isIPhoneDuo, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
@@ -148,18 +148,19 @@ function Tracker({
   // Only an iPhone's display has corners rounder than a seat's (an iPad's are about as round).
   const smallScreen = useSmallScreen();
   const screenCorners = Platform.OS === 'ios' && smallScreen;
-  // iPhone Duo held wide: the buttons sit in the system's side strip, and the round and turn go
-  // in a line along the top. A Full screen button in the strip hides the strip; the center
+  // iPhone Duo: the buttons sit in the system's side bar, and the round and turn go in a line
+  // along the top. A Full screen button in the bar hides the bar and the clock; the center
   // button's menu has the way back.
-  const duo = useDuoWide();
+  const duo = isIPhoneDuo;
   const [fullScreenSetting, setFullScreen] = useTrackerFullScreen();
   const fullScreen = duo && fullScreenSetting;
   useToolbarActions(
     duo && !fullScreen ? [{ key: 'full-screen', label: 'Full screen', Icon: Maximize, sfSymbol: 'arrow.up.left.and.arrow.down.right', onPress: () => setFullScreen(true) }] : [],
     `${duo} ${fullScreen}`,
   );
-  // The strip is a safe area on its side: the seats stop short of it, and the seats on that
-  // side aren't in the display's corners.
+  // The side bar is a safe area on its side (seen through the tabs' own safe-area provider):
+  // the seats stop short of it, and the seats on that side aren't in the display's corners.
+  // With horizontal bars the native bar is above the tracker, so nothing changes at the sides.
   const stripEdge = useVerticalBarEdgeIOS();
   const strip = !duo || fullScreen || stripEdge === null ? undefined : stripEdge === 'leading' ? 'left' : 'right';
   const safe = useSafeAreaInsets();
@@ -210,17 +211,16 @@ function Tracker({
       style={[
         styles.screen,
         { backgroundColor: colors.background, paddingTop: duo ? 0 : inset },
-        strip === 'left' && { paddingLeft: Math.max(spacing.sm, safe.left) },
-        strip === 'right' && { paddingRight: Math.max(spacing.sm, safe.right) },
+        duo && !fullScreen && { paddingLeft: Math.max(spacing.sm, safe.left), paddingRight: Math.max(spacing.sm, safe.right) },
       ]}>
       {/*
         Full screen while the tracker is open, like a game: the status bar is hidden.
         On iPhone Duo the status bar sits in a vertical bar beside the app, which
         `hidden` alone doesn't affect; turning the vertical bar off moves it back to
-        the top, where `hidden` applies. Held wide, the Duo keeps its strip (with the
-        app's buttons in it) until the tracker goes full screen.
+        the top, where `hidden` applies. The Duo keeps its side bar, clock and all
+        (with the app's buttons in it), until the tracker goes full screen.
       */}
-      {focused && <StatusBar hidden verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
+      {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
       {duo && status !== '' && (
         <Text testID="tracker-status-line" numberOfLines={1} style={[styles.statusLine, { color: colors.text }]}>
           {status}
@@ -438,7 +438,7 @@ const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
   screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
-  // The round, turn and active player along the top, on iPhone Duo held wide: a slim line, so the seats keep the height.
+  // The round, turn and active player along the top, on iPhone Duo: a slim line, so the seats keep the height.
   statusLine: { textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], paddingTop: spacing.xs, marginBottom: -2 },
   board: { flex: 1, position: 'relative', gap: spacing.sm },
   row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
