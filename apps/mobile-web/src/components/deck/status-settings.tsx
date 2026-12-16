@@ -7,13 +7,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { StatusIcon, customStatusColor, inkFor } from '@/components/deck/filter-choices';
+import { ColorPicker } from '@/components/color-picker';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { lucideIconNames } from '@/components/lucide-icons';
 import { TextField } from '@/components/text-field';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** Colors to pick from; any other #rrggbb can be typed. The first six match the built-in statuses' tones. */
+/** Quick colors; the picker below them reaches any other. The first six match the built-in statuses' tones. */
 const swatches = [
   '#388456',
   '#d78332',
@@ -37,11 +38,11 @@ const swatches = [
 const iconLimit = 120;
 
 /**
- * Deck settings' Card statuses section: your custom statuses, each with its
+ * Card statuses, in Deck settings and in Settings: your custom statuses, each with its
  * color and icon, and a button to make another. They're shared by every deck;
  * statuses this deck's cards use that have no color or icon yet are listed too.
  */
-export function CustomStatusSettings({ usedInDeck }: { usedInDeck: readonly string[] }) {
+export function CustomStatusSettings({ usedInDeck = [] }: { usedInDeck?: readonly string[] }) {
   const colors = usePalette();
   const { statuses } = useCustomStatuses();
   const [editing, setEditing] = useState<CustomCardStatus>();
@@ -93,7 +94,6 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
   const { save, remove } = useCustomStatuses();
   const [label, setLabel] = useState(status.label);
   const [color, setColor] = useState(status.color ?? customStatusColor);
-  const [hex, setHex] = useState(status.color ?? customStatusColor);
   const [icon, setIcon] = useState(status.icon ?? 'tag');
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string>();
@@ -161,27 +161,13 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
             accessibilityRole="radio"
             accessibilityLabel={swatch}
             accessibilityState={{ checked: color === swatch }}
-            onPress={() => {
-              setColor(swatch);
-              setHex(swatch);
-            }}
+            onPress={() => setColor(swatch)}
             style={[styles.colorButton, { backgroundColor: swatch, borderColor: color === swatch ? colors.text : 'transparent' }]}>
             {color === swatch && <Check size={16} color={inkFor(swatch)} strokeWidth={3} />}
           </Pressable>
         ))}
       </View>
-      <TextField
-        label="Or a hex color"
-        value={hex}
-        onChangeText={(text) => {
-          setHex(text);
-          const value = text.trim().startsWith('#') ? text.trim() : `#${text.trim()}`;
-          if (/^#[0-9a-fA-F]{6}$/.test(value)) setColor(value.toLowerCase());
-        }}
-        autoCapitalize="none"
-        autoCorrect={false}
-        maxLength={7}
-      />
+      <ColorPicker value={color} onChange={setColor} />
       <TextField label="Icon" value={search} onChangeText={setSearch} placeholder="Search Lucide icons: sparkles, gem, box…" autoCapitalize="none" autoCorrect={false} />
       <View style={styles.icons}>
         {icons.map((name) => (
