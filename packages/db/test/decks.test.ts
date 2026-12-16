@@ -175,6 +175,22 @@ describe('decks', () => {
     expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
   });
 
+  it('skips edits that change nothing, so saving an unchanged card keeps the played revision', async () => {
+    const deck = await createDeck(db, profileId, 'No Change', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring', quantity: 1 }], ids);
+    const played = (await currentRevision(db, deck.id))!;
+    const [solRing] = await listEntries(db, played.id);
+    await playWith(deck.id);
+
+    const unchanged = { quantity: 1, finish: solRing!.finish, commander: false } as const;
+    const same = await editDeckList(db, deck.id, [{ kind: 'update', entryId: solRing!.id, changes: unchanged }], ids);
+    expect(same.id).toBe(played.id);
+    expect((await currentRevision(db, deck.id))!.id).toBe(played.id);
+
+    const next = await editDeckList(db, deck.id, [{ kind: 'update', entryId: solRing!.id, changes: { ...unchanged, quantity: 2 } }], ids);
+    expect(next.number).toBe(2);
+  });
+
   it('changes the maybeboard of a played revision in place', async () => {
     const deck = await createDeck(db, profileId, 'Maybe Later', ids);
     await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'lotus', section: 'maybeboard' }], ids);
