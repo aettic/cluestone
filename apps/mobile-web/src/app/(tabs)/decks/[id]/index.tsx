@@ -167,8 +167,21 @@ export default function DeckScreen() {
   /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
   const [moveTargets, setMoveTargets] = useState<string[]>();
   const [editingCategory, setEditingCategory] = useState<MaybeboardCategory>();
-  const [openEntry, setOpenEntry] = useState<string>();
-  const opened: ListEntry | undefined = entries.find((entry) => entry.id === openEntry);
+  /**
+   * The card open in the card dialog. Saving a card in a list that has been played copies the list into
+   * a new version with new entry ids, so the card is also found again by its Oracle card and section.
+   */
+  const [openCard, setOpenCard] = useState<{ id: string; oracleId?: string; section: string }>();
+  const setOpenEntry = (entryId: string | undefined) => {
+    const entry = entryId === undefined ? undefined : entries.find((candidate) => candidate.id === entryId);
+    setOpenCard(entry && { id: entry.id, oracleId: entry.card?.oracleId, section: entry.section });
+  };
+  const opened: ListEntry | undefined = openCard
+    ? (entries.find((entry) => entry.id === openCard.id) ??
+      (openCard.oracleId
+        ? entries.find((entry) => entry.card?.oracleId === openCard.oracleId && entry.section === openCard.section)
+        : undefined))
+    : undefined;
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
   const { setHovered, preview } = useCardPreview();
@@ -193,7 +206,7 @@ export default function DeckScreen() {
   // Escape stops selecting (web), unless a dialog is open to close first. On iOS and
   // Android `window` exists but has no addEventListener, so this checks the platform.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !choosing || editing || openEntry) return;
+    if (Platform.OS !== 'web' || !choosing || editing || openCard) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setSelecting(false);
@@ -201,7 +214,7 @@ export default function DeckScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [choosing, editing, openEntry]);
+  }, [choosing, editing, openCard]);
   const relabel = async (changes: LabelChange[]) => {
     for (const change of changes) await annotateCard(db, id, change.oracleId, change.changes);
     reload();
@@ -494,7 +507,8 @@ export default function DeckScreen() {
       {opened && (
         <CardDialog
           // A fresh dialog for each card, so following a link in a note starts that card's own note.
-          key={opened.id}
+          // Keyed by card rather than entry, so the dialog stays open when a save moves the card to a new list version.
+          key={`${opened.section}:${opened.card?.oracleId ?? opened.id}`}
           entry={opened}
           warning={warnings.get(opened.id)}
           labels={
