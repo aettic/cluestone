@@ -67,6 +67,7 @@ import { useCustomStatuses } from '@/components/custom-statuses';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
@@ -344,7 +345,7 @@ export default function DeckScreen() {
   );
 
   return (
-    <SafeAreaView edges={['left', 'right']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
         <ScrollView
           style={styles.fill}

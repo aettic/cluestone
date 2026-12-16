@@ -10,6 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Body } from '@/components/screen';
 import { useToolbarInset } from '@/components/toolbar-inset';
+import { pageEdges } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -95,7 +96,7 @@ export default function AddCardsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['left', 'right', 'bottom']} style={[styles.fill, { backgroundColor: colors.background }]}>
+    <SafeAreaView edges={pageEdges(true)} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={[styles.top, { paddingTop: inset + spacing.md }]}>
         <View style={styles.content}>
           <View style={styles.header}>

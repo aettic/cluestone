@@ -25,7 +25,7 @@ import { useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -69,6 +69,18 @@ function describeEnding(game: TrackerGame, names: readonly string[]): string {
  * changes, so it survives the app closing.
  */
 export default function TrackerScreen() {
+  // On iPhone Duo the side bar's inset reaches this screen only through a provider inside it
+  // (the app's own sits above the native bars), so the seats can keep clear of the bar.
+  return isIPhoneDuo ? (
+    <SafeAreaProvider>
+      <TrackerLoader />
+    </SafeAreaProvider>
+  ) : (
+    <TrackerLoader />
+  );
+}
+
+function TrackerLoader() {
   const [settings] = useTrackerSettings();
   const saved = useSavedGame(() =>
     newGame({ seatCount: 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
