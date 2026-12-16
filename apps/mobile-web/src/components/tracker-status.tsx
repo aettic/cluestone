@@ -8,7 +8,7 @@ const TrackerFullScreenContext = createContext<FullScreenState>([false, () => {}
 
 /**
  * Shares the tracker's round, turn and active player line with the toolbar, and whether the
- * tracker has hidden the rail to go full screen (iPhone Duo held wide).
+ * tracker has hidden the side bar to go full screen (iPhone Duo).
  */
 export function TrackerStatusProvider({ children }: { children: ReactNode }) {
   const state = useState<string | undefined>();

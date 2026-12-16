@@ -1,3 +1,4 @@
+import * as Device from 'expo-device';
 import { Platform, useWindowDimensions } from 'react-native';
 
 /**
@@ -10,16 +11,12 @@ export function useSmallScreen() {
 }
 
 /**
- * Whether this is iPhone Duo open and held wide (about 951 by 669). Other iPhones are under
- * 600 points on their short side, and an iPad is 700 or more, so only the Duo falls in between.
- * There the system shows its clock, Wi-Fi and battery in a vertical strip down one side, and
- * the toolbar's buttons join them as native bar buttons (see duo-bar.tsx). iOS only.
+ * Whether this is iPhone Duo, folded or open, either way up. There Cluestone uses Apple's
+ * side bar: the system's clock, Wi-Fi and battery with the app's own buttons as native bar
+ * buttons under them (see duo-bar.tsx). iOS decides where the bar goes in each position;
+ * where it uses horizontal bars, the same buttons sit in a native bar along the top.
  */
-export function useDuoWide() {
-  const { width, height } = useWindowDimensions();
-  const short = Math.min(width, height);
-  return Platform.OS === 'ios' && width > height && short >= 600 && short < 700;
-}
+export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').startsWith('iPhone Duo');
 
 /**
  * On an iPhone the display's corners are rounded far more than a seat's or a panel's. iOS
