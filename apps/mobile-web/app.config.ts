@@ -5,15 +5,16 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  *
  * Google sign-in needs two OAuth client IDs from Google Cloud (see
  * docs/getting-started.md, "Set up Apple and Google sign-in"). They are public
- * values, not secrets. Until they are filled in, the app hides its Google button
- * on iPhone and iPad. A build can also set them with EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
+ * values, not secrets (Cluestone's Google Cloud project is `aettic-cluestone`).
+ * Without them, the app hides its Google button on iPhone and iPad. A build can
+ * override them with EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID
  * and EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID.
  */
 const google = {
   /** The "iOS" client, for the bundle ID com.aettic.cluestone. Looks like 1234-abcd.apps.googleusercontent.com. */
-  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '',
+  iosClientId: process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID ?? '489047137719-rv518pgt40rj73a10ksdoj2e5hll6cte.apps.googleusercontent.com',
   /** The "Web application" client that Supabase also uses. */
-  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '',
+  webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '489047137719-5gkt2otnm34ok30d15qcq3bj86jnk427.apps.googleusercontent.com',
 };
 
 /** Google's sign-in sheet hands back to the app through this link scheme: the iOS client ID, reversed. */
