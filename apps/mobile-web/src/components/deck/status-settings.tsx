@@ -13,6 +13,7 @@ import { lucideIconNames } from '@/components/lucide-icons';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 /** Quick colors; the picker below them reaches any other. The first six match the built-in statuses' tones. */
 const swatches = [
@@ -111,7 +112,7 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
       await save({ id: status.id || randomUUID(), label, icon, color }, status.label || undefined);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     }
   };
 

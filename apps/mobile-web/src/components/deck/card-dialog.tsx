@@ -26,6 +26,7 @@ import { UniversesBeyondMark, UniversesBeyondToggle, useHideUniversesBeyond } fr
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 const finishLabels: Record<Finish, string> = {
   nonfoil: 'Nonfoil',
@@ -422,7 +423,7 @@ function PrintingPicker({
           setPrintings(all);
         }
       } catch (reason) {
-        if (!cancelled) setError(reason instanceof Error ? reason.message : String(reason));
+        if (!cancelled) setError(describeError(reason));
       }
     })();
     return () => {

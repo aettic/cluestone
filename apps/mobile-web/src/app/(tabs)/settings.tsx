@@ -9,6 +9,7 @@ import { ObsidianGamesImport } from '@/components/games/obsidian-import';
 import { SyncCard } from '@/components/sync/sync-card';
 import { NameDialog } from '@/components/players/friends';
 import { useAppSettings } from '@/components/app-settings';
+import { ErrorDetails, errorText } from '@/components/error-details';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
@@ -27,7 +28,10 @@ export default function SettingsScreen() {
   useEffect(() => {
     Promise.all([schemaVersion(db), readSelfProfile(db)])
       .then(([version, profile]) => setStatus({ version, profile }))
-      .catch((reason: unknown) => setError(String(reason)));
+      .catch((reason: unknown) => {
+        console.warn('Settings could not read the database', reason);
+        setError(errorText(reason));
+      });
   }, [db, loaded]);
 
   return (
@@ -107,11 +111,12 @@ export default function SettingsScreen() {
       <Card>
         <Body>
           {error
-            ? `Database problem: ${error}`
+            ? "Couldn't read the app's database here. Your data is safe; try reopening Cluestone."
             : status
               ? `Database ready (schema ${status.version} of ${latestVersion})`
               : 'Opening database…'}
         </Body>
+        <ErrorDetails detail={error} />
         <Body muted>App version {Constants.expoConfig?.version ?? 'unknown'}</Body>
       </Card>
       <Card>

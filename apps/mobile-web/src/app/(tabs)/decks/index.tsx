@@ -37,6 +37,7 @@ import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { mixColors, radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 /**
  * The deck library: a collapsible Statistics section, then your decks as a
@@ -715,7 +716,7 @@ function NewDeckDialog({
   const [status, setStatus] = useState<DeckStatus>('wip');
   const [error, setError] = useState<string>();
   const create = () =>
-    onCreate(name, status, overview).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+    onCreate(name, status, overview).catch((reason: unknown) => setError(describeError(reason)));
   return (
     <Dialog title="New deck" onClose={onClose}>
       <TextField

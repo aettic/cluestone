@@ -10,6 +10,7 @@ import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 /** One card's art, cropped the way the gallery tile shows it. */
 function ArtTile({
@@ -94,7 +95,7 @@ export function ArtworkPicker({
       } catch (reason) {
         if (request === latest.current) {
           setCards([]);
-          setError(reason instanceof Error ? reason.message : String(reason));
+          setError(describeError(reason));
         }
       } finally {
         if (request === latest.current) setBusy(false);
@@ -108,7 +109,7 @@ export function ArtworkPicker({
       await onChoose(printing);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     }
   };
 
@@ -132,7 +133,7 @@ export function ArtworkPicker({
       else setPrintings({ card, all: distinct, universesBeyond: await ubIds });
     } catch (reason) {
       setPrintings(undefined);
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     }
   };
 
@@ -141,7 +142,7 @@ export function ArtworkPicker({
       await onUseCommander(printingId);
       onClose();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     }
   };
 

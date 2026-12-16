@@ -12,9 +12,10 @@ import { loadTableOptions } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 const ids = { newId: randomUUID, now: () => new Date() };
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const message = (reason: unknown) => describeError(reason);
 
 /**
  * Chooses who sits in a seat and which deck they play, in two steps: first

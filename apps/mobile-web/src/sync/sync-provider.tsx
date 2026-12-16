@@ -3,6 +3,7 @@ import { createContext, Fragment, type ReactNode, useCallback, useContext, useEf
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
+import { errorText } from '@/components/error-details';
 import { notifyDataChanged } from '@/data/data-changes';
 import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
@@ -52,7 +53,10 @@ export interface SyncStatus {
 
 interface SyncContextValue {
   phase: SyncPhase;
+  /** A plain sentence about what went wrong, for the person. */
   message?: string;
+  /** The technical text behind `message`, shown only under "Show details". */
+  detail?: string;
   /** What the last first-sign-in merge did, to tell the person once. */
   notice?: string;
   dismissNotice: () => void;
@@ -100,6 +104,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const [phase, setPhase] = useState<SyncPhase>('off');
   const [message, setMessage] = useState<string>();
+  const [detail, setDetail] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [mergePlan, setMergePlan] = useState<MergePlan>();
   const [status, setStatus] = useState<SyncStatus>(emptyStatus);
@@ -157,10 +162,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         }
         if (syncUser) {
           setMessage('This device is syncing with a different account. Sign out of that one first (Settings › Sync).');
+          setDetail(undefined);
           setPhase('error');
           return;
         }
         setMessage(undefined);
+        setDetail(undefined);
         setPhase('setting-up');
         const result = await turnOnSync(parts, userId, controller.signal);
         if (controller.signal.aborted || !active) return;
@@ -183,7 +190,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         setPhase('on');
       } catch (error) {
         if (!active) return;
-        setMessage(error instanceof Error ? error.message : 'Sync could not be set up.');
+        console.warn('Sync could not start', error);
+        setMessage("Sync couldn't start. Everything on this device is safe; tap Try again.");
+        setDetail(errorText(error));
         setPhase('error');
       }
     })();
@@ -228,6 +237,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
       setPhase('off');
       setMessage(undefined);
+      setDetail(undefined);
       if (choice === 'remove') setGeneration((value) => value + 1);
     },
     [parts, phase, supabase],
@@ -250,6 +260,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut({ scope: 'local' });
       setPhase('off');
       setMessage(undefined);
+      setDetail(undefined);
       setNotice(undefined);
       setGeneration((value) => value + 1);
       return data.apple ?? 'not-needed';
@@ -268,7 +279,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         setGeneration((value) => value + 1);
         setPhase('on');
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : 'The merge failed.');
+        console.warn('Merge failed', error);
+        setMessage("The merge didn't finish. Nothing was lost; tap Try again.");
+        setDetail(errorText(error));
         setPhase('error');
       }
     },
@@ -287,6 +300,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     () => ({
       phase,
       message,
+      detail,
       notice,
       dismissNotice: () => setNotice(undefined),
       status: { ...status, refused },
@@ -295,7 +309,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       cancelSetup,
       retry: () => setAttempt((count) => count + 1),
     }),
-    [phase, message, notice, status, refused, signOut, deleteAccount, cancelSetup],
+    [phase, message, detail, notice, status, refused, signOut, deleteAccount, cancelSetup],
   );
 
   return (

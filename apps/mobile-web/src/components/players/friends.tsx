@@ -32,6 +32,7 @@ import { scryfall } from '@/data/scryfall';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 const ids = { newId: randomUUID, now: () => new Date() };
 
@@ -40,7 +41,7 @@ type Editing =
   | { kind: 'rename'; friend: ProfileRow }
   | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; artwork?: PrintedCard };
 
-const message = (reason: unknown) => (reason instanceof Error ? reason.message : String(reason));
+const message = (reason: unknown) => describeError(reason);
 
 /**
  * The other players at your table and their decks. A friend's deck is only a

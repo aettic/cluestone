@@ -20,6 +20,7 @@ import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { describeError } from '@/components/error-details';
 
 export interface ImportedCard {
   card: PrintedCard;
@@ -97,7 +98,7 @@ export function ImportDialog({
       );
       setReplace(false);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
+      setError(describeError(reason));
     } finally {
       setBusy(false);
     }
