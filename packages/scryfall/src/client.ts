@@ -118,6 +118,17 @@ export function toPrintedCard(card: ScryfallCard): PrintedCard {
   };
 }
 
+export interface SearchOptions {
+  /** Include tokens, emblems, art cards and the like. */
+  extras?: boolean;
+  /** Leave out Universes Beyond printings. */
+  hideUniversesBeyond?: boolean;
+}
+
+function withoutUniversesBeyond(hide: boolean): string {
+  return hide ? 'not:universesbeyond ' : '';
+}
+
 function query(params: Record<string, string>): string {
   return Object.entries(params)
     .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
@@ -145,9 +156,10 @@ export class Scryfall {
    * Cards matching a search, one paper printing each (avoiding Universes Beyond art where there is a choice),
    * using Scryfall's search syntax: "sol ring", "t:legendary c:bg", ...
    * With extras, tokens, emblems, art cards and the like are included too (for picking a deck's artwork).
+   * With hideUniversesBeyond, Universes Beyond printings are left out, so a card printed only there doesn't show.
    */
-  search(text: string, { extras = false }: { extras?: boolean } = {}): Promise<CardPage> {
-    const params: Record<string, string> = { q: `(${text}) game:paper prefer:notub`, unique: 'cards' };
+  search(text: string, { extras = false, hideUniversesBeyond = false }: SearchOptions = {}): Promise<CardPage> {
+    const params: Record<string, string> = { q: `(${text}) game:paper ${withoutUniversesBeyond(hideUniversesBeyond)}prefer:notub`, unique: 'cards' };
     if (extras) params.include_extras = 'true';
     return this.page(`${api}/cards/search?${query(params)}`);
   }
@@ -167,12 +179,12 @@ export class Scryfall {
   }
 
   /** Tokens, emblems and other game aids matching a search ("treasure", "zombie"), for a deck's token list. */
-  searchTokens(text: string): Promise<CardPage> {
+  searchTokens(text: string, { hideUniversesBeyond = false }: Pick<SearchOptions, 'hideUniversesBeyond'> = {}): Promise<CardPage> {
     const aliases: Record<string, string> = { roles: 't:role', dungeons: 't:dungeon', 'day/night': 'name:"Day // Night"' };
     text = aliases[text.trim().toLowerCase().replace(/\s*\/+\s*/g, '/')] ?? text;
     const scope = '(layout:token or layout:double_faced_token or layout:emblem or t:dungeon or settype:token)';
     return this.page(
-      `${api}/cards/search?${query({ q: `(${text}) game:paper ${scope}`, unique: 'cards', include_extras: 'true' })}`,
+      `${api}/cards/search?${query({ q: `(${text}) game:paper ${withoutUniversesBeyond(hideUniversesBeyond)}${scope}`, unique: 'cards', include_extras: 'true' })}`,
     );
   }
 
@@ -181,6 +193,22 @@ export class Scryfall {
     return this.page(
       `${api}/cards/search?${query({ q: `oracleid:${oracleId} game:paper`, unique: 'prints', order: 'released', dir: 'desc', include_extras: 'true', include_variations: 'true' })}`,
     );
+  }
+
+  /**
+   * The ids of a card's Universes Beyond printings. Scryfall's card data has no
+   * field for this, so it asks Scryfall's own is:universesbeyond search.
+   */
+  async universesBeyondPrintingIds(oracleId: string): Promise<Set<string>> {
+    const ids = new Set<string>();
+    let page: CardPage | undefined = await this.page(
+      `${api}/cards/search?${query({ q: `oracleid:${oracleId} game:paper is:universesbeyond`, unique: 'prints', include_extras: 'true', include_variations: 'true' })}`,
+    );
+    while (page) {
+      for (const card of page.cards) ids.add(card.id);
+      page = page.next ? await page.next() : undefined;
+    }
+    return ids;
   }
 
   /** A card by its exact name, or undefined if there is none. */

@@ -5,7 +5,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 
-import { useToolbarActionList } from '@/components/toolbar-actions';
+import { type ToolbarAction, useToolbarActionList } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerStatus } from '@/components/tracker-status';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -109,34 +109,13 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         </View>
         {actions.length > 0 && (
           <View style={styles.actions}>
-            {actions.map(({ key, label, Icon, onPress, primary, selected }) => {
-              const pill = primary && !compact;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityLabel={label}
-                  accessibilityState={{ selected }}
-                  onPress={onPress}
-                  style={({ pressed }) => [
-                    styles.button,
-                    pill
-                      ? { height: buttonSize, borderRadius: buttonSize / 2, paddingHorizontal: 16, flexDirection: 'row', gap: 6 }
-                      : { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },
-                    {
-                      backgroundColor: primary
-                        ? colors.tint
-                        : selected
-                          ? withAlpha(colors.tint, 0.85)
-                          : withAlpha(colors.surfaceRaised, 0.55),
-                    },
-                    pressed && styles.pressed,
-                  ]}>
-                  <Icon size={Math.round(buttonSize * 0.45)} strokeWidth={2} color={primary || selected ? '#fff' : colors.textMuted} />
-                  {pill && <Text style={styles.pillText}>{label}</Text>}
-                </Pressable>
-              );
-            })}
+            {groupToggles(actions).map((group) =>
+              Array.isArray(group) ? (
+                <ToggleSwitch key={group[0]!.key} options={group} buttonSize={buttonSize} compact={compact} />
+              ) : (
+                <ActionButton key={group.key} action={group} buttonSize={buttonSize} compact={compact} />
+              ),
+            )}
           </View>
         )}
         {fullScreen && actions.length === 0 && status !== undefined && (
@@ -151,6 +130,76 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
           </Text>
         )}
       </BlurView>
+    </View>
+  );
+}
+
+/** The actions in order, with each run of options sharing a `toggle` name gathered into one list. */
+function groupToggles(actions: readonly ToolbarAction[]): (ToolbarAction | ToolbarAction[])[] {
+  const out: (ToolbarAction | ToolbarAction[])[] = [];
+  for (const action of actions) {
+    const last = out[out.length - 1];
+    if (action.toggle && Array.isArray(last) && last[0]!.toggle === action.toggle) last.push(action);
+    else out.push(action.toggle ? [action] : action);
+  }
+  return out;
+}
+
+function ActionButton({ action, buttonSize, compact }: { action: ToolbarAction; buttonSize: number; compact: boolean }) {
+  const colors = usePalette();
+  const { label, Icon, onPress, primary, selected } = action;
+  const pill = primary && !compact;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        pill
+          ? { height: buttonSize, borderRadius: buttonSize / 2, paddingHorizontal: 16, flexDirection: 'row', gap: 6 }
+          : { width: buttonSize, height: buttonSize, borderRadius: buttonSize / 2 },
+        {
+          backgroundColor: primary ? colors.tint : selected ? withAlpha(colors.tint, 0.85) : withAlpha(colors.surfaceRaised, 0.55),
+        },
+        pressed && styles.pressed,
+      ]}>
+      <Icon size={Math.round(buttonSize * 0.45)} strokeWidth={2} color={primary || selected ? '#fff' : colors.textMuted} />
+      {pill && <Text style={styles.pillText}>{label}</Text>}
+    </Pressable>
+  );
+}
+
+/**
+ * A pill-shaped switch between views, such as Decks' My decks and Friends: one track with
+ * an option for each view, the chosen one filled in teal. Labels show unless the bar is
+ * squeezed (a phone), where the icons carry them.
+ */
+function ToggleSwitch({ options, buttonSize, compact }: { options: readonly ToolbarAction[]; buttonSize: number; compact: boolean }) {
+  const colors = usePalette();
+  const inner = buttonSize - 8;
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[styles.toggle, { height: buttonSize, borderRadius: buttonSize / 2, backgroundColor: withAlpha(colors.surfaceRaised, 0.55) }]}>
+      {options.map(({ key, label, Icon, onPress, selected }) => (
+        <Pressable
+          key={key}
+          accessibilityRole="tab"
+          accessibilityLabel={label}
+          accessibilityState={{ selected }}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.toggleOption,
+            { height: inner, borderRadius: inner / 2, paddingHorizontal: compact ? 10 : 14 },
+            selected && { backgroundColor: colors.tint },
+            pressed && styles.pressed,
+          ]}>
+          <Icon size={Math.round(buttonSize * 0.4)} strokeWidth={2} color={selected ? '#fff' : colors.textMuted} />
+          {!compact && <Text style={[styles.toggleText, { color: selected ? '#fff' : colors.textMuted }]}>{label}</Text>}
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -172,6 +221,9 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', gap: spacing.sm },
   actions: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
   pillText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  toggle: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 4, gap: 2 },
+  toggleOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  toggleText: { fontSize: 15, fontWeight: '600' },
   button: { alignItems: 'center', justifyContent: 'center' },
   passThrough: { pointerEvents: 'none' },
   pressed: { opacity: 0.7 },

@@ -7,7 +7,9 @@ import {
   deleteMaybeboardCategory,
   renameMaybeboardCategory,
   saveCards,
+  readSetting,
   updateDeck,
+  writeSetting,
 } from '@cluestone/db';
 import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
@@ -27,7 +29,7 @@ import {
   Wrench,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
@@ -116,6 +118,11 @@ export default function DeckScreen() {
   const count = mainCount(deckCards);
   const roleIndex = useCardRoleIndex();
   const roleLabels = useMemo(() => roleDefinitions(deckCards), [deckCards]);
+  // Every card in the list, deck and maybeboard, for linking the names in a card's note.
+  const noteCards = useMemo(
+    () => entries.flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : [])),
+    [entries],
+  );
   const customStatuses = useMemo(() => [...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))], [entries]);
   const warnings = useMemo(() => {
     const found = commanderWarnings(deckCards);
@@ -123,6 +130,11 @@ export default function DeckScreen() {
   }, [entries, deckCards]);
   const identity = useMemo(() => readColorIdentity(data?.deck?.color_identity ?? null), [data]);
   const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
+  // With two commanders, the primary one (by Oracle ID, so it holds across printings and
+  // revisions) shows in front. It's kept as a setting, so it syncs without a new column.
+  const primaryKey = `deck-primary-commander:${id}`;
+  const { data: primaryOracle, reload: reloadPrimary } = useQuery(() => readSetting<string | null>(db, primaryKey, null), primaryKey);
+  const primaryId = commanders.find((entry) => entry.card?.oracleId === primaryOracle)?.id;
 
   const [fadedFor, setFadedFor] = useState<string>();
   const highlighted = spotlit && spotlit !== fadedFor ? spotlit : undefined;
@@ -155,8 +167,21 @@ export default function DeckScreen() {
   /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
   const [moveTargets, setMoveTargets] = useState<string[]>();
   const [editingCategory, setEditingCategory] = useState<MaybeboardCategory>();
-  const [openEntry, setOpenEntry] = useState<string>();
-  const opened: ListEntry | undefined = entries.find((entry) => entry.id === openEntry);
+  /**
+   * The card open in the card dialog. Saving a card in a list that has been played copies the list into
+   * a new version with new entry ids, so the card is also found again by its Oracle card and section.
+   */
+  const [openCard, setOpenCard] = useState<{ id: string; oracleId?: string; section: string }>();
+  const setOpenEntry = (entryId: string | undefined) => {
+    const entry = entryId === undefined ? undefined : entries.find((candidate) => candidate.id === entryId);
+    setOpenCard(entry && { id: entry.id, oracleId: entry.card?.oracleId, section: entry.section });
+  };
+  const opened: ListEntry | undefined = openCard
+    ? (entries.find((entry) => entry.id === openCard.id) ??
+      (openCard.oracleId
+        ? entries.find((entry) => entry.card?.oracleId === openCard.oracleId && entry.section === openCard.section)
+        : undefined))
+    : undefined;
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
   const { setHovered, preview } = useCardPreview();
@@ -178,9 +203,10 @@ export default function DeckScreen() {
     else next.add(entry.id);
     setSelectedIds(next);
   };
-  // Escape stops selecting (web), unless a dialog is open to close first.
+  // Escape stops selecting (web), unless a dialog is open to close first. On iOS and
+  // Android `window` exists but has no addEventListener, so this checks the platform.
   useEffect(() => {
-    if (typeof window === 'undefined' || !choosing || editing || openEntry) return;
+    if (Platform.OS !== 'web' || !choosing || editing || openCard) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       setSelecting(false);
@@ -188,7 +214,7 @@ export default function DeckScreen() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [choosing, editing, openEntry]);
+  }, [choosing, editing, openCard]);
   const relabel = async (changes: LabelChange[]) => {
     for (const change of changes) await annotateCard(db, id, change.oracleId, change.changes);
     reload();
@@ -295,7 +321,7 @@ export default function DeckScreen() {
   // Beside the stats the commander is a little smaller, so more of the stats fit beside it.
   const commanderWidth = beside ? Math.min(250, Math.floor(pageWidth * 0.3)) : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
-    <CommanderPane commanders={commanders} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
+    <CommanderPane commanders={commanders} primaryId={primaryId} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
   // Beside the commander, the stats are compact and the overview moves under the commander.
   const deckStats = deck && (
@@ -367,8 +393,9 @@ export default function DeckScreen() {
                   <View style={styles.besideRow}>
                     <View style={[styles.besideCommander, { width: commanderWidth }]}>
                       {commanderPane}
+                      {/* Folded at first here, so the stats and cards come first. */}
                       {!!deck.overview && (
-                        <FoldSection title="Overview" compact>
+                        <FoldSection title="Overview" compact startOpen={false}>
                           <Text style={[styles.besideOverview, { color: colors.text }]}>{deck.overview}</Text>
                         </FoldSection>
                       )}
@@ -406,7 +433,7 @@ export default function DeckScreen() {
           // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
           <View style={[styles.aside, { width: sidebarWidth, borderColor: colors.border }]}>
           <ScrollView style={styles.fill} contentContainerStyle={[styles.asideContent, { paddingTop: inset + spacing.sm }]}>
-            <CommanderPane commanders={commanders} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
+            <CommanderPane commanders={commanders} primaryId={primaryId} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
               identity={identity}
@@ -479,6 +506,9 @@ export default function DeckScreen() {
 
       {opened && (
         <CardDialog
+          // A fresh dialog for each card, so following a link in a note starts that card's own note.
+          // Keyed by card rather than entry, so the dialog stays open when a save moves the card to a new list version.
+          key={`${opened.section}:${opened.card?.oracleId ?? opened.id}`}
           entry={opened}
           warning={warnings.get(opened.id)}
           labels={
@@ -497,6 +527,8 @@ export default function DeckScreen() {
                     roleIndex={roleIndex}
                     roleLabels={roleLabels}
                     customStatuses={customStatuses}
+                    noteCards={noteCards.filter((card) => card.key !== opened.id)}
+                    onOpenCard={setOpenEntry}
                     onChange={async (changes) => {
                       if (!opened.card) return;
                       await annotateCard(db, id, opened.card.oracleId, changes);
@@ -507,6 +539,18 @@ export default function DeckScreen() {
               : undefined
           }
           onEdit={editList}
+          primary={
+            commanders.length === 2 && commanders.includes(opened) && opened.card
+              ? {
+                  value: opened.id === (primaryId ?? commanders[0]!.id),
+                  onChange: async (on) => {
+                    const other = commanders.find((entry) => entry !== opened);
+                    await writeSetting(db, primaryKey, on ? opened.card!.oracleId : (other?.card?.oracleId ?? null));
+                    reloadPrimary();
+                  },
+                }
+              : undefined
+          }
           onChooseCategory={() => {
             setMoveTargets([opened.id]);
             setOpenEntry(undefined);

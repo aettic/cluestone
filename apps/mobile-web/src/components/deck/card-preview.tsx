@@ -63,7 +63,7 @@ export function useCardPreview() {
   return { setHovered, preview };
 }
 
-function CardPreview({ hovered }: { hovered: Hovered }) {
+export function CardPreview({ hovered }: { hovered: Hovered }) {
   const window = useWindowDimensions();
   const { image } = hovered;
   if (!image) return null;

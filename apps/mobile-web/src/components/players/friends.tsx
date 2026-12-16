@@ -27,6 +27,7 @@ import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
+import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { scryfall } from '@/data/scryfall';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -277,13 +278,14 @@ function OpponentDeckDialog({
   const [results, setResults] = useState<PrintedCard[]>();
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string>();
+  const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
 
-  const find = async () => {
+  const find = async (hide = hideUniversesBeyond) => {
     if (!search.trim()) return;
     setSearching(true);
     setError(undefined);
     try {
-      const page = await scryfall.search(`${search} is:commander`);
+      const page = await scryfall.search(`${search} is:commander`, { hideUniversesBeyond: hide });
       setResults(page.cards.slice(0, 8));
     } catch (reason) {
       setError(message(reason));
@@ -325,10 +327,18 @@ function OpponentDeckDialog({
         label="Find a commander"
         value={search}
         onChangeText={setSearch}
-        onSubmitEditing={find}
+        onSubmitEditing={() => void find()}
         returnKeyType="search"
         autoCorrect={false}
         placeholder="Card name"
+      />
+      <UniversesBeyondToggle
+        value={hideUniversesBeyond}
+        onChange={(hide) => {
+          setHideUniversesBeyond(hide);
+          // Search again so the results follow the switch.
+          if (results) void find(hide);
+        }}
       />
       {searching && <ActivityIndicator />}
       {results?.length === 0 && <DialogText muted>No commanders found.</DialogText>}

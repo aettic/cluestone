@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
 import { DialogButton, DialogText } from '@/components/dialog';
+import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { radius } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -21,9 +22,15 @@ export function CardLabels({
   customStatuses,
   onChange,
   show,
+  noteCards,
+  onOpenCard,
 }: {
-  /** Which half to show: the card dialog puts statuses and roles in different places. */
-  show: 'statuses' | 'roles';
+  /** The deck's other cards, which the note links when it names them. */
+  noteCards?: readonly NoteCard[];
+  /** Opens a card the note links, by its key. */
+  onOpenCard?: (key: string) => void;
+  /** Which part to show: the card dialog puts statuses, the note and roles in different places. */
+  show: 'statuses' | 'roles' | 'note';
   name: string;
   annotation: CardAnnotation;
   roleIndex?: CardRoleIndex;
@@ -49,6 +56,21 @@ export function CardLabels({
   const toggleRole = (id: string, label: string) =>
     setRoles(roles.has(id) ? selectedLabels.filter((selected) => selected !== label) : [...selectedLabels, label]);
 
+  // Your own note on the card in this deck, such as why it's in or what to swap it for. Kept
+  // with its statuses and roles (per deck and Oracle card), so it survives printing swaps, the
+  // maybeboard and new revisions. Names of the deck's other cards in it link to them.
+  if (show === 'note')
+    return (
+      <LinkedNote
+        value={annotation.note ?? ''}
+        onSave={(note) => onChange({ note })}
+        cards={noteCards ?? []}
+        onOpenCard={onOpenCard}
+        label="Card note"
+        placeholder="Add a note: why it's in, what to swap it for…"
+        saveDelay={noteSaveDelay}
+      />
+    );
   if (show === 'statuses') {
     return (
       <View style={styles.labels}>
@@ -137,6 +159,9 @@ export function AddLabel({ placeholder, onAdd }: { placeholder: string; onAdd: (
 }
 
 /** Small read-only counts, for the info pane. */
+/** How long after the last keystroke a card's note saves. It also saves when the box loses focus or the dialog closes. */
+const noteSaveDelay = 800;
+
 export function LabelCounts({ counts }: { counts: readonly { label: string; count: number }[] }) {
   const colors = usePalette();
   return (
@@ -154,7 +179,8 @@ export function LabelCounts({ counts }: { counts: readonly { label: string; coun
 const styles = StyleSheet.create({
   labels: { gap: 8 },
   statusGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statusItem: { flexGrow: 1, flexBasis: '45%' },
+  // Two to a row at most, so the labels have room (a percentage width, which iOS honors where flexBasis wasn't).
+  statusItem: { flexGrow: 1, width: '46%' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     paddingHorizontal: 12,

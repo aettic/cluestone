@@ -21,6 +21,8 @@ import { RoleButton, StatusButton, choiceStyle, isLit, litBar, pipNames, useStat
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
+import { CommanderStack } from '@/components/deck/commander-stack';
+import { CardWithButtons } from '@/components/deck/card-flip';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -46,9 +48,12 @@ export function CommanderPane({
   commanders,
   width,
   compact,
+  primaryId,
   onOpen,
 }: {
   commanders: readonly ListEntry[];
+  /** With two commanders, the one that starts in front of the other. */
+  primaryId?: string;
   width: number;
   compact?: boolean;
   onOpen: (entry: ListEntry) => void;
@@ -58,17 +63,22 @@ export function CommanderPane({
     <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length} compact={compact}>
       {commanders.length === 0 ? (
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Add card.</Text>
+      ) : commanders.length === 2 ? (
+        <CommanderStack
+          // A new primary (from Edit card) starts the stack over with that one in front.
+          key={primaryId ?? 'first'}
+          commanders={[commanders[0]!, commanders[1]!]} primaryId={primaryId} width={width} onOpen={onOpen} />
       ) : (
         <View style={styles.commanders}>
           {commanders.map((entry) => (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={`Commander ${entry.card?.name ?? ''}`}
-              onPress={() => onOpen(entry)}>
-              <CardImage entry={entry} width={width} />
-              <StatusTabs entry={entry} />
-            </Pressable>
+            <CardWithButtons key={entry.id} entry={entry} width={width}>
+              {(turn) => (
+                <Pressable accessibilityRole="button" accessibilityLabel={`Commander ${entry.card?.name ?? ''}`} onPress={() => onOpen(entry)}>
+                  <CardImage entry={entry} width={width} turn={turn} />
+                  <StatusTabs entry={entry} />
+                </Pressable>
+              )}
+            </CardWithButtons>
           ))}
         </View>
       )}
@@ -124,17 +134,8 @@ export function DeckStats({
     }))
     .filter((row) => row.count > 0);
 
-  return (
-    <View style={[styles.pane, compact && styles.compactPane]}>
-      {overview ? (
-        <FoldSection title="Overview" compact={compact}>
-          <Text style={[styles.overview, { color: colors.text }]}>{overview}</Text>
-        </FoldSection>
-      ) : null}
-
-      {games}
-
-      <FoldSection title="Mana curve" compact={compact}>
+  const curveSection = (
+    <FoldSection title="Mana curve" compact={compact}>
         <View
           style={styles.curve}
           accessibilityLabel={`Mana curve: ${stats.curve.map((count, value) => `${count} at ${value}`).join(', ')}`}>
@@ -176,6 +177,48 @@ export function DeckStats({
         </View>
         {average !== undefined && <Text style={[styles.note, compact && styles.compactNote, { color: colors.textMuted }]}>Average mana value {average.toFixed(2)}</Text>}
       </FoldSection>
+  );
+  const statusSection = (
+    <FoldSection title="Status" compact={compact}>
+      {statusRows.length === 0 ? (
+        <Text style={[styles.note, compact && styles.compactNote, { color: colors.textMuted }]}>No card statuses yet. Tap a card to set one.</Text>
+      ) : (
+        <View style={compact ? styles.compactStatuses : styles.statusList}>
+          {statusRows.map((row) => (
+            <StatusButton
+              key={row.id}
+              status={row}
+              count={row.count}
+              chosen={filter.statuses}
+              compact={compact}
+              onPress={() => toggle('statuses', row.id)}
+            />
+          ))}
+        </View>
+      )}
+    </FoldSection>
+  );
+
+  return (
+    <View style={[styles.pane, compact && styles.compactPane]}>
+      {overview ? (
+        <FoldSection title="Overview" compact={compact}>
+          <Text style={[styles.overview, { color: colors.text }]}>{overview}</Text>
+        </FoldSection>
+      ) : null}
+
+      {games}
+
+      {/* On a small phone the curve takes half the width, with Status beside it. */}
+      {compact ? (
+        <View style={styles.pair}>
+          <View style={styles.half}>{curveSection}</View>
+          <View style={styles.half}>{statusSection}</View>
+        </View>
+      ) : (
+        curveSection
+      )}
+
 
       <View style={compact ? styles.pair : styles.stack}>
         <View style={compact && styles.half}>
@@ -203,38 +246,20 @@ export function DeckStats({
           </FoldSection>
         </View>
       </View>
-
-      <View style={compact ? styles.pair : styles.stack}>
-      <View style={compact && styles.half}>
-      <FoldSection title="Status" compact={compact}>
-        {statusRows.length === 0 ? (
-          <Text style={[styles.note, { color: colors.textMuted }]}>No card statuses yet. Tap a card to set one.</Text>
-        ) : (
-          statusRows.map((row) => (
-            <StatusButton key={row.id} status={row} count={row.count} chosen={filter.statuses} onPress={() => toggle('statuses', row.id)} />
-          ))
-        )}
-      </FoldSection>
-      </View>
+      {!compact && statusSection}
 
       {/* Folded away at first, unless the cards are being filtered by a role. */}
-      <View style={compact && styles.half}>
       <FoldSection title="Card roles" startOpen={filter.roles.length > 0} compact={compact}>
         {!roleIndex && <Text style={[styles.note, { color: colors.textMuted }]}>Default roles load from Scryfall when online.</Text>}
         {roleRows.length === 0 && <Text style={[styles.note, { color: colors.textMuted }]}>No cards have roles yet.</Text>}
-        {roleRows.map((row) => (
-          <RoleButton
-            key={row.id}
-            id={row.id}
-            label={row.label}
-            count={row.count}
-            chosen={filter.roles}
-            onPress={() => toggle('roles', row.id)}
-          />
-        ))}
+        <View style={compact ? styles.roleGrid : styles.roleList}>
+          {roleRows.map((row) => (
+            <View key={row.id} style={compact && styles.roleCell}>
+              <RoleButton id={row.id} label={row.label} count={row.count} chosen={filter.roles} onPress={() => toggle('roles', row.id)} />
+            </View>
+          ))}
+        </View>
       </FoldSection>
-      </View>
-      </View>
     </View>
   );
 }
@@ -373,4 +398,9 @@ const styles = StyleSheet.create({
   compactLegend: { gap: 6, marginTop: 6 },
   compactLegendItem: { gap: 4, paddingLeft: 4, paddingRight: 8, paddingVertical: 3 },
   compactLegendText: { fontSize: 13 },
+  statusList: { gap: spacing.sm },
+  compactStatuses: { gap: 4 },
+  roleList: { gap: spacing.sm },
+  roleGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  roleCell: { width: '48%', flexGrow: 1 },
 });

@@ -119,8 +119,11 @@ export function StatusButton({
   onPress,
   style,
   toggle,
+  compact,
 }: {
   status: StatusChoice;
+  /** Smaller, for the deck page's stats on a small phone. */
+  compact?: boolean;
   count?: number;
   chosen: readonly string[];
   onPress: () => void;
@@ -138,6 +141,7 @@ export function StatusButton({
       onPress={onPress}
       style={(state) => [
         styles.statusRow,
+        compact && styles.compactStatusRow,
         {
           backgroundColor: toggle && !selected ? colors.surfaceRaised : withAlpha(status.color, selected ? 0.4 : 0.2),
         },
@@ -147,16 +151,17 @@ export function StatusButton({
       <View
         style={[
           styles.statusIcon,
+          compact && styles.compactStatusIcon,
           {
             backgroundColor: toggle && !selected ? colors.border : status.color,
           },
         ]}>
-        <StatusIcon icon={status.icon} size={18} color={toggle && !selected ? colors.textMuted : status.ink} />
+        <StatusIcon icon={status.icon} size={compact ? 13 : 18} color={toggle && !selected ? colors.textMuted : status.ink} />
       </View>
-      <Text numberOfLines={1} style={[styles.label, { color: colors.text }]}>
+      <Text numberOfLines={1} style={[styles.label, compact && styles.compactText, { color: colors.text }]}>
         {status.label}
       </Text>
-      {count !== undefined && <Text style={[styles.count, { color: colors.text }]}>{count}</Text>}
+      {count !== undefined && <Text style={[styles.count, compact && styles.compactCount, { color: colors.text }]}>{count}</Text>}
     </Pressable>
   );
 }
@@ -229,6 +234,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  compactStatusRow: { gap: spacing.sm, padding: 4 },
+  compactStatusIcon: { width: 22, height: 22, borderRadius: 5 },
+  compactText: { fontSize: 13 },
+  compactCount: { fontSize: 13, paddingRight: 4 },
   roleRow: {
     flexDirection: 'row',
     alignItems: 'center',

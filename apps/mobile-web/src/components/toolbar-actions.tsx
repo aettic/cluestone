@@ -12,6 +12,11 @@ export interface ToolbarAction {
   primary?: boolean;
   /** Tinted, like the chosen view. */
   selected?: boolean;
+  /**
+   * Actions next to each other with the same `toggle` name share one pill-shaped switch,
+   * each with its icon and label, the chosen one tinted: for switching between views.
+   */
+  toggle?: string;
 }
 
 type ActionsState = [readonly ToolbarAction[], (actions: readonly ToolbarAction[]) => void];

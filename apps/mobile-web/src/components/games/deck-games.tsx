@@ -1,6 +1,7 @@
 import { deckGameRecord, listGames } from '@cluestone/db';
 import { winRate } from '@cluestone/domain';
 import { useRouter } from 'expo-router';
+import { ChessKnight, NotebookPen } from 'lucide-react-native';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -35,6 +36,13 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
     const [record, games] = await Promise.all([deckGameRecord(db, deckId), listGames(db, { deckId, limit: compact ? compactCount : recentCount })]);
     return { ...record, games };
   }, `deck-games-${deckId}-${compact ? 'compact' : 'full'}`);
+  const played = !!data && data.record.played > 0;
+  const actions = (
+    <View style={styles.actions}>
+      <Chip label="Log game" icon={NotebookPen} onPress={onLogGame} />
+      {played && <Chip label="All games" icon={ChessKnight} onPress={() => router.push('/games')} />}
+    </View>
+  );
 
   return (
     <FoldSection title="Games" count={data?.record.played ?? ''} compact={compact}>
@@ -58,6 +66,8 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
             {data.games.map((game) => (
               <DeckGameTile key={game.id} game={game} compact={compact} onPress={() => router.push(`/games/${game.id}`)} />
             ))}
+            {/* On a small phone the buttons sit right under the latest games, beside the ring. */}
+            {compact && actions}
           </View>
         </View>
       )}
@@ -76,10 +86,7 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
             </View>
           );
         })}
-      <View style={styles.actions}>
-        <Chip label="Log game" onPress={onLogGame} />
-        {data && data.games.length > 0 && <Chip label="All games" onPress={() => router.push('/games')} />}
-      </View>
+      {!(compact && played) && actions}
     </FoldSection>
   );
 }

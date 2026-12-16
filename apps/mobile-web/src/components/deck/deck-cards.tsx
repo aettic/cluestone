@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
+import { type CardTurn, CardWithButtons } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
 import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
@@ -237,7 +238,7 @@ export function DeckCards({
         ) : view === 'grid' ? (
           <DeckGrid groups={cards} cardWidth={cardWidth} {...props} />
         ) : (
-          <DeckList groups={cards} cardWidth={cardWidth} {...props} />
+          <DeckList groups={cards} cardWidth={cardWidth} width={width} {...props} />
         ))}
     </View>
   );
@@ -285,9 +286,12 @@ function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps[
   };
 }
 
-export function CardImage({ entry, width }: { entry: ListEntry; width: number }) {
+export function CardImage({ entry, width, turn }: { entry: ListEntry; width: number; turn?: CardTurn }) {
   const colors = usePalette();
-  const image = entry.card?.images[0]?.normal ?? entry.card?.images[0]?.small;
+  const faces = entry.card?.images ?? [];
+  // A double-faced card shows the face its flip button (CardWithButtons) chose.
+  const face = Math.min(turn?.face ?? 0, Math.max(0, faces.length - 1));
+  const image = faces[face]?.normal ?? faces[face]?.small;
   const size = {
     width,
     height: (width * 680) / 488,
@@ -299,7 +303,7 @@ export function CardImage({ entry, width }: { entry: ListEntry; width: number })
   // so a card can't be dragged out of the page and macOS Live Text doesn't pick
   // up its words. Taps still reach the card's button around it.
   return image ? (
-    <View style={[size, styles.noSelect]}>
+    <Animated.View style={[size, styles.noSelect, turn?.turning]}>
       <Image
         source={{ uri: image }}
         style={[size, styles.passThrough]}
@@ -308,7 +312,7 @@ export function CardImage({ entry, width }: { entry: ListEntry; width: number })
         accessibilityIgnoresInvertColors
       />
       <FoilShine finish={entry.finish} radius={size.borderRadius} />
-    </View>
+    </Animated.View>
   ) : (
     <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
       <Text numberOfLines={2} style={[styles.placeholderText, { color: colors.text }]}>
@@ -334,7 +338,7 @@ export function StatusTabs({ entry }: { entry: ListEntry }) {
     <View style={styles.tabs} pointerEvents="none">
       {tabs.map((status) => (
         <View key={status.id} accessibilityLabel={status.label} style={[styles.tab, { backgroundColor: status.color }]}>
-          <View style={[styles.tabFold, { borderLeftColor: mixColors(status.color, '#000000', 0.22) }]} />
+          <View style={[styles.tabFold, { borderRightColor: mixColors(status.color, '#000000', 0.22) }]} />
           <StatusIcon icon={status.icon} size={15} color={status.ink} />
         </View>
       ))}
@@ -364,23 +368,27 @@ function DeckStacks({ groups, cardWidth, onHover, selected, highlighted, moving,
           {group.entries.map((entry, index) => {
             const last = index === group.entries.length - 1;
             return (
-              <Pressable
+              <CardWithButtons
                 key={entry.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                {...pressProps(entry, press)}
-                {...hoverProps(entry, 'image', onHover)}
-                {...moveCardData}
-                style={{
-                  marginBottom: last ? 0 : height * stripShare - height,
-                }}>
-                <CardImage entry={entry} width={cardWidth} />
-                <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} beside={!!moving} />
-                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
-                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
-                {handleFor(entry, moving)}
-              </Pressable>
+                entry={entry}
+                width={cardWidth}
+                style={{ marginBottom: last ? 0 : height * stripShare - height }}
+                extra={handleFor(entry, moving)}>
+                {(turn) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                    {...pressProps(entry, press)}
+                    {...hoverProps(entry, 'image', onHover)}
+                    {...moveCardData}>
+                    <CardImage entry={entry} width={cardWidth} turn={turn} />
+                    <StatusTabs entry={entry} />
+                    <Badge quantity={entry.quantity} beside={!!moving} />
+                    {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                    {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                  </Pressable>
+                )}
+              </CardWithButtons>
             );
           })}
         </DropZone>
@@ -397,25 +405,23 @@ function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, .
           <GroupHeader group={group} moving={moving} />
           <View style={[styles.grid, { gap: cardGap }]}>
             {group.entries.map((entry) => (
-              <Pressable
-                key={entry.id}
-                accessibilityRole="button"
-                accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                {...pressProps(entry, press)}
-                {...hoverProps(entry, 'image', onHover)}
-                {...moveCardData}
-                style={(state) => [
-                  styles.gridCard,
-                  (state as { hovered?: boolean }).hovered && styles.gridCardHovered,
-                  state.pressed && styles.pressed,
-                ]}>
-                <CardImage entry={entry} width={cardWidth} />
-                <StatusTabs entry={entry} />
-                <Badge quantity={entry.quantity} beside={!!moving} />
-                {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
-                {highlighted === entry.id && <HighlightMark width={cardWidth} />}
-                {handleFor(entry, moving)}
-              </Pressable>
+              <CardWithButtons key={entry.id} entry={entry} width={cardWidth} hoverGrow extra={handleFor(entry, moving)}>
+                {(turn) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
+                    {...pressProps(entry, press)}
+                    {...hoverProps(entry, 'image', onHover)}
+                    {...moveCardData}
+                    style={({ pressed }) => pressed && styles.pressed}>
+                    <CardImage entry={entry} width={cardWidth} turn={turn} />
+                    <StatusTabs entry={entry} />
+                    <Badge quantity={entry.quantity} beside={!!moving} />
+                    {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
+                    {highlighted === entry.id && <HighlightMark width={cardWidth} />}
+                  </Pressable>
+                )}
+              </CardWithButtons>
             ))}
           </View>
         </DropZone>
@@ -424,14 +430,38 @@ function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, .
   );
 }
 
-function DeckList({ groups, onHover, selected, highlighted, moving, ...press }: ViewProps) {
+/** The narrowest a list column gets before there's one column fewer. */
+const listColumnWidth = 260;
+
+/**
+ * Spreads the list's groups over masonry columns: each group in turn goes to the
+ * column with the fewest rows so far, so a long group (Creatures) doesn't leave a
+ * tall gap beside the short ones. Groups keep their order within each column.
+ */
+export function listColumns<T extends { entries: readonly unknown[] }>(groups: readonly T[], columns: number): T[][] {
+  const stacks: T[][] = Array.from({ length: Math.max(1, columns) }, () => []);
+  const heights = stacks.map(() => 0);
+  for (const group of groups) {
+    const shortest = heights.indexOf(Math.min(...heights));
+    stacks[shortest]!.push(group);
+    // A heading is worth about three rows.
+    heights[shortest]! += Math.max(1, group.entries.length) + 3;
+  }
+  return stacks;
+}
+
+function DeckList({ groups, width, onHover, selected, highlighted, moving, ...press }: ViewProps & { width: number }) {
   const colors = usePalette();
+  const columnCount = Math.max(1, Math.floor((width + spacing.lg) / (listColumnWidth + spacing.lg)));
+  const stacks = listColumns(groups, columnCount);
   const deckCards = groups.flatMap((group) => group.entries).map((entry) => [entry, toDeckCard(entry)] as const);
   const warnings = commanderWarnings(deckCards.map(([, card]) => card));
   const warningFor = new Map(deckCards.map(([entry, card]) => [entry.id, warnings.get(card)]));
   return (
-    <View style={[styles.columns, { gap: spacing.lg }]}>
-      {groups.map((group) => (
+    <View style={[styles.listColumns, { gap: spacing.lg }]}>
+      {stacks.map((stack, column) => (
+        <View key={column} style={styles.listColumn}>
+      {stack.map((group) => (
         <DropZone key={group.key} category={group.category ?? null} moving={moving} style={styles.group}>
           <GroupHeader group={group} moving={moving} />
           {group.entries.map((entry) => {
@@ -464,13 +494,17 @@ function DeckList({ groups, onHover, selected, highlighted, moving, ...press }: 
           })}
         </DropZone>
       ))}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   columns: { flexDirection: 'row', flexWrap: 'wrap' },
-  group: { flexGrow: 1, flexBasis: 260, maxWidth: 420, gap: 2 },
+  listColumns: { flexDirection: 'row', alignItems: 'flex-start' },
+  listColumn: { flex: 1, minWidth: 0, gap: spacing.lg },
+  group: { gap: 2 },
   groupHeader: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -517,32 +551,29 @@ const styles = StyleSheet.create({
   badgeBeside: { right: 46 },
   badgeText: { color: '#fff', fontSize: 14, fontWeight: '700' },
   pressed: { opacity: 0.8 },
-  // Grid cards grow a little in place while hovered (web), easing in and out.
-  gridCard: Platform.select({
-    web: { transitionProperty: 'transform', transitionDuration: '150ms', transitionTimingFunction: 'ease-out' } as object,
-    default: {},
-  }),
-  gridCardHovered: { transform: [{ scale: 1.06 }], zIndex: 1 },
-  tabs: { position: 'absolute', left: -5, bottom: 10, gap: 5 },
+  // Apart by more than the fold's height, so one tab's fold doesn't sit on the tab above.
+  tabs: { position: 'absolute', left: -5, bottom: 10, gap: 10 },
   tab: {
     width: 30,
     height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderTopLeftRadius: 2,
+    // Square at the top left, where the fold meets it, so the fold reads as part of the ribbon.
+    borderTopLeftRadius: 0,
     borderBottomLeftRadius: 2,
     borderTopRightRadius: 8,
     borderBottomRightRadius: 8,
     boxShadow: '2px 3px 6px rgba(0, 0, 0, 0.4)',
   },
-  // The fold above the tab where it bends round behind the card.
+  // The fold above the tab where it bends round behind the card: a dark corner sloping up
+  // to the card's edge, as if the ribbon passes behind it.
   tabFold: {
     position: 'absolute',
     top: -6,
     left: 0,
     width: 0,
     height: 0,
-    borderLeftWidth: 5,
+    borderRightWidth: 5,
     borderTopWidth: 6,
     borderTopColor: 'transparent',
   },

@@ -76,11 +76,11 @@ export default function DecksScreen() {
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
-  // The two views switch from the right of the toolbar.
+  // The two views switch from a pill-shaped toggle on the right of the toolbar.
   useToolbarActions(
     [
-      { key: 'mine', label: 'Your decks', Icon: PlayingCards, selected: view === 'mine', onPress: () => setView('mine') },
-      { key: 'friends', label: 'Friends', Icon: Users, selected: view === 'friends', onPress: () => setView('friends') },
+      { key: 'mine', label: 'My decks', Icon: PlayingCards, toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
+      { key: 'friends', label: 'Friends', Icon: Users, toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
     ],
     view,
   );
@@ -192,7 +192,7 @@ const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '
 const recentGames = 4;
 /** On a small phone: fewer games and tags, so the panel takes less of the screen. */
 const smallRecentGames = 2;
-const smallTopTags = 6;
+const smallTopTags = 5;
 const smallPipSize = 18;
 
 function CollectionStats({

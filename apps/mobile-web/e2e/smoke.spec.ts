@@ -72,18 +72,20 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await page.getByRole('tab', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /Seat 3 won$/ }).click();
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
-  await expect(page.getByLabel('Your notes')).toHaveValue('Seat 3 drew every card.');
+  // Saved notes show as text (with any card names linked); tapping them edits.
+  await expect(page.getByRole('button', { name: 'Edit your notes' })).toHaveText('Seat 3 drew every card.');
   await expect(page.getByText('Replay')).toBeVisible();
 });
 
 test('logs a game played without the tracker', async ({ page }) => {
   await page.goto('/games');
   await page.getByRole('button', { name: 'Log game' }).click();
-  await page.getByRole('button', { name: '3 players' }).click();
+  await page.getByRole('button', { name: 'Players: 4 players' }).click();
+  await page.getByRole('menuitem', { name: '3 players' }).click();
   await page.getByRole('button', { name: 'Choose the player and deck for seat 2' }).click();
   await page.getByRole('button', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
-  await page.getByRole('button', { name: 'You won' }).click();
+  await page.getByRole('checkbox', { name: 'You won' }).click();
   await page.getByRole('button', { name: 'Save game' }).click();
   await expect(page.getByLabel('Result: Win')).toBeVisible();
   await expect(page.getByText('Logged by hand')).toBeVisible();
@@ -211,6 +213,8 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('Rituals')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Move Dark Ritual to a category' })).toBeVisible();
+  // A button can't hold another on the web: card buttons and their move handles are siblings.
+  await expect(page.locator('button button')).toHaveCount(0);
 });
 
 /** A signed-in session as Supabase returns it, with a token that looks like a real one. */

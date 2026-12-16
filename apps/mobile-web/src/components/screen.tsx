@@ -1,5 +1,6 @@
+import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -15,6 +16,7 @@ export function Screen({
   showTitle = true,
   maxWidth = maxContentWidth,
   titleAction,
+  back,
   children,
 }: {
   title: string;
@@ -23,6 +25,8 @@ export function Screen({
   maxWidth?: number;
   /** A button on the title's line, at the right. */
   titleAction?: ReactNode;
+  /** A back arrow left of the title, as on the deck page; the title is then the deck name's size. */
+  back?: { label: string; onPress: () => void };
   children: ReactNode;
 }) {
   const colors = usePalette();
@@ -33,7 +37,12 @@ export function Screen({
         <View style={[styles.content, { maxWidth }]} aria-label={showTitle ? undefined : title}>
           {showTitle && (
             <View style={styles.titleRow}>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {back && (
+                <Pressable accessibilityRole="button" accessibilityLabel={back.label} onPress={back.onPress} style={styles.back} hitSlop={8}>
+                  <ChevronLeft size={26} color={colors.text} />
+                </Pressable>
+              )}
+              <Text accessibilityRole="header" style={[styles.title, back && styles.titleWithBack, { color: colors.text }]}>
                 {title}
               </Text>
               {titleAction && <View style={styles.titleAction}>{titleAction}</View>}
@@ -63,7 +72,9 @@ const styles = StyleSheet.create({
   content: { width: '100%', gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   titleAction: { flexShrink: 0 },
-  title: { flexShrink: 1, fontSize: 32, fontWeight: '700' },
+  title: { flexShrink: 1, flexGrow: 1, fontSize: 32, fontWeight: '700' },
+  titleWithBack: { fontSize: 26 },
+  back: { padding: 2 },
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   body: { fontSize: 16, lineHeight: 22 },
 });
