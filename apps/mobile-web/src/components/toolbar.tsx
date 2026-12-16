@@ -13,7 +13,7 @@ import { usePalette } from '@/theme/use-palette';
 
 /** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
 // `path` is the tab's main page: pressing the tab you're already on goes back to it.
-const buttons: { route?: string; path: Href; label: string; Icon: LucideIcon }[] = [
+export const tabButtons: { route?: string; path: Href; label: string; Icon: LucideIcon }[] = [
   { route: 'index', path: '/', label: 'Home', Icon: House },
   { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers },
   { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight },
@@ -87,7 +87,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
         {/* Darkens the blur so the icons and text stay readable over busy art. */}
         <View style={[StyleSheet.absoluteFill, styles.passThrough, { backgroundColor: withAlpha(colors.background, 0.3) }]} />
         <View style={styles.buttons}>
-          {buttons.map(({ route, path, label, Icon }) => {
+          {tabButtons.map(({ route, path, label, Icon }) => {
             const target = route ? state.routes.find((r) => r.name === route) : undefined;
             const active = route !== undefined && route === focused;
             return (
@@ -144,7 +144,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
 }
 
 /** The actions in order, with each run of options sharing a `toggle` name gathered into one list. */
-function groupToggles(actions: readonly ToolbarAction[]): (ToolbarAction | ToolbarAction[])[] {
+export function groupToggles(actions: readonly ToolbarAction[]): (ToolbarAction | ToolbarAction[])[] {
   const out: (ToolbarAction | ToolbarAction[])[] = [];
   for (const action of actions) {
     const last = out[out.length - 1];

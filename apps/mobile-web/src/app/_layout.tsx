@@ -7,6 +7,7 @@ import { DatabaseProvider } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
+import { useDuoWide } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -38,6 +39,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 
 export default function RootLayout() {
   const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  const duoWide = useDuoWide();
   const colors = palette[scheme];
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const theme = {
@@ -68,10 +70,11 @@ export default function RootLayout() {
       </DatabaseErrorBoundary>
       {/*
         Cluestone uses the whole screen, like a game: the system's clock and battery are hidden
-        everywhere. On iPhone Duo they sit in a vertical bar beside the app, which `hidden` alone
-        doesn't affect; turning the vertical bar off moves it back to the top, where `hidden` applies.
+        everywhere but iPhone Duo held wide. There they sit in a vertical strip beside the app
+        (which `hidden` doesn't affect), and the app's own rail goes next to it. Held tall, turning
+        the vertical bar off moves the clock back to the top, where `hidden` applies.
       */}
-      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} hidden verticalBarBehaviorIOS="disabled" />
+      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} hidden verticalBarBehaviorIOS={duoWide ? 'automatic' : 'disabled'} />
     </ThemeProvider>
   );
 }
