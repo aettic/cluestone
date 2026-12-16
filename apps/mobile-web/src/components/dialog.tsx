@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { noHover } from '@/components/hover';
 import { radius, spacing } from '@/theme/colors';
@@ -45,21 +45,61 @@ export function Dialog({
               backgroundColor: colors.surface,
               borderColor: colors.border,
             },
-            banner ? styles.clipped : undefined,
+            banner ? styles.withBanner : undefined,
           ]}>
-          {banner && <View style={styles.banner}>{banner}</View>}
-          {showTitle && (
-            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-              {title}
-            </Text>
+          {banner ? (
+            <BannerScroll banner={banner}>
+              {showTitle && (
+                <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                  {title}
+                </Text>
+              )}
+              {children}
+            </BannerScroll>
+          ) : (
+            <>
+              {showTitle && (
+                <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                  {title}
+                </Text>
+              )}
+              {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
+              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+                {children}
+              </ScrollView>
+            </>
           )}
-          {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
-          <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
-            {children}
-          </ScrollView>
         </View>
       </View>
     </Modal>
+  );
+}
+
+// Banner art keeps the gallery tiles' shape (32:19), so it shows the same crop.
+const bannerAspect = 32 / 19;
+
+/**
+ * A dialog body with art across the top that scrolls away with everything else, at half
+ * speed (parallax): the art drifts down behind the content, which slides up over it.
+ */
+function BannerScroll({ banner, children }: { banner: ReactNode; children: ReactNode }) {
+  const colors = usePalette();
+  const [width, setWidth] = useState(0);
+  const [scrollY] = useState(() => new Animated.Value(0));
+  const height = width / bannerAspect;
+  // Pulling down past the top (iOS bounce) keeps the art pinned; scrolling down moves it at half speed.
+  const translateY = height
+    ? scrollY.interpolate({ inputRange: [-height, 0, height], outputRange: [-height, 0, height / 2], extrapolate: 'clamp' })
+    : 0;
+  return (
+    <Animated.ScrollView
+      style={styles.body}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
+      scrollEventThrottle={16}>
+      <Animated.View style={[styles.banner, { height, transform: [{ translateY }] }]}>{banner}</Animated.View>
+      <View style={[styles.bannerContent, { backgroundColor: colors.surface }]}>{children}</View>
+    </Animated.ScrollView>
   );
 }
 
@@ -127,8 +167,10 @@ const styles = StyleSheet.create({
     cursor: 'auto',
   },
   // A banner at the top sits flush with the panel's edges, so the panel clips it to its rounded corners.
-  clipped: { overflow: 'hidden' },
-  banner: { aspectRatio: 32 / 19, marginHorizontal: -spacing.lg, marginTop: -spacing.lg },
+  withBanner: { overflow: 'hidden', padding: 0 },
+  banner: { width: '100%', zIndex: 0 },
+  // Drawn over the banner as it drifts down, so the art passes behind the settings.
+  bannerContent: { padding: spacing.lg, gap: spacing.md, zIndex: 1 },
   panel: {
     width: '100%',
     borderRadius: radius.lg,
