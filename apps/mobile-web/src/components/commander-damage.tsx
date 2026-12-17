@@ -3,6 +3,7 @@ import { X } from 'lucide-react-native';
 import { useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
@@ -203,11 +204,39 @@ export function CommanderDamageEditor({
   );
 }
 
+/** A soft glow of `color` along all four edges of a seat, fading to nothing toward the middle. */
+function InnerGlow({ color }: { color: string }) {
+  const depth = 44;
+  const fade = (id: string, x2: number, y2: number, reverse = false) => (
+    <LinearGradient id={id} x1="0" y1="0" x2={String(x2)} y2={String(y2)}>
+      <Stop offset="0" stopColor={color} stopOpacity={reverse ? 0 : 0.75} />
+      <Stop offset="1" stopColor={color} stopOpacity={reverse ? 0.75 : 0} />
+    </LinearGradient>
+  );
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          {fade('glow-top', 0, 1)}
+          {fade('glow-bottom', 0, 1, true)}
+          {fade('glow-left', 1, 0)}
+          {fade('glow-right', 1, 0, true)}
+        </Defs>
+        <Rect x="0" y="0" width="100%" height={depth} fill="url(#glow-top)" />
+        <Rect x="0" y="100%" width="100%" height={depth} transform={`translate(0 -${depth})`} fill="url(#glow-bottom)" />
+        <Rect x="0" y="0" width={depth} height="100%" fill="url(#glow-left)" />
+        <Rect x="100%" y="0" width={depth} height="100%" transform={`translate(-${depth} 0)`} fill="url(#glow-right)" />
+      </Svg>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  dim: { backgroundColor: 'rgba(0,0,0,0.5)' },
   half: { flex: 1, justifyContent: 'center' },
   // One of two commanders' halves: its own card on the seat's color.
   splitHalf: { backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: radius.md, overflow: 'hidden' },
-  received: { backgroundColor: 'rgba(36,36,48,0.94)', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
+  received: { backgroundColor: 'rgba(24,24,34,0.9)', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
   receivedTitle: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   returnButton: { backgroundColor: '#f5c542', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
   returnText: { color: '#1c1c1e', fontWeight: '700' },
@@ -308,8 +337,10 @@ export function CommanderDamageDealt({
       entering={FadeIn.duration(260)}
       exiting={FadeOut.duration(200)}
       onLayout={onLayout}
-      style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[source]!] }]}>
-      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+      style={[StyleSheet.absoluteFill, styles.editor]}>
+      {/* A dark wash over whatever the seat already shows (its art, say), with its color as a soft glow in from the edges. */}
+      <View style={[StyleSheet.absoluteFill, styles.dim]} />
+      <InnerGlow color={seatColorValues[game.colors[source]!]} />
       <View style={[StyleSheet.absoluteFill, { flexDirection: sideBySide ? 'row' : 'column', gap: partner ? 3 : 0 }]}>
         {slots.map((slot) => {
           const value = game.commanderDamage[receiver]?.[source]?.[slot] ?? 0;
@@ -344,7 +375,7 @@ export function CommanderDamageDealt({
 /** Covers the swiped seat in the commander damage view: what it shows, and the way back. */
 export function CommanderDamageReceived({ metrics, onClose }: { metrics: SeatMetrics; onClose: () => void }) {
   return (
-    <Animated.View entering={FadeIn.duration(260)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, styles.received]}>
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(260)} style={[StyleSheet.absoluteFill, styles.received]}>
       <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage you’ve received</Text>
       <Pressable
         accessibilityRole="button"
