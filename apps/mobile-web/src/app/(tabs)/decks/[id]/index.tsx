@@ -328,13 +328,20 @@ export default function DeckScreen() {
     onDragChange: (ids: string[]) => setSelectedIds(new Set([...dragBase.current, ...ids])),
   };
 
+  const [columnWidth, setColumnWidth] = useState(0);
   const deck = data?.deck;
   const status = deck?.status as keyof typeof statusIcons | undefined;
   const StatusIcon = status ? statusIcons[status] : undefined;
   // The page's own width less its padding, for sizing commanders on a phone.
   const pageWidth = Math.min(width, 1800) - spacing.md * 2;
   // Beside the stats the commander is a little smaller, so more of the stats fit beside it.
-  const commanderWidth = beside ? Math.min(250, Math.floor(pageWidth * 0.3)) : Math.min(320, cardWidthFor(pageWidth));
+  // Folded on iPhone Duo the commander fills the column (whose own width excludes the side bar).
+  const foldedDuo = isIPhoneDuo && !wide && !beside;
+  const commanderWidth = beside
+    ? Math.min(250, Math.floor(pageWidth * 0.3))
+    : foldedDuo && columnWidth > 0
+      ? Math.floor(columnWidth)
+      : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
     <CommanderPane commanders={commanders} primaryId={primaryId} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
@@ -404,8 +411,14 @@ export default function DeckScreen() {
             {data === null && <Body muted>This deck doesn’t exist anymore.</Body>}
 
             {deck && (
-              <View style={styles.main}>
+              <View style={styles.main} onLayout={(event) => setColumnWidth(event.nativeEvent.layout.width)}>
                 {!wide && !beside && commanderPane}
+                {foldedDuo && (
+                  // Folded on Duo the stats sit under the commander, folded away until wanted.
+                  <FoldSection title="Deck stats" startOpen={false}>
+                    {deckStats}
+                  </FoldSection>
+                )}
                 {beside && (
                   <View style={styles.besideRow}>
                     <View style={[styles.besideCommander, { width: commanderWidth }]}>
@@ -452,7 +465,7 @@ export default function DeckScreen() {
                     <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
                   </MaybeboardSection>
                 )}
-                {!wide && !beside && deckStats}
+                {!wide && !beside && !isIPhoneDuo && deckStats}
               </View>
             )}
           </View>
