@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
+import { PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
@@ -37,7 +37,12 @@ export function Screen({
   useToolbarBack(isIPhoneDuo ? back : undefined);
   return (
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.md }]}>
+      <ScrollView
+        // On iPhone Duo iOS itself keeps the content clear of the top bar and the floating tab bar, the
+        // same on every page however it is nested, so no measured insets are involved.
+        contentInsetAdjustmentBehavior={isIPhoneDuo ? 'automatic' : undefined}
+        contentContainerStyle={[styles.scroll, { paddingTop: (isIPhoneDuo ? 0 : inset) + spacing.md }]}
+      >
         <View style={[styles.content, { maxWidth }]} aria-label={showTitle ? undefined : title}>
           {showTitle && (
             <View style={styles.titleRow}>
@@ -54,7 +59,6 @@ export function Screen({
           )}
           {children}
         </View>
-        <BottomInset />
       </ScrollView>
     </PageSafeArea>
   );
