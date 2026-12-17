@@ -5,6 +5,7 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 import { useRef } from 'react';
 
 import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 const editColor = '#e08a1e';
 const deleteColor = '#d9453e';
@@ -20,6 +21,7 @@ export const canSwipeRows = Platform.OS === 'ios';
  */
 export function SwipeRow({ children, onEdit, onDelete }: { children: ReactNode; onEdit?: () => void; onDelete: () => void }) {
   const ref = useRef<SwipeableMethods>(null);
+  const colors = usePalette();
   if (!canSwipeRows) return <>{children}</>;
   const act = (action: () => void) => () => {
     ref.current?.close();
@@ -32,6 +34,9 @@ export function SwipeRow({ children, onEdit, onDelete }: { children: ReactNode; 
       rightThreshold={40}
       overshootRight={false}
       containerStyle={styles.container}
+      // The buttons sit behind the row. The row dims while pressed, and without a solid backing
+      // of the page's color they would show through it.
+      childrenContainerStyle={{ backgroundColor: colors.background, borderRadius: radius.md }}
       renderRightActions={() => (
         <View style={styles.actions}>
           {onEdit && <SwipeButton label="Change result" Icon={ClipboardPen} color={editColor} onPress={act(onEdit)} />}
