@@ -20,7 +20,7 @@ import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJourn
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { Maximize } from 'lucide-react-native';
-import { useFocusEffect, useIsFocused } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -205,6 +205,19 @@ function Tracker({
     close();
     setPanel(undefined);
   };
+  // Home's Add menu asks for a fresh game (/tracker?new=…), once. A game still being played asks
+  // before it is replaced; one that has ended just starts the next.
+  const { new: freshRequest } = useLocalSearchParams<{ new?: string }>();
+  const router = useRouter();
+  useEffect(() => {
+    if (!freshRequest) return;
+    router.setParams({ new: undefined });
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
+    if (game.status === 'in_progress' || game.status === 'paused') setDialog('reset');
+    else startNewGame();
+    // Only the request itself should trigger this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freshRequest]);
 
   const choose = (action: GameMenuAction) => {
     setMenuAt(undefined);

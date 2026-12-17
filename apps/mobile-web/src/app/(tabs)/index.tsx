@@ -2,14 +2,15 @@ import { type GameSummary, listGames } from '@cluestone/db';
 import { useFonts } from 'expo-font';
 import { type Href, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
-import { HeartPulse, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
+import { HeartPulse, Layers, Plus, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
-import { useSmallScreen } from '@/components/use-small-screen';
+import { useToolbarActions } from '@/components/toolbar-actions';
+import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -40,6 +41,28 @@ export default function HomeScreen() {
     const games = (await listGames(db, { limit: 20 })).filter((game) => yourSeat(game)).slice(0, recentGames);
     return { games, art: await loadSeatArt(db, games) };
   }, 'home');
+
+  // On iPhone Duo the side bar's Add button opens the system menu with the three quick starts.
+  useToolbarActions(
+    isIPhoneDuo
+      ? [
+          {
+            key: 'add',
+            label: 'Add',
+            Icon: Plus,
+            sfSymbol: 'plus',
+            primary: true,
+            onPress: () => {},
+            menu: [
+              { label: 'New deck', sfSymbol: 'rectangle.stack.badge.plus', onPress: () => router.navigate('/decks?new=1') },
+              { label: 'Log past game', sfSymbol: 'square.and.pencil', onPress: () => router.navigate('/games/log') },
+              { label: 'Start new game', sfSymbol: 'play.circle', onPress: () => router.navigate(`/tracker?new=${Date.now()}`) },
+            ],
+          },
+        ]
+      : [],
+    'add',
+  );
 
   return (
     <Screen title="Cluestone" showTitle={false} maxWidth={760}>
