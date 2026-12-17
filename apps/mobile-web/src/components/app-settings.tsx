@@ -1,5 +1,6 @@
 import { readSetting, writeSetting } from '@cluestone/db';
 import { useDatabase } from '@/data/database';
+import { onDataChanged } from '@/data/data-changes';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 
 interface AppSettings {
@@ -27,8 +28,13 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
   useEffect(() => {
-    readSetting(db, showArchivedKey, false).then(setShow, () => {});
-    readSetting(db, hideUniversesBeyondKey, false).then(setHide, () => {});
+    const load = () => {
+      readSetting(db, showArchivedKey, false).then(setShow, () => {});
+      readSetting(db, hideUniversesBeyondKey, false).then(setHide, () => {});
+    };
+    load();
+    // Sync brings in settings changed on another device.
+    return onDataChanged(load);
   }, [db]);
   const setShowArchivedDecks = (show: boolean) => {
     setShow(show);
