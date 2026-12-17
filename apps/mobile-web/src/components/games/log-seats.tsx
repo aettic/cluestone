@@ -12,6 +12,8 @@ export interface LogSeat {
   deck?: string;
   /** The deck's art crop, shown in place of the seat's color. */
   art?: string;
+  /** The seat's own color (a tracked game's), where it differs from the default for its place. */
+  color?: string;
 }
 
 /**
@@ -28,7 +30,8 @@ export function LogSeats({
 }: {
   seats: readonly LogSeat[];
   ending?: GameEnding;
-  onChoose: (seat: number) => void;
+  /** Without it, tapping a seat marks it the winner (for correcting a result). */
+  onChoose?: (seat: number) => void;
   onEnding: (ending: GameEnding | undefined) => void;
 }) {
   const order = turnOrder(seats.length);
@@ -49,9 +52,9 @@ export function LogSeats({
               <View key={seat} style={[styles.seat, won && styles.wonSeat, winner !== undefined && !won && styles.lostSeat]}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={`Choose the player and deck for seat ${seat + 1}`}
-                  onPress={() => onChoose(seat)}
-                  style={[styles.face, { backgroundColor: defaultSeatColorValue(seat) }]}>
+                  accessibilityLabel={onChoose ? `Choose the player and deck for seat ${seat + 1}` : `${name} won`}
+                  onPress={() => (onChoose ? onChoose(seat) : onEnding({ kind: 'win', seat }))}
+                  style={[styles.face, { backgroundColor: info.color ?? defaultSeatColorValue(seat) }]}>
                   {info.art && (
                     <>
                       <Image source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
