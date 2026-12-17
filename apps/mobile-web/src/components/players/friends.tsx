@@ -18,12 +18,14 @@ import type { PrintedCard } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
-import { Layers, Plus, UserPlus } from 'lucide-react-native';
-import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Check, Layers, Plus, Trash, UserPlus } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { ArtBanner } from '@/components/deck/deck-dialogs';
+import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
@@ -48,7 +50,7 @@ const message = (reason: unknown) => describeError(reason);
  * shortcut for picking it in the tracker and the game history: a name, the
  * commander (whose art shows on the tile) and a bracket, never a full list.
  */
-export function Friends() {
+export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
   const db = useDatabase();
   const [gridWidth, setGridWidth] = useState(0);
   const columns = Math.max(1, Math.floor((gridWidth + tileGap) / (minTileWidth + tileGap)));
@@ -64,9 +66,15 @@ export function Friends() {
   }, 'friends');
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
+  const deckPage = isIPhoneDuo && editing?.kind === 'deck';
+  useEffect(() => {
+    onPage?.(deckPage);
+    return () => onPage?.(false);
+  }, [deckPage, onPage]);
 
   return (
     <>
+      <View style={[styles.list, deckPage && styles.hidden]}>
       {error && <Body muted>Couldn’t load your friends: {error}</Body>}
       {data?.friends.length === 0 && (
         <Card>
@@ -138,6 +146,7 @@ export function Friends() {
         <UserPlus size={18} color="#fff" />
         <Text style={styles.addFriendText}>Add friend</Text>
       </Pressable>
+      </View>
 
       {editing?.kind === 'new-friend' && (
         <NameDialog
@@ -305,11 +314,43 @@ function OpponentDeckDialog({
       setError(message(reason)),
     );
 
-  return (
-    <Dialog
-      title={deck ? deck.name : `${friend.display_name}’s new deck`}
-      onClose={onClose}
-      banner={<ArtBanner uri={(artwork ?? commander)?.artCrop} onPress={() => setChoosingArt(true)} />}>
+  const confirmDelete = () => {
+    const remove = () => void onDelete?.().catch((reason: unknown) => setError(message(reason)));
+    if (Platform.OS === 'web') remove();
+    else
+      Alert.alert('Delete this deck?', 'It is removed from your friend’s decks. Games that used it keep their record.', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Delete', style: 'destructive', onPress: remove },
+      ]);
+  };
+  // On iPhone Duo the deck fills the page, and its buttons are in the side bar: Back (cancel), Done,
+  // then Delete as a trash.
+  const canSave = !!name.trim() || !!commander;
+  useToolbarBack(isIPhoneDuo ? { label: 'Back', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarActions(
+    isIPhoneDuo
+      ? [
+          { key: 'done', label: 'Done', Icon: Check, sfSymbol: 'checkmark', primary: true, disabled: !canSave, onPress: () => void save() },
+          ...(onDelete
+            ? [
+                {
+                  key: 'delete',
+                  label: 'Delete deck',
+                  Icon: Trash,
+                  sfSymbol: 'trash' as const,
+                  destructive: true,
+                  onPress: confirmDelete,
+                },
+              ]
+            : []),
+        ]
+      : [],
+    `${deck?.id ?? 'new'} ${canSave} ${name} ${commanderId} ${bracket} ${artwork?.id}`,
+  );
+
+  const banner = <ArtBanner uri={(artwork ?? commander)?.artCrop} onPress={() => setChoosingArt(true)} />;
+  const body = (
+    <>
       {choosingArt && (
         <ArtworkPicker
           commanders={commander && commanderId ? [{ id: commanderId, card: commander, printing_id: commanderId }] : []}
@@ -372,15 +413,31 @@ function OpponentDeckDialog({
       </DialogActions>
 
       {error && <DialogText>{error}</DialogText>}
-      {onDelete && (
+      {!isIPhoneDuo && onDelete && (
         <DialogActions>
           <DialogButton label="Delete deck" kind="warning" onPress={() => onDelete().catch((reason: unknown) => setError(message(reason)))} />
         </DialogActions>
       )}
-      <DialogActions>
-        <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label={deck ? 'Save' : 'Add'} save={!!deck} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
-      </DialogActions>
+      {!isIPhoneDuo && (
+        <DialogActions>
+          <DialogButton label="Cancel" onPress={onClose} />
+          <DialogButton label={deck ? 'Save' : 'Add'} save={!!deck} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
+        </DialogActions>
+      )}
+    </>
+  );
+  // On iPhone Duo the deck is a page of its own, inside the safe area; elsewhere, a dialog.
+  if (isIPhoneDuo) {
+    return (
+      <View style={styles.page}>
+        {banner}
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Dialog title={deck ? deck.name : `${friend.display_name}’s new deck`} onClose={onClose} banner={banner}>
+      {body}
     </Dialog>
   );
 }
@@ -390,6 +447,9 @@ const minTileWidth = 156;
 const tileGap = spacing.md;
 
 const styles = StyleSheet.create({
+  page: { gap: spacing.md },
+  list: { gap: spacing.md },
+  hidden: { display: 'none' },
   friend: { gap: spacing.sm },
   friendName: { fontSize: 14, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: tileGap },

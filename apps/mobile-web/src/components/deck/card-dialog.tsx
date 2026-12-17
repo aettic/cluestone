@@ -2,6 +2,8 @@ import type { EntryEdit } from '@cluestone/db';
 import { type Finish, type PrintedCard, canBeCommander, gameChangerStatus } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import {
+  ArrowLeft,
+  ArrowRight,
   ArrowRightLeft,
   FolderInput,
   Images,
@@ -52,6 +54,7 @@ export function CardDialog({
   onChooseCategory,
   primary,
   onClose,
+  onStep,
 }: {
   entry: ListEntry;
   warning?: string;
@@ -64,6 +67,8 @@ export function CardDialog({
   /** For a maybeboard card: offers its categories to move it to. */
   onChooseCategory?: () => void;
   onClose: () => void;
+  /** Steps to the previous or next card in the deck's list (round the ends, with the commander between). */
+  onStep?: (delta: 1 | -1) => void;
 }) {
   const colors = usePalette();
   const { width } = useWindowDimensions();
@@ -154,6 +159,12 @@ export function CardDialog({
           </View>
         ) : (
           <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
+        )}
+        {onStep && (
+          <View style={styles.stepRow}>
+            <RoundButton label="Previous card" Icon={ArrowLeft} onPress={() => onStep(-1)} />
+            <RoundButton label="Next card" Icon={ArrowRight} onPress={() => onStep(1)} />
+          </View>
         )}
       </View>
 
@@ -524,6 +535,7 @@ const styles = StyleSheet.create({
   layout: { gap: spacing.lg },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
   imageColumn: { gap: spacing.md, alignItems: 'center' },
+  stepRow: { flexDirection: 'row', gap: spacing.md, justifyContent: 'center' },
   // On the web the card stays in view while the details scroll past it.
   imageColumnWide: { width: '40%', ...(Platform.OS === 'web' ? { position: 'sticky' as 'relative', top: 0 } : {}) },
   // Rounded to the card's own corners, so the white corners of the photo are clipped.

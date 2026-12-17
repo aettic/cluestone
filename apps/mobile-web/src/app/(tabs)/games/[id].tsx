@@ -59,7 +59,7 @@ export default function GameScreen() {
     isIPhoneDuo && game
       ? [
           ...(finished
-            ? [{ key: 'result', label: 'Change result', Icon: ClipboardPen, sfSymbol: 'pencil.and.list.clipboard' as const, onPress: () => setEditing({ kind: 'result' }) }]
+            ? [{ key: 'result', label: 'Change result', Icon: ClipboardPen, sfSymbol: 'pencil.and.list.clipboard' as const, onPress: () => router.push(`/games/result?id=${id}`) }]
             : []),
           { key: 'delete', label: 'Delete game', Icon: Trash2, sfSymbol: 'trash', destructive: true, onPress: () => setEditing({ kind: 'delete' }) },
         ]

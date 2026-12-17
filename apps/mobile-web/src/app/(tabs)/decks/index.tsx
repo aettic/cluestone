@@ -74,6 +74,8 @@ export default function DecksScreen() {
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedResults, setSelectedResults] = useState<Result[]>([]);
   const [view, setView] = useState<'mine' | 'friends'>('mine');
+  // A friend's deck open as a page (iPhone Duo) takes the heading's place.
+  const [friendDeckOpen, setFriendDeckOpen] = useState(false);
   const [width, setWidth] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
@@ -115,8 +117,8 @@ export default function DecksScreen() {
   );
 
   return (
-    <Screen title="Decks" showTitle={isIPhoneDuo} maxWidth={1500}>
-      {view === 'friends' && <Friends />}
+    <Screen title="Decks" showTitle={isIPhoneDuo && !friendDeckOpen} maxWidth={1500}>
+      {view === 'friends' && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>

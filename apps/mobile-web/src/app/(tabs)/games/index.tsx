@@ -108,7 +108,7 @@ export default function GamesScreen() {
       )}
       <View style={styles.list}>
         {data?.games.map((game) => (
-          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => setSwiped({ game, action: 'result' })} onDelete={() => setSwiped({ game, action: 'delete' })}>
+          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => (isIPhoneDuo ? router.push(`/games/result?id=${game.id}`) : setSwiped({ game, action: 'result' }))} onDelete={() => setSwiped({ game, action: 'delete' })}>
             <GameTile game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
           </SwipeRow>
         ))}
