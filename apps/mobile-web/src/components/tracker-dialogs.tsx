@@ -9,6 +9,7 @@ import {
   snapshotAt,
   turnOrder,
 } from '@cluestone/domain';
+import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -313,7 +314,8 @@ export function EndGameDialog({
         <View key={seat} style={styles.seatRow}>
           <SeatDot game={game} seat={seat} />
           <DialogButton
-            label={`${isWinner(seat) ? '🏆 ' : ''}${names[seat] ?? `Seat ${seat + 1}`} · ${game.life[seat]} life`}
+            label={`${names[seat] ?? `Seat ${seat + 1}`} · ${game.life[seat]} life`}
+            icon={isWinner(seat) ? Trophy : undefined}
             accessibilityLabel={`Seat ${seat + 1} won`}
             selected={isWinner(seat)}
             onPress={() => setEnding({ kind: 'win', seat })}

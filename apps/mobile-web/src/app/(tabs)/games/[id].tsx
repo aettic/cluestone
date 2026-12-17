@@ -5,7 +5,7 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
-import { ClipboardPen, Trash2 } from 'lucide-react-native';
+import { ClipboardPen, Trash2, Trophy } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
@@ -243,7 +243,7 @@ function SeatRow({
     <View style={styles.seat}>
       <View style={styles.seatLine}>
         <View style={[styles.dot, { backgroundColor: color }]} />
-        <Chip label={`${won ? '🏆 ' : ''}${seatTitle(detail, seat)}`} accessibilityLabel={`Change seat ${seat + 1}`} onPress={onPick} />
+        <Chip label={seatTitle(detail, seat)} icon={won ? Trophy : undefined} accessibilityLabel={`Change seat ${seat + 1}`} onPress={onPick} />
         {detail?.deck_id && (
           <Chip label={`Open deck${detail.revision_number ? ` (v${detail.revision_number})` : ''}`} onPress={() => onOpenDeck(detail.deck_id!)} />
         )}

@@ -1,4 +1,5 @@
 import type { GameEnding } from '@cluestone/domain';
+import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -25,7 +26,8 @@ export function ResultChoices({
           return (
             <Chip
               key={seat}
-              label={`${won ? '🏆 ' : ''}${name}`}
+              label={name}
+              icon={won ? Trophy : undefined}
               accessibilityLabel={`${name} won`}
               selected={won}
               onPress={() => onChange({ kind: 'win', seat })}
