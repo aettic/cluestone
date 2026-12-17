@@ -44,6 +44,7 @@ import {
   DeckCards,
   cardElementPrefix,
   cardViews,
+  cardNodes,
   cardWidthFor,
   groupEntries,
   highlightTiming,
@@ -139,21 +140,40 @@ export default function DeckScreen() {
   const { data: primaryOracle, reload: reloadPrimary } = useQuery(() => readSetting<string | null>(db, primaryKey, null), primaryKey);
   const primaryId = commanders.find((entry) => entry.card?.oracleId === primaryOracle)?.id;
 
+  const scrollRef = useRef<{ scrollTo(options: { y: number; animated: boolean }): void; getInnerViewRef(): unknown }>(null);
+  const viewportHeight = useRef(0);
   const [fadedFor, setFadedFor] = useState<string>();
   const highlighted = spotlit && spotlit !== fadedFor ? spotlit : undefined;
   const highlightFound = highlighted !== undefined && entries.some((entry) => entry.id === highlighted);
   useEffect(() => {
     if (!highlightFound || !highlighted) return;
     // Once the cards are laid out, bring the card into the middle of the page (web).
+    let attempts = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const scrollNative = () => {
+      const view = cardNodes.get(highlighted);
+      const inner = scrollRef.current?.getInnerViewRef();
+      if (!view || !inner) {
+        // The cards appear once the page has measured its width; ask again for a moment.
+        if (++attempts < 10) retry = setTimeout(scrollNative, 300);
+        return;
+      }
+      view.measureLayout(
+        inner,
+        (_x, y, _width, height) => scrollRef.current?.scrollTo({ y: Math.max(0, y - (viewportHeight.current - height) / 2), animated: true }),
+        () => {},
+      );
+    };
     const scroll = setTimeout(() => {
-      if (typeof document === 'undefined') return;
-      document.getElementById(cardElementPrefix + highlighted)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }, 150);
+      if (typeof document === 'undefined') scrollNative();
+      else document.getElementById(cardElementPrefix + highlighted)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, Platform.OS === 'web' ? 150 : 400);
     // The highlight fades in once the scroll is under way, stays, then fades out (highlightTiming); then it's taken away.
     const { delay, fadeIn, hold, fadeOut } = highlightTiming;
     const fade = setTimeout(() => setFadedFor(highlighted), delay + fadeIn + hold + fadeOut + 100);
     return () => {
       clearTimeout(scroll);
+      clearTimeout(retry);
       clearTimeout(fade);
     };
   }, [highlightFound, highlighted]);
@@ -371,6 +391,10 @@ export default function DeckScreen() {
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
         <ScrollView
+          ref={scrollRef as never}
+          onLayout={(event) => {
+            viewportHeight.current = event.nativeEvent.layout.height;
+          }}
           style={styles.fill}
           contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>

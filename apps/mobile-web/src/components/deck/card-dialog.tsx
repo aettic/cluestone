@@ -19,10 +19,10 @@ import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleShee
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { BottomInset } from '@/components/page-safe-area';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
@@ -162,7 +162,7 @@ export function CardDialog({
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
             {name}
           </Text>
-          <RoundButton label="Close" Icon={X} onPress={onClose} />
+          {!isIPhoneDuo && <RoundButton label="Close" Icon={X} onPress={onClose} />}
         </View>
         {card && (
           <Text style={[styles.meta, { color: colors.textMuted }]}>
@@ -609,10 +609,13 @@ function DuoCardPage({ children }: { children: ReactNode }) {
   const inset = useToolbarInset();
   return (
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }}>
-        {children}
-        <BottomInset />
-      </ScrollView>
+      {/* Keeps the content clear of the side bar, as the other pages do. */}
+      <PageSafeArea edges={pageEdges()} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }}>
+          {children}
+          <BottomInset />
+        </ScrollView>
+      </PageSafeArea>
     </View>
   );
 }
