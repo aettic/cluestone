@@ -415,7 +415,7 @@ export default function DeckScreen() {
                 {!wide && !beside && commanderPane}
                 {foldedDuo && (
                   // Folded on Duo the stats sit under the commander, folded away until wanted.
-                  <FoldSection title="Deck stats" startOpen={false}>
+                  <FoldSection title="Deck stats" large startOpen={false}>
                     {deckStats}
                   </FoldSection>
                 )}

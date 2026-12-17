@@ -14,10 +14,15 @@ import {
   Zap,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Animated, Platform, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import type { SFSymbol } from 'sf-symbols-typescript';
+import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { BottomInset } from '@/components/page-safe-area';
+import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
@@ -72,112 +77,141 @@ export function CardDialog({
   const { face, flip, style: turning } = useCardFlip(faces.length);
   const [cardWidth, setCardWidth] = useState(0);
 
+  const actions: {
+    label: string;
+    Icon: LucideIcon;
+    sfSymbol: SFSymbol;
+    onPress: () => void;
+    danger?: boolean;
+  }[] = [
+    ...(card ? [{ label: 'Edit card', Icon: SlidersHorizontal, sfSymbol: 'slider.horizontal.3' as const, onPress: () => setEditingCard(true) }] : []),
+    entry.section === 'main'
+      ? {
+          label: 'Move to maybeboard',
+          Icon: ArrowRightLeft,
+          sfSymbol: 'arrow.left.arrow.right' as const,
+          onPress: () => void edit({ section: 'maybeboard', commander: false }).then(onClose),
+        }
+      : {
+          label: 'Move to deck',
+          Icon: ArrowRightLeft,
+          sfSymbol: 'arrow.left.arrow.right' as const,
+          onPress: () => void edit({ section: 'main' }).then(onClose),
+        },
+    ...(entry.section === 'maybeboard' && onChooseCategory
+      ? [{ label: 'Move to category', Icon: FolderInput, sfSymbol: 'folder' as const, onPress: onChooseCategory }]
+      : []),
+    {
+      label: 'Remove',
+      Icon: Trash,
+      sfSymbol: 'trash' as const,
+      danger: true,
+      onPress: () => void onEdit([{ kind: 'remove', entryId: entry.id }]).then(onClose),
+    },
+  ];
+
+  // On iPhone Duo the card view fills the page (a dialog would cover the side bar), and its buttons
+  // are in the bar: Close first, then Edit, Move and Remove.
+  useToolbarBack(isIPhoneDuo ? { label: 'Close', sfSymbol: 'xmark', onPress: onClose } : undefined);
+  useToolbarActions(
+    isIPhoneDuo
+      ? actions.map((action) => ({
+          key: action.label,
+          label: action.label,
+          Icon: action.Icon,
+          sfSymbol: action.sfSymbol,
+          destructive: action.danger,
+          onPress: action.onPress,
+        }))
+      : [],
+    `${entry.id} ${entry.section} ${!!card} ${!!onChooseCategory}`,
+  );
+
   if (editingCard && card) {
     return <EditCard entry={entry} card={card} primary={primary} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
   }
 
   const wide = width >= 760;
   const image = faces[face]?.normal;
-  const actions: {
-    label: string;
-    Icon: LucideIcon;
-    onPress: () => void;
-    danger?: boolean;
-  }[] = [
-    ...(card ? [{ label: 'Edit card', Icon: SlidersHorizontal, onPress: () => setEditingCard(true) }] : []),
-    entry.section === 'main'
-      ? {
-          label: 'Move to maybeboard',
-          Icon: ArrowRightLeft,
-          onPress: () => void edit({ section: 'maybeboard', commander: false }).then(onClose),
-        }
-      : {
-          label: 'Move to deck',
-          Icon: ArrowRightLeft,
-          onPress: () => void edit({ section: 'main' }).then(onClose),
-        },
-    ...(entry.section === 'maybeboard' && onChooseCategory
-      ? [{ label: 'Move to category', Icon: FolderInput, onPress: onChooseCategory }]
-      : []),
-    {
-      label: 'Remove',
-      Icon: Trash,
-      danger: true,
-      onPress: () => void onEdit([{ kind: 'remove', entryId: entry.id }]).then(onClose),
-    },
-  ];
+  const content = (
+    <>
+    {/* Rebuilt when the layout switches (turning the phone), so no width measured for the other layout lingers. */}
+    <View key={wide ? 'wide' : 'narrow'} style={[styles.layout, wide && styles.layoutWide]}>
+      <View style={[styles.imageColumn, wide && styles.imageColumnWide]}>
+        {image ? (
+          <View style={styles.cardFrame} onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}>
+            <Animated.View style={[styles.card, turning]}>
+              <Image
+                source={{ uri: image }}
+                style={[StyleSheet.absoluteFill, styles.noSelect]}
+                contentFit="contain"
+                cachePolicy="disk"
+                accessibilityLabel={`${name} card image${faces.length > 1 ? (face === 0 ? ', front face' : ', back face') : ''}`}
+              />
+              <FoilShine finish={entry.finish} radius={22} />
+            </Animated.View>
+            {faces.length > 1 && <FlipButton cardWidth={cardWidth} onFlip={flip} />}
+          </View>
+        ) : (
+          <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
+        )}
+      </View>
 
+      <View style={styles.details}>
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
+            {name}
+          </Text>
+          <RoundButton label="Close" Icon={X} onPress={onClose} />
+        </View>
+        {card && (
+          <Text style={[styles.meta, { color: colors.textMuted }]}>
+            {entry.quantity}x · {card.setName} ({card.set.toUpperCase()}) #{card.collectorNumber} · {finishLabels[entry.finish]}
+          </Text>
+        )}
+        {card?.gameChanger && (
+          <View
+            accessible
+            accessibilityLabel="Game Changer, from Scryfall"
+            style={[styles.gameChanger, { backgroundColor: withAlpha(gameChangerStatus.color, 0.25) }]}>
+            <View style={[styles.gameChangerIcon, { backgroundColor: gameChangerStatus.color }]}>
+              <Zap size={14} color="#281f08" strokeWidth={2.4} />
+            </View>
+            <Text style={[styles.gameChangerText, { color: colors.text }]}>Game Changer</Text>
+          </View>
+        )}
+
+        {!isIPhoneDuo && (
+        <View style={styles.actionRow}>
+          {actions.map((action) => (
+            <RoundButton key={action.label} {...action} onHover={setHint} />
+          ))}
+          {hint && <Text style={[styles.hint, { color: colors.textMuted }]}>{hint}</Text>}
+        </View>
+        )}
+
+        {warning && <DialogText>⚠️ {warning}</DialogText>}
+
+        {labels && <Section title="Card status">{labels('statuses')}</Section>}
+
+        {labels && <Section title="Notes">{labels('note')}</Section>}
+
+        {card?.oracleText && (
+          <Section title="Card text">
+            <CardRules name={card.name} oracleText={card.oracleText} />
+            <ArtistCredit artist={card.artist} />
+          </Section>
+        )}
+
+        {labels && <Section title="Card roles">{labels('roles')}</Section>}
+      </View>
+    </View>
+    </>
+  );
+  if (isIPhoneDuo) return <DuoCardPage>{content}</DuoCardPage>;
   return (
     <Dialog title={name} onClose={onClose} maxWidth={wide ? 1040 : 480} showTitle={false}>
-      {/* Rebuilt when the layout switches (turning the phone), so no width measured for the other layout lingers. */}
-      <View key={wide ? 'wide' : 'narrow'} style={[styles.layout, wide && styles.layoutWide]}>
-        <View style={[styles.imageColumn, wide && styles.imageColumnWide]}>
-          {image ? (
-            <View style={styles.cardFrame} onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}>
-              <Animated.View style={[styles.card, turning]}>
-                <Image
-                  source={{ uri: image }}
-                  style={[StyleSheet.absoluteFill, styles.noSelect]}
-                  contentFit="contain"
-                  cachePolicy="disk"
-                  accessibilityLabel={`${name} card image${faces.length > 1 ? (face === 0 ? ', front face' : ', back face') : ''}`}
-                />
-                <FoilShine finish={entry.finish} radius={22} />
-              </Animated.View>
-              {faces.length > 1 && <FlipButton cardWidth={cardWidth} onFlip={flip} />}
-            </View>
-          ) : (
-            <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
-          )}
-        </View>
-
-        <View style={styles.details}>
-          <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
-              {name}
-            </Text>
-            <RoundButton label="Close" Icon={X} onPress={onClose} />
-          </View>
-          {card && (
-            <Text style={[styles.meta, { color: colors.textMuted }]}>
-              {entry.quantity}x · {card.setName} ({card.set.toUpperCase()}) #{card.collectorNumber} · {finishLabels[entry.finish]}
-            </Text>
-          )}
-          {card?.gameChanger && (
-            <View
-              accessible
-              accessibilityLabel="Game Changer, from Scryfall"
-              style={[styles.gameChanger, { backgroundColor: withAlpha(gameChangerStatus.color, 0.25) }]}>
-              <View style={[styles.gameChangerIcon, { backgroundColor: gameChangerStatus.color }]}>
-                <Zap size={14} color="#281f08" strokeWidth={2.4} />
-              </View>
-              <Text style={[styles.gameChangerText, { color: colors.text }]}>Game Changer</Text>
-            </View>
-          )}
-
-          <View style={styles.actionRow}>
-            {actions.map((action) => (
-              <RoundButton key={action.label} {...action} onHover={setHint} />
-            ))}
-            {hint && <Text style={[styles.hint, { color: colors.textMuted }]}>{hint}</Text>}
-          </View>
-
-          {warning && <DialogText>⚠️ {warning}</DialogText>}
-
-          {labels && <Section title="Card status">{labels('statuses')}</Section>}
-
-          {labels && <Section title="Notes">{labels('note')}</Section>}
-
-          {card?.oracleText && (
-            <Section title="Card text">
-              <CardRules name={card.name} oracleText={card.oracleText} />
-              <ArtistCredit artist={card.artist} />
-            </Section>
-          )}
-
-          {labels && <Section title="Card roles">{labels('roles')}</Section>}
-        </View>
-      </View>
+      {content}
     </Dialog>
   );
 }
@@ -565,3 +599,20 @@ const styles = StyleSheet.create({
   // Over the card's bottom corner, where it hides only the collector line.
   ubMark: { position: 'absolute', right: 8, bottom: 28 },
 });
+
+/**
+ * iPhone Duo: the card fills the page, inside the safe area, instead of floating in a dialog, so the
+ * side bar's buttons (Close, Edit, Move, Remove) stay reachable.
+ */
+function DuoCardPage({ children }: { children: ReactNode }) {
+  const colors = usePalette();
+  const inset = useToolbarInset();
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
+      <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }}>
+        {children}
+        <BottomInset />
+      </ScrollView>
+    </View>
+  );
+}

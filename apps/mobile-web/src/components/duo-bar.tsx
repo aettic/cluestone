@@ -49,7 +49,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
         {
           type: 'button',
           label: back.label,
-          icon: { type: 'sfSymbol', name: 'chevron.left' },
+          icon: { type: 'sfSymbol', name: back.sfSymbol ?? 'chevron.left' },
           identifier: 'back',
           onPress: back.onPress,
         },
