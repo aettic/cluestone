@@ -27,9 +27,6 @@ export function CardSpotlight() {
   // The first card is picked at random once; Shuffle picks another.
   const [seed] = useState(Math.random);
   const [picked, setPicked] = useState<number>();
-  // The tallest the card has been. Another card can be shorter, and a page scrolled near its end
-  // would then be pulled back up, so the section never shrinks while this screen is open.
-  const [tallest, setTallest] = useState(0);
 
   const { data: pool } = useQuery(async () => (profileId ? listSpotlightCards(db, profileId) : undefined), `spotlight ${profileId ?? ''}`);
   const index = pool && pool.length > 0 ? (picked !== undefined && picked < pool.length ? picked : Math.floor(seed * pool.length)) : -1;
@@ -45,9 +42,7 @@ export function CardSpotlight() {
   const openInDeck = (entry: SpotlightEntry) => router.push(`/decks/${entry.deck_id}?card=${entry.entry_id}`);
 
   return (
-    <View
-      style={[styles.section, { minHeight: tallest }]}
-      onLayout={(event) => setTallest((current) => Math.max(current, event.nativeEvent.layout.height))}>
+    <View style={styles.section}>
       <View style={styles.header}>
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
           Card spotlight
