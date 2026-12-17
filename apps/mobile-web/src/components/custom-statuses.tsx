@@ -1,5 +1,6 @@
 import { type CustomCardStatus, deleteCustomStatus, listCustomStatuses, saveCustomStatus } from '@cluestone/db';
 import { useDatabase , readSelfProfile } from '@/data/database';
+import { onDataChanged } from '@/data/data-changes';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useState } from 'react';
 
 
@@ -31,9 +32,13 @@ export function CustomStatusesProvider({ children }: { children: ReactNode }) {
     return profile.id;
   }, [db]);
   useEffect(() => {
-    profileId()
-      .then((id) => listCustomStatuses(db, id))
-      .then(setStatuses, () => {});
+    const load = () =>
+      profileId()
+        .then((id) => listCustomStatuses(db, id))
+        .then(setStatuses, () => {});
+    load();
+    // Sync brings in statuses changed on another device.
+    return onDataChanged(() => void load());
   }, [db, profileId, revision]);
   const save = async (status: CustomCardStatus, previousLabel?: string) => {
     await saveCustomStatus(db, await profileId(), status, previousLabel);
