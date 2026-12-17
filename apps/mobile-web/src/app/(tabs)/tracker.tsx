@@ -33,9 +33,11 @@ import {
   CommanderDamageReceived,
   CommanderDamageRow,
   type DamageSource,
+  InnerGlow,
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
+import { SlideAway } from '@/components/slide-away';
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { GameRecordDialog } from '@/components/games/game-record-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
@@ -164,7 +166,9 @@ function Tracker({
   // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
   // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
   const swipes = Platform.OS === 'ios';
+  // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
+  const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
   const colors = usePalette();
   const [, setStatus] = useTrackerStatus();
@@ -322,9 +326,14 @@ function Tracker({
                     { backgroundColor: seatColorValues[game.colors[seat]!] },
                     corners,
                     isSeatOut(game, seat) && styles.out,
-                    playing && game.activeSeat === seat && { borderColor: colors.accent },
+                    // On iPhone and iPad a soft inner glow marks the seat's color (and whose turn it is) instead of a border.
+                    swipes ? styles.noBorder : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
-                  {seatArt.get(seat) && (
+                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />}
+                  {swipes ? (
+                    // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
+                    <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
+                      {seatArt.get(seat) && (
                     // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
                     <View style={styles.art}>
                       <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
@@ -332,7 +341,11 @@ function Tracker({
                       <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
-                  {!swipes && open ? (
+                  <InnerGlow
+                    color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
+                    strength={playing && game.activeSeat === seat ? 0.95 : 0.7}
+                  />
+                  {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
                       seat={seat}
@@ -380,30 +393,94 @@ function Tracker({
                       )}
                     </>
                   )}
-                  {damageSeat !== undefined &&
-                    (seat === damageSeat ? (
-                      <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />
-                    ) : (
-                      <CommanderDamageDealt
-                        game={game}
-                        receiver={damageSeat}
-                        source={seat}
-                        metrics={metrics}
-                        // The sync setting lives in Settings (tab or menu); apply it as damage changes.
-                        onChange={(slot, delta) =>
-                          setGame((current) =>
-                            changeCommanderDamage(setSyncCommanderDamage(current, settings.syncCommanderDamage), damageSeat, seat, slot, delta),
-                          )
-                        }
+                    </SlideAway>
+                  ) : (
+                    <>
+                  {seatArt.get(seat) && (
+                    // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
+                    <View style={styles.art}>
+                      <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
+                      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+                    </View>
+                  )}
+                  {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
+                    <CommanderDamageEditor
+                      game={game}
+                      seat={seat}
+                      damage={open}
+                      metrics={metrics}
+                      // The sync setting lives in Settings (tab or menu); apply it as damage changes.
+                      onChange={(delta) =>
+                        setGame((current) =>
+                          changeCommanderDamage(
+                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            seat,
+                            open.source,
+                            open.slot,
+                            delta,
+                          ),
+                        )
+                      }
+                      onSelect={(next) => edit(seat, next)}
+                      onClose={() => edit(seat, undefined)}
+                    />
+                  ) : (
+                    <>
+                      <LifeTapZones
+                        label={names[seat]!}
+                        iconSize={metrics.iconSize}
+                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
                       />
-                    ))}
+                      {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
+                      <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
+                        {game.life[seat]}
+                      </Text>
+                      {swipes ? (
+                        // The name is only a label; swiping up or down chooses who sits here.
+                        <SeatLabel text={names[seat]!} metrics={metrics} />
+                      ) : (
+                        <>
+                          <SeatLabel
+                            text={names[seat]!}
+                            metrics={metrics}
+                            accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
+                            onPress={() => setPanel({ kind: 'seat', seat })}
+                          />
+                          <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
+                        </>
+                      )}
+                    </>
+                  )}
+                    </>
+                  )}
+                  {swipes && damageSeat !== undefined && seat !== damageSeat && (
+                    <CommanderDamageDealt
+                      game={game}
+                      receiver={damageSeat}
+                      source={seat}
+                      metrics={metrics}
+                      // The sync setting lives in Settings (tab or menu); apply it as damage changes.
+                      onChange={(slot, delta) =>
+                        setGame((current) =>
+                          changeCommanderDamage(setSyncCommanderDamage(current, settings.syncCommanderDamage), damageSeat, seat, slot, delta),
+                        )
+                      }
+                    />
+                  )}
                 </View>
               );
               return swipes ? (
                 <SeatSwipe
                   key={seat}
-                  onSwipe={(direction) => {
-                    if (direction === 'horizontal') setDamageFor((current) => (current === seat ? undefined : damageSeat === undefined ? seat : current));
+                  onSwipe={(direction, sign) => {
+                    if (direction === 'horizontal') {
+                      if (damageSeat === seat) setDamageFor(undefined);
+                      else if (damageSeat === undefined) {
+                        setSlideDir(sign);
+                        setDamageFor(seat);
+                      }
+                    }
                     else if (damageSeat === undefined) setPanel({ kind: 'seat', seat });
                   }}>
                   {seatView}
@@ -535,6 +612,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
+  noBorder: { borderWidth: 0 },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },

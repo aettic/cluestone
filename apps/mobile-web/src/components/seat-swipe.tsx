@@ -9,7 +9,7 @@ const swipeDistance = 40;
  * Taps and holds on the seat's own tap zones keep working; the swipe only starts once the finger
  * has moved a little, and then the tap zones let go.
  */
-export function SeatSwipe({ onSwipe, children }: { onSwipe: (direction: 'horizontal' | 'vertical') => void; children: ReactNode }) {
+export function SeatSwipe({ onSwipe, children }: { onSwipe: (direction: 'horizontal' | 'vertical', sign: 1 | -1) => void; children: ReactNode }) {
   const gesture = useMemo(
     () =>
       Gesture.Pan()
@@ -21,7 +21,7 @@ export function SeatSwipe({ onSwipe, children }: { onSwipe: (direction: 'horizon
           const across = Math.abs(event.translationX);
           const down = Math.abs(event.translationY);
           if (Math.max(across, down) < swipeDistance) return;
-          onSwipe(across > down ? 'horizontal' : 'vertical');
+          onSwipe(across > down ? 'horizontal' : 'vertical', (across > down ? event.translationX : event.translationY) < 0 ? -1 : 1);
         }),
     [onSwipe],
   );
