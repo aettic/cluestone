@@ -13,11 +13,11 @@ import {
 } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
 import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
-import { type ComponentRef, type ReactNode, useRef, useState } from 'react';
+import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
@@ -30,7 +30,7 @@ import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
-import { type ToolbarAction, useToolbarActions } from '@/components/toolbar-actions';
+import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
@@ -65,6 +65,16 @@ export default function DecksScreen() {
   }, profileId ?? '');
   const decks = data?.decks;
   const [creating, setCreating] = useState(false);
+  // Home's Add menu opens the New deck form straight away (/decks?new=1), once.
+  const { new: startNew } = useLocalSearchParams<{ new?: string }>();
+  useEffect(() => {
+    if (!startNew) return;
+    // A one-shot route param has to become state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCreating(true);
+    router.setParams({ new: undefined });
+  }, [startNew, router]);
+  const creatingPage = isIPhoneDuo && creating;
   const [showWip, setShowWip] = useState(true);
   const [showArchived, setShowArchived] = useState(true);
   const { showArchivedDecks } = useAppSettings();
@@ -117,9 +127,9 @@ export default function DecksScreen() {
   );
 
   return (
-    <Screen title="Decks" showTitle={isIPhoneDuo && !friendDeckOpen} maxWidth={1500}>
-      {view === 'friends' && <Friends onPage={setFriendDeckOpen} />}
-      {view === 'mine' && (
+    <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isIPhoneDuo && !friendDeckOpen} maxWidth={1500}>
+      {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
+      {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
             <CollectionStats
@@ -721,8 +731,11 @@ function NewDeckDialog({
   const [error, setError] = useState<string>();
   const create = () =>
     onCreate(name, status, overview).catch((reason: unknown) => setError(describeError(reason)));
-  return (
-    <Dialog title="New deck" onClose={onClose}>
+  // On iPhone Duo the form is a page of its own: Cancel and a Create checkmark sit in the side bar.
+  useToolbarBack(isIPhoneDuo ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarActions(isIPhoneDuo ? [saveAction(create, !name.trim(), 'Create')] : [], `new-deck-${name.trim() ? 'ok' : 'empty'}`);
+  const form = (
+    <>
       <TextField
         label="Name"
         value={name}
@@ -752,16 +765,25 @@ function NewDeckDialog({
             <DialogButton key={option.id} label={option.label} selected={status === option.id} onPress={() => setStatus(option.id)} />
           ))}
       </DialogActions>
-      <DialogActions>
-        <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label="Create" kind="primary" disabled={!name.trim()} onPress={create} />
-      </DialogActions>
+      {!isIPhoneDuo && (
+        <DialogActions>
+          <DialogButton label="Cancel" onPress={onClose} />
+          <DialogButton label="Create" kind="primary" disabled={!name.trim()} onPress={create} />
+        </DialogActions>
+      )}
+    </>
+  );
+  if (isIPhoneDuo) return <View style={styles.newDeckPage}>{form}</View>;
+  return (
+    <Dialog title="New deck" onClose={onClose}>
+      {form}
     </Dialog>
   );
 }
 
 const styles = StyleSheet.create({
   gallery: { gap: spacing.md },
+  newDeckPage: { gap: spacing.md },
   disclosure: { gap: spacing.md },
   disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
   disclosureTitle: { fontSize: 22, fontWeight: '700' },

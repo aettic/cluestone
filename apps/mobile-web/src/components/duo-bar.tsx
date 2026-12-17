@@ -62,6 +62,8 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
           label: action.label,
           icon: { type: 'sfSymbol', name: action.sfSymbol },
           identifier: action.key,
+          variant: action.primary ? 'prominent' : 'plain',
+          tintColor: action.primary ? colors.tint : undefined,
           menu: {
             items: action.menu.map((item) => ({
               type: 'action' as const,
