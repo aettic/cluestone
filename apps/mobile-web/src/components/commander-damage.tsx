@@ -1,6 +1,8 @@
 import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
 import { X } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
@@ -202,6 +204,13 @@ export function CommanderDamageEditor({
 }
 
 const styles = StyleSheet.create({
+  half: { flex: 1, justifyContent: 'center' },
+  // One of two commanders' halves: its own card on the seat's color.
+  splitHalf: { backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: radius.md, overflow: 'hidden' },
+  received: { backgroundColor: 'rgba(36,36,48,0.94)', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
+  receivedTitle: { color: '#fff', fontWeight: '700', textAlign: 'center' },
+  returnButton: { backgroundColor: '#f5c542', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
+  returnText: { color: '#1c1c1e', fontWeight: '700' },
   // Centered a quarter of the way up from the bottom of the seat.
   row: {
     position: 'absolute',
@@ -265,3 +274,85 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.6)',
   },
 });
+
+/** Seat area in points, measured so a split seat can lay its halves along the long side. */
+function useSize() {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  return [size, (event: LayoutChangeEvent) => setSize(event.nativeEvent.layout)] as const;
+}
+
+/**
+ * In the commander damage view (iOS), every seat but the one being swiped shows the damage that
+ * player has dealt to the swiped seat: their color, a big number, and tap halves like life.
+ * An opponent with Partner on is split 50/50 along the seat's long side, one half per commander.
+ */
+export function CommanderDamageDealt({
+  game,
+  receiver,
+  source,
+  metrics,
+  onChange,
+}: {
+  game: TrackerGame;
+  receiver: number;
+  source: number;
+  metrics: SeatMetrics;
+  onChange: (slot: CommanderSlot, delta: number) => void;
+}) {
+  const [size, onLayout] = useSize();
+  const partner = game.partner[source] === true;
+  const slots: CommanderSlot[] = partner ? [0, 1] : [0];
+  const sideBySide = size.width > size.height;
+  return (
+    <Animated.View
+      entering={FadeIn.duration(260)}
+      exiting={FadeOut.duration(200)}
+      onLayout={onLayout}
+      style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[source]!] }]}>
+      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+      <View style={[StyleSheet.absoluteFill, { flexDirection: sideBySide ? 'row' : 'column', gap: partner ? 3 : 0 }]}>
+        {slots.map((slot) => {
+          const value = game.commanderDamage[receiver]?.[source]?.[slot] ?? 0;
+          const name = partner ? `Seat ${source + 1} commander ${slot + 1}` : `Seat ${source + 1}`;
+          return (
+            <View key={slot} style={[styles.half, partner && styles.splitHalf]}>
+              <LifeTapZones
+                label={`Seat ${receiver + 1} damage from ${name}:`}
+                noun="damage"
+                iconSize={metrics.iconSize}
+                onChange={(delta) => onChange(slot, delta)}
+              />
+              <View style={[StyleSheet.absoluteFill, styles.center]}>
+                <Animated.View key={value} entering={ZoomIn.duration(160)}>
+                  <Text
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
+                    style={[styles.number, { fontSize: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize }]}
+                    accessibilityLabel={`Seat ${receiver + 1} commander damage from ${name}`}>
+                    {value}
+                  </Text>
+                </Animated.View>
+              </View>
+            </View>
+          );
+        })}
+      </View>
+    </Animated.View>
+  );
+}
+
+/** Covers the swiped seat in the commander damage view: what it shows, and the way back. */
+export function CommanderDamageReceived({ metrics, onClose }: { metrics: SeatMetrics; onClose: () => void }) {
+  return (
+    <Animated.View entering={FadeIn.duration(260)} exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, styles.received]}>
+      <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage you’ve received</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Return to game"
+        onPress={onClose}
+        style={({ pressed }) => [styles.returnButton, pressed && styles.pressed]}>
+        <Text style={[styles.returnText, { fontSize: metrics.labelSize + 1 }]}>Return to game</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}

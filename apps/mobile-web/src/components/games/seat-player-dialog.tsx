@@ -7,6 +7,7 @@ import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Drawer } from '@/components/drawer';
 import { TextField } from '@/components/text-field';
 import { loadTableOptions } from '@/data/games';
 import { useQuery } from '@/data/use-query';
@@ -28,12 +29,15 @@ export function SeatPlayerDialog({
   current,
   onChoose,
   onClose,
+  drawer,
 }: {
   title: string;
   current?: SeatPlayer | null;
   /** Null clears the seat. */
   onChoose: (player: SeatPlayer | null) => void;
   onClose: () => void;
+  /** Slides up from the bottom as a drawer instead of opening as a centered dialog. */
+  drawer?: boolean;
 }) {
   const db = useDatabase();
   const colors = usePalette();
@@ -84,8 +88,9 @@ export function SeatPlayerDialog({
             .filter((deck) => deck.guest_profile_id === player)
             .map((deck) => ({ id: deck.id, name: deck.name, detail: null, selected: current?.opponentDeckId === deck.id }));
 
+  const Shell = drawer ? Drawer : Dialog;
   return (
-    <Dialog title={chosen ? `${title} · ${chosen.display_name}` : title} onClose={onClose} maxWidth={620}>
+    <Shell title={chosen ? `${title} · ${chosen.display_name}` : title} onClose={onClose} maxWidth={620}>
       {error && <DialogText muted>Couldn’t load the players: {error}</DialogText>}
       {data && !player && (
         <>
@@ -163,7 +168,7 @@ export function SeatPlayerDialog({
         <DialogButton label="Nobody" disabled={!current} onPress={() => onChoose(null)} />
         <DialogButton label="Cancel" onPress={onClose} />
       </DialogActions>
-    </Dialog>
+    </Shell>
   );
 }
 
