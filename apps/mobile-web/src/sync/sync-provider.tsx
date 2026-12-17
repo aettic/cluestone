@@ -70,6 +70,8 @@ interface SyncContextValue {
   deleteAccount: (choice: SignOutChoice, appleCode?: string) => Promise<AppleRevoke>;
   cancelSetup: () => Promise<void>;
   retry: () => void;
+  /** Reconnects right away, so pending changes go up and the account's latest comes down. */
+  syncNow: () => Promise<void>;
 }
 
 /** What the server did about Apple when deleting: revoked access, didn't need to, or couldn't. */
@@ -85,6 +87,7 @@ const SyncContext = createContext<SyncContextValue>({
   deleteAccount: async () => 'not-needed',
   cancelSetup: async () => {},
   retry: () => {},
+  syncNow: async () => {},
 });
 
 export function useSync(): SyncContextValue {
@@ -300,6 +303,17 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     setPhase('off');
   }, [parts, supabase]);
 
+  const syncNow = useCallback(async () => {
+    if (!parts || !userId || phase !== 'on') return;
+    // Starting the connection over makes PowerSync upload what's queued and fetch right away.
+    await powersync.disconnect().catch(() => {});
+    await parts.powersync.connect(parts.connector);
+    // Wait (up to 15 seconds) for the connection to settle; changes stay safe here if it doesn't.
+    const settled = powersync.waitForStatus((current) => current.connected && !current.dataFlowStatus.uploading && !current.dataFlowStatus.downloading);
+    await Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, 15000))]).catch(() => {});
+    notifyDataChanged();
+  }, [parts, userId, phase, powersync]);
+
   const value = useMemo<SyncContextValue>(
     () => ({
       phase,
@@ -312,8 +326,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       deleteAccount,
       cancelSetup,
       retry: () => setAttempt((count) => count + 1),
+      syncNow,
     }),
-    [phase, message, detail, notice, status, refused, signOut, deleteAccount, cancelSetup],
+    [phase, message, detail, notice, status, refused, signOut, deleteAccount, cancelSetup, syncNow],
   );
 
   return (
