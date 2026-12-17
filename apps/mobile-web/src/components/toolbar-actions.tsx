@@ -3,6 +3,15 @@ import { Check, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+/** One entry of an overflow menu (see `ToolbarAction.menu`). */
+export interface ToolbarMenuItem {
+  label: string;
+  sfSymbol: SFSymbol;
+  onPress: () => void;
+  /** Red, like Delete; kept last. */
+  destructive?: boolean;
+}
+
 /** A button a page puts on the right of the toolbar, like the plugin's deck actions. */
 export interface ToolbarAction {
   key: string;
@@ -11,6 +20,11 @@ export interface ToolbarAction {
   /** The SF Symbol for the native iOS bar button (iPhone Duo's side strip), standing in for `Icon`. */
   sfSymbol: SFSymbol;
   onPress: () => void;
+  /**
+   * On iPhone Duo, an overflow button that opens the system's native menu with these entries, as
+   * Notes' does (`onPress` is then unused). Elsewhere `onPress` is called as usual.
+   */
+  menu?: ToolbarMenuItem[];
   /** Shown as a teal pill with its label, like Add card. */
   primary?: boolean;
   /** Tinted, like the chosen view. */
@@ -29,6 +43,8 @@ export interface ToolbarAction {
 /** A page's Back button: on iPhone Duo it goes first in the strip, as Apple's apps do. */
 export interface ToolbarBack {
   label: string;
+  /** The SF Symbol; a back arrow unless it's a Close button. */
+  sfSymbol?: SFSymbol;
   onPress: () => void;
 }
 
@@ -38,9 +54,10 @@ export function saveAction(onPress: () => void, disabled?: boolean, label = 'Sav
 }
 
 /**
- * What a page registers, tagged with the page that did it. Moving between tabs, the new page may
- * register before the old one's cleanup runs; the cleanup then only clears what is still its own,
- * so the new page's buttons aren't wiped.
+ * What pages register, kept as a stack by page. The page on top is shown; when it goes away
+ * (a card view closing over a deck page, say) the one under it comes back. A page's cleanup only
+ * removes its own entry, so moving between tabs, where the new tab may register before the old
+ * one's cleanup runs, can't wipe the new tab's buttons. Registering again updates in place.
  */
 interface Owned<T> {
   owner: object;
@@ -53,13 +70,18 @@ const ToolbarActionsContext = createContext<ActionsState>([[], () => {}]);
 const ToolbarBackContext = createContext<BackState>([undefined, () => {}]);
 
 function useOwned<T>(): [T | undefined, (owner: object, value: T | undefined) => void] {
-  const [state, setState] = useState<Owned<T> | undefined>();
+  const [stack, setStack] = useState<Owned<T>[]>([]);
   const set = useCallback(
     (owner: object, value: T | undefined) =>
-      setState((current) => (value !== undefined ? { owner, value } : current?.owner === owner ? undefined : current)),
+      setStack((current) => {
+        const at = current.findIndex((entry) => entry.owner === owner);
+        if (value === undefined) return at < 0 ? current : current.filter((entry) => entry.owner !== owner);
+        if (at < 0) return [...current, { owner, value }];
+        return current.map((entry, index) => (index === at ? { owner, value } : entry));
+      }),
     [],
   );
-  return [state?.value, set];
+  return [stack[stack.length - 1]?.value, set];
 }
 
 export function ToolbarActionsProvider({ children }: { children: ReactNode }) {
@@ -101,6 +123,7 @@ export function useToolbarActions(actions: readonly ToolbarAction[], key: string
         actions.map((action, index) => ({
           ...action,
           onPress: () => latest.current[index]?.onPress(),
+          menu: action.menu?.map((item, at) => ({ ...item, onPress: () => latest.current[index]?.menu?.[at]?.onPress() })),
         })),
       );
       return () => set(owner, undefined);
@@ -119,11 +142,12 @@ export function useToolbarBack(back: ToolbarBack | undefined) {
     latest.current = back;
   });
   const label = back?.label;
+  const sfSymbol = back?.sfSymbol;
   useFocusEffect(
     useCallback(() => {
       if (label === undefined) return;
-      set(owner, { label, onPress: () => latest.current?.onPress() });
+      set(owner, { label, sfSymbol, onPress: () => latest.current?.onPress() });
       return () => set(owner, undefined);
-    }, [set, owner, label]),
+    }, [set, owner, label, sfSymbol]),
   );
 }

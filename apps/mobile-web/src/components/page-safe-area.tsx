@@ -27,5 +27,7 @@ export function PageSafeArea({ edges, style, children }: { edges: Edge[]; style?
  */
 export function BottomInset() {
   const { bottom } = useSafeAreaInsets();
-  return isIPhoneDuo ? <View style={{ height: bottom }} /> : null;
+  // iOS counts the floating tab bar and its margin in this inset, which left about twice the room
+  // the last item needs to clear the bar. Half of it is enough, with the page's own padding.
+  return isIPhoneDuo ? <View style={{ height: Math.round(bottom / 2) }} /> : null;
 }

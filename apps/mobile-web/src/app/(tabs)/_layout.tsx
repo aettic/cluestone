@@ -1,10 +1,11 @@
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useDuoPageInset } from '@/components/duo-bar';
 import { Toolbar, tabButtons } from '@/components/toolbar';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isIPhoneDuo, useShortScreen } from '@/components/use-small-screen';
 import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
@@ -30,11 +31,23 @@ function TopBarTabs() {
  * bar buttons at the top (see duo-bar.tsx). The tab bar hides while the tracker is full screen.
  */
 function DuoTabs() {
+  // The app's own provider sits above the native header, so it can't tell where the page starts
+  // when the header is a bar across the top. This one starts where the page does.
+  return (
+    <SafeAreaProvider style={{ flex: 1 }}>
+      <DuoTabsBody />
+    </SafeAreaProvider>
+  );
+}
+
+function DuoTabsBody() {
   const colors = usePalette();
   const [trackerFullScreen] = useTrackerFullScreen();
+  const short = useShortScreen();
   useDuoPageInset();
+  // On a short screen the tabs are one menu button at the top instead (see duo-bar.tsx).
   return (
-    <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen}>
+    <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short}>
       {tabButtons.map(({ route, label, sfSymbol }) => (
         <NativeTabs.Trigger key={route} name={route}>
           <NativeTabs.Trigger.Icon sf={sfSymbol} />

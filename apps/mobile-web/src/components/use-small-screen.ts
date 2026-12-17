@@ -40,3 +40,13 @@ export function pageEdges(bottom = false): Edge[] {
  * rounds by this less the gap so the two curves run side by side.
  */
 export const screenCornerRadius = 52;
+
+/**
+ * Whether the window is too short for the side bar to hold the page's buttons and the five-tab
+ * bar together, as on iPhone Duo folded and turned sideways. The tabs then collapse into one
+ * menu button among the page's buttons (see duo-bar.tsx).
+ */
+export function useShortScreen() {
+  const { height } = useWindowDimensions();
+  return isIPhoneDuo && height < 500;
+}

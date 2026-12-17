@@ -1,4 +1,4 @@
-import { useSegments } from 'expo-router';
+import { router, useSegments } from 'expo-router';
 import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToolbarActionList, useToolbarBackItem } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { tabButtons } from '@/components/toolbar';
+import { isIPhoneDuo, useShortScreen } from '@/components/use-small-screen';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -34,6 +35,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
   const back = useToolbarBackItem();
   const colors = usePalette();
   const [trackerFullScreen] = useTrackerFullScreen();
+  const short = useShortScreen();
 
   // Inside the tabs group, the first segment after it names the tab; none is Home.
   const tabIndex = segments.indexOf('(tabs)');
@@ -47,15 +49,32 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
         {
           type: 'button',
           label: back.label,
-          icon: { type: 'sfSymbol', name: 'chevron.left' },
+          icon: { type: 'sfSymbol', name: back.sfSymbol ?? 'chevron.left' },
           identifier: 'back',
           onPress: back.onPress,
         },
       ]
     : [];
 
-  const items = actions.map(
-    (action): NativeStackHeaderItem => ({
+  const items = actions.map((action): NativeStackHeaderItem =>
+    action.menu
+      ? {
+          // The system's own overflow menu, like Notes'.
+          type: 'menu',
+          label: action.label,
+          icon: { type: 'sfSymbol', name: action.sfSymbol },
+          identifier: action.key,
+          menu: {
+            items: action.menu.map((item) => ({
+              type: 'action' as const,
+              label: item.label,
+              icon: { type: 'sfSymbol' as const, name: item.sfSymbol },
+              destructive: item.destructive,
+              onPress: item.onPress,
+            })),
+          },
+        }
+      : {
       type: 'button',
       label: action.label,
       icon: { type: 'sfSymbol', name: action.sfSymbol },
@@ -66,8 +85,30 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
       selected: action.selected,
       disabled: action.disabled,
       onPress: action.onPress,
-    }),
+    },
   );
+
+  // Too short for the tab bar beside the buttons: the five tabs become one menu, last in the list.
+  const tabsMenu: NativeStackHeaderItem[] = short
+    ? [
+        {
+          type: 'menu',
+          label: 'Go to',
+          icon: { type: 'sfSymbol', name: 'square.grid.2x2' },
+          identifier: 'tabs',
+          menu: {
+            title: 'Go to',
+            items: tabButtons.map(({ route: tab, path, label, sfSymbol }) => ({
+              type: 'action' as const,
+              label,
+              icon: { type: 'sfSymbol' as const, name: sfSymbol },
+              state: tab === route ? ('on' as const) : ('off' as const),
+              onPress: () => router.navigate(path),
+            })),
+          },
+        },
+      ]
+    : [];
 
   return {
     headerShown: true,
@@ -75,7 +116,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
     headerShadowVisible: false,
     // Leading items go first in the strip (Back), then the trailing ones.
     unstable_headerLeftItems: () => backItems,
-    unstable_headerRightItems: () => items,
+    unstable_headerRightItems: () => [...items, ...tabsMenu],
   };
 }
 
