@@ -4,7 +4,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useDuoPageInset } from '@/components/duo-bar';
 import { Toolbar, tabButtons } from '@/components/toolbar';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isIPhoneDuo, useShortScreen } from '@/components/use-small-screen';
 import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
@@ -32,9 +32,11 @@ function TopBarTabs() {
 function DuoTabs() {
   const colors = usePalette();
   const [trackerFullScreen] = useTrackerFullScreen();
+  const short = useShortScreen();
   useDuoPageInset();
+  // On a short screen the tabs are one menu button at the top instead (see duo-bar.tsx).
   return (
-    <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen}>
+    <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short}>
       {tabButtons.map(({ route, label, sfSymbol }) => (
         <NativeTabs.Trigger key={route} name={route}>
           <NativeTabs.Trigger.Icon sf={sfSymbol} />
