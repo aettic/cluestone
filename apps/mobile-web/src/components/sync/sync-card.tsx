@@ -260,6 +260,7 @@ function SignedIn({
   const sync = useSync();
   const [asking, setAsking] = useState<Asking>();
   const [busy, setBusy] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [problem, setProblem] = useState<string | undefined>(initialProblem);
   const [identities, setIdentities] = useState<UserIdentity[]>(session.user.identities ?? []);
 
@@ -447,6 +448,16 @@ function SignedIn({
 
       <DialogActions>
         {sync.phase === 'error' ? <DialogButton label="Try again" kind="primary" onPress={sync.retry} /> : null}
+        {sync.phase === 'on' ? (
+          <DialogButton
+            label={syncing ? 'Syncing…' : 'Sync now'}
+            disabled={busy || syncing}
+            onPress={() => {
+              setSyncing(true);
+              sync.syncNow().catch(() => {}).finally(() => setSyncing(false));
+            }}
+          />
+        ) : null}
         <DialogButton label="Sign out" disabled={busy} onPress={() => setAsking('sign-out')} />
         <DialogButton
           label="Delete account"
