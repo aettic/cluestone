@@ -43,7 +43,8 @@ const card = (id: string): PrintedCard => ({
   language: 'en',
   finishes: ['nonfoil'],
   promoTypes: [],
-  images: [],
+  images: [{ small: `https://img/${id}-s`, normal: `https://img/${id}-n` }],
+  artCrop: `https://img/${id}-a`,
 });
 
 describe('fillCardCache', () => {
