@@ -3,6 +3,15 @@ import { Check, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
+/** One entry of an overflow menu (see `ToolbarAction.menu`). */
+export interface ToolbarMenuItem {
+  label: string;
+  sfSymbol: SFSymbol;
+  onPress: () => void;
+  /** Red, like Delete; kept last. */
+  destructive?: boolean;
+}
+
 /** A button a page puts on the right of the toolbar, like the plugin's deck actions. */
 export interface ToolbarAction {
   key: string;
@@ -11,6 +20,11 @@ export interface ToolbarAction {
   /** The SF Symbol for the native iOS bar button (iPhone Duo's side strip), standing in for `Icon`. */
   sfSymbol: SFSymbol;
   onPress: () => void;
+  /**
+   * On iPhone Duo, an overflow button that opens the system's native menu with these entries, as
+   * Notes' does (`onPress` is then unused). Elsewhere `onPress` is called as usual.
+   */
+  menu?: ToolbarMenuItem[];
   /** Shown as a teal pill with its label, like Add card. */
   primary?: boolean;
   /** Tinted, like the chosen view. */
@@ -109,6 +123,7 @@ export function useToolbarActions(actions: readonly ToolbarAction[], key: string
         actions.map((action, index) => ({
           ...action,
           onPress: () => latest.current[index]?.onPress(),
+          menu: action.menu?.map((item, at) => ({ ...item, onPress: () => latest.current[index]?.menu?.[at]?.onPress() })),
         })),
       );
       return () => set(owner, undefined);

@@ -56,8 +56,25 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
       ]
     : [];
 
-  const items = actions.map(
-    (action): NativeStackHeaderItem => ({
+  const items = actions.map((action): NativeStackHeaderItem =>
+    action.menu
+      ? {
+          // The system's own overflow menu, like Notes'.
+          type: 'menu',
+          label: action.label,
+          icon: { type: 'sfSymbol', name: action.sfSymbol },
+          identifier: action.key,
+          menu: {
+            items: action.menu.map((item) => ({
+              type: 'action' as const,
+              label: item.label,
+              icon: { type: 'sfSymbol' as const, name: item.sfSymbol },
+              destructive: item.destructive,
+              onPress: item.onPress,
+            })),
+          },
+        }
+      : {
       type: 'button',
       label: action.label,
       icon: { type: 'sfSymbol', name: action.sfSymbol },
@@ -68,7 +85,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
       selected: action.selected,
       disabled: action.disabled,
       onPress: action.onPress,
-    }),
+    },
   );
 
   // Too short for the tab bar beside the buttons: the five tabs become one menu, last in the list.

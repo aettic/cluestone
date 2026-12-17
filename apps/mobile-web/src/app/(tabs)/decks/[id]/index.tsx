@@ -264,6 +264,14 @@ export default function DeckScreen() {
     Icon: EllipsisVertical,
     sfSymbol: 'ellipsis',
     onPress: () => setEditing('more'),
+    // On iPhone Duo this is the system's overflow menu.
+    menu: [
+      { label: 'Deck settings', sfSymbol: 'gearshape', onPress: () => setEditing('settings') },
+      { label: 'Log game', sfSymbol: 'square.and.pencil', onPress: () => logGame() },
+      { label: 'Import', sfSymbol: 'square.and.arrow.down', onPress: () => setEditing('import') },
+      { label: 'Export', sfSymbol: 'square.and.arrow.up', onPress: () => setEditing('export') },
+      { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
+    ],
   };
   const actions: ToolbarAction[] = isIPhoneDuo
     ? // On iPhone Duo the side bar has Add card and More; Filter, the views and Select sit above the card list.
