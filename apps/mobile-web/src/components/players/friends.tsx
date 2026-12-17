@@ -50,6 +50,9 @@ const message = (reason: unknown) => describeError(reason);
  */
 export function Friends() {
   const db = useDatabase();
+  const [gridWidth, setGridWidth] = useState(0);
+  const columns = Math.max(1, Math.floor((gridWidth + tileGap) / (minTileWidth + tileGap)));
+  const tileWidth = gridWidth > 0 ? Math.floor((gridWidth - tileGap * (columns - 1)) / columns) : minTileWidth;
   const colors = usePalette();
   const { data, error, reload } = useQuery(async () => {
     const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);
@@ -79,7 +82,7 @@ export function Friends() {
             onPress={() => setEditing({ kind: 'rename', friend })}>
             <Text style={[styles.friendName, { color: colors.textMuted }]}>{friend.display_name}</Text>
           </Pressable>
-          <View style={styles.grid}>
+          <View style={styles.grid} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
             {data.decks
               .filter((deck) => deck.guest_profile_id === friend.id)
               .map((deck) => {
@@ -94,7 +97,7 @@ export function Friends() {
                     onPress={() => setEditing({ kind: 'deck', friend, deck, commander, artwork })}
                     style={({ pressed }) => [
                       styles.tile,
-                      { backgroundColor: colors.surface, borderColor: colors.border },
+                      { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.border },
                       pressed && styles.pressed,
                     ]}>
                     {art ? (
@@ -121,7 +124,7 @@ export function Friends() {
               accessibilityRole="button"
               accessibilityLabel={`Add a deck for ${friend.display_name}`}
               onPress={() => setEditing({ kind: 'deck', friend })}
-              style={({ pressed }) => [styles.tile, styles.newTile, { borderColor: colors.border }, pressed && styles.pressed]}>
+              style={({ pressed }) => [styles.tile, styles.newTile, { width: tileWidth }, { borderColor: colors.border }, pressed && styles.pressed]}>
               <Plus size={32} color={colors.textMuted} />
               <Text style={[styles.tileName, { color: colors.textMuted }]}>Add deck</Text>
             </Pressable>
@@ -382,13 +385,15 @@ function OpponentDeckDialog({
   );
 }
 
-const tileWidth = 156;
+/** Tiles are at least this wide and grow to share each row's width, so no space is left over at the end. */
+const minTileWidth = 156;
+const tileGap = spacing.md;
 
 const styles = StyleSheet.create({
   friend: { gap: spacing.sm },
   friendName: { fontSize: 14, fontWeight: '700' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  tile: { width: tileWidth, height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: tileGap },
+  tile: { height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   newTile: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderStyle: 'dashed', borderWidth: 2 },
   art: { height: 110, alignItems: 'center', justifyContent: 'center' },
   tileInfo: { flex: 1, padding: spacing.sm, justifyContent: 'space-between' },

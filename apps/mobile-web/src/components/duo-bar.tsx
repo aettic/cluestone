@@ -62,7 +62,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
       identifier: action.key,
       // The one prominent action (Add card, Save) is filled with the app's accent, like Notes' yellow check.
       variant: action.primary ? 'prominent' : 'plain',
-      tintColor: action.primary ? colors.tint : action.destructive ? '#d9453e' : undefined,
+      tintColor: action.primary || action.selected ? colors.tint : action.destructive ? '#d9453e' : undefined,
       selected: action.selected,
       disabled: action.disabled,
       onPress: action.onPress,

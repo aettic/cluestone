@@ -198,7 +198,7 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, borderRadius: radius.sm },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, paddingRight: spacing.md, borderRadius: radius.sm },
   rowLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
   swatch: { width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   preview: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, borderRadius: radius.sm },

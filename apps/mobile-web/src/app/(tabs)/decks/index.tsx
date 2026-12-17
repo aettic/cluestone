@@ -115,7 +115,7 @@ export default function DecksScreen() {
   );
 
   return (
-    <Screen title="Decks" showTitle={false} maxWidth={1500}>
+    <Screen title="Decks" showTitle={isIPhoneDuo} maxWidth={1500}>
       {view === 'friends' && <Friends />}
       {view === 'mine' && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
