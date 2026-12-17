@@ -27,7 +27,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CommanderDamageEditor, CommanderDamageRow, type DamageSource, SeatLabel } from '@/components/commander-damage';
+import {
+  CommanderDamageDealt,
+  CommanderDamageEditor,
+  CommanderDamageReceived,
+  CommanderDamageRow,
+  type DamageSource,
+  SeatLabel,
+} from '@/components/commander-damage';
+import { SeatSwipe } from '@/components/seat-swipe';
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { GameRecordDialog } from '@/components/games/game-record-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
@@ -153,6 +161,10 @@ function Tracker({
   const [dialog, setDialog] = useState<GameMenuAction>();
   /** The commander damage each seat is editing, if any. */
   const [editing, setEditing] = useState<Partial<Record<number, DamageSource>>>({});
+  // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
+  // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
+  const swipes = Platform.OS === 'ios';
+  const [damageFor, setDamageFor] = useState<number>();
   const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
   const colors = usePalette();
   const [, setStatus] = useTrackerStatus();
@@ -182,14 +194,18 @@ function Tracker({
 
   const playing = game.status === 'in_progress';
   const paused = game.status === 'paused';
+  // The damage view only lasts while the game is being played.
+  const damageSeat = swipes && playing && damageFor !== undefined && damageFor < game.seatCount ? damageFor : undefined;
   const order = turnOrder(game.seatCount);
   const far = Math.floor(game.seatCount / 2);
   const rows = [order.slice(0, far), order.slice(far).reverse()];
   const columns = Math.max(...rows.map((row) => row.length));
-  const metrics = seatMetrics(
+  const baseMetrics = seatMetrics(
     (boardSize.width - spacing.sm * (columns - 1)) / columns,
     (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length,
   );
+  // On iPhone and iPad the life total is bigger, as the damage buttons that shared the seat are gone.
+  const metrics = swipes ? { ...baseMetrics, lifeSize: Math.round(baseMetrics.lifeSize * 1.4) } : baseMetrics;
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
   const close = () => setDialog(undefined);
@@ -204,6 +220,7 @@ function Tracker({
     });
     close();
     setPanel(undefined);
+    setDamageFor(undefined);
   };
   // Home's Add menu asks for a fresh game (/tracker?new=…), once. A game still being played asks
   // before it is replaced; one that has ended just starts the next.
@@ -296,7 +313,7 @@ function Tracker({
               const damage = editing[seat];
               // A partner's damage can't be edited once that seat's Partner toggle is off.
               const open = damage && (damage.slot === 0 || game.partner[damage.source]) ? damage : undefined;
-              return (
+              const seatView = (
                 <View
                   key={seat}
                   testID={`seat-${seat + 1}`}
@@ -315,7 +332,7 @@ function Tracker({
                       <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
-                  {open ? (
+                  {!swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
                       seat={seat}
@@ -347,16 +364,52 @@ function Tracker({
                       <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
-                      <SeatLabel
-                        text={names[seat]!}
-                        metrics={metrics}
-                        accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
-                        onPress={() => setPanel({ kind: 'seat', seat })}
-                      />
-                      <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
+                      {swipes ? (
+                        // The name is only a label; swiping up or down chooses who sits here.
+                        <SeatLabel text={names[seat]!} metrics={metrics} />
+                      ) : (
+                        <>
+                          <SeatLabel
+                            text={names[seat]!}
+                            metrics={metrics}
+                            accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
+                            onPress={() => setPanel({ kind: 'seat', seat })}
+                          />
+                          <CommanderDamageRow game={game} seat={seat} metrics={metrics} onOpen={(source) => edit(seat, source)} />
+                        </>
+                      )}
                     </>
                   )}
+                  {damageSeat !== undefined &&
+                    (seat === damageSeat ? (
+                      <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />
+                    ) : (
+                      <CommanderDamageDealt
+                        game={game}
+                        receiver={damageSeat}
+                        source={seat}
+                        metrics={metrics}
+                        // The sync setting lives in Settings (tab or menu); apply it as damage changes.
+                        onChange={(slot, delta) =>
+                          setGame((current) =>
+                            changeCommanderDamage(setSyncCommanderDamage(current, settings.syncCommanderDamage), damageSeat, seat, slot, delta),
+                          )
+                        }
+                      />
+                    ))}
                 </View>
+              );
+              return swipes ? (
+                <SeatSwipe
+                  key={seat}
+                  onSwipe={(direction) => {
+                    if (direction === 'horizontal') setDamageFor((current) => (current === seat ? undefined : damageSeat === undefined ? seat : current));
+                    else if (damageSeat === undefined) setPanel({ kind: 'seat', seat });
+                  }}>
+                  {seatView}
+                </SeatSwipe>
+              ) : (
+                seatView
               );
             })}
           </View>
@@ -403,6 +456,7 @@ function Tracker({
           game={game}
           onRestore={(turn) => {
             setGame((current) => rewindTo(current, turn));
+            setDamageFor(undefined);
             close();
           }}
           onClose={close}
@@ -435,6 +489,7 @@ function Tracker({
       )}
       {panel?.kind === 'seat' && (
         <SeatPlayerDialog
+          drawer={swipes}
           title={`Seat ${panel.seat + 1}`}
           current={(() => {
             const detail = seats.find((entry) => entry.seat === panel.seat);
