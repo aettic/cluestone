@@ -120,6 +120,12 @@ interface ViewProps {
 /** Where drag-select finds each card on the page (web). */
 export const cardElementPrefix = 'deck-card-';
 
+/** Each card's view by entry id, so the app can scroll a card into view (the web uses the element id instead). */
+export const cardNodes = new Map<
+  string,
+  { measureLayout(relativeTo: unknown, onSuccess: (x: number, y: number, width: number, height: number) => void, onFail: () => void): void }
+>();
+
 /**
  * A tap opens a card, or selects it while choosing cards. Holding Command,
  * Control or Shift while clicking, or a long press, selects too.
@@ -127,6 +133,10 @@ export const cardElementPrefix = 'deck-card-';
 function pressProps(entry: ListEntry, { selecting, onSelect, onOpen }: Pick<ViewProps, 'selecting' | 'onSelect' | 'onOpen'>) {
   return {
     nativeID: cardElementPrefix + entry.id,
+    ref: (view: unknown) => {
+      if (view) cardNodes.set(entry.id, view as NonNullable<ReturnType<typeof cardNodes.get>>);
+      else cardNodes.delete(entry.id);
+    },
     onPress: (event: GestureResponderEvent) => {
       const keys = event.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean };
       if (selecting || keys.metaKey || keys.ctrlKey || keys.shiftKey) onSelect(entry);
