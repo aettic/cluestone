@@ -33,6 +33,7 @@ import {
   CommanderDamageReceived,
   CommanderDamageRow,
   type DamageSource,
+  InnerGlow,
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
@@ -325,7 +326,8 @@ function Tracker({
                     { backgroundColor: seatColorValues[game.colors[seat]!] },
                     corners,
                     isSeatOut(game, seat) && styles.out,
-                    playing && game.activeSeat === seat && { borderColor: colors.accent },
+                    // On iPhone and iPad a soft inner glow marks the seat's color (and whose turn it is) instead of a border.
+                    swipes ? styles.noBorder : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
                   {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
@@ -339,6 +341,10 @@ function Tracker({
                       <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
+                  <InnerGlow
+                    color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
+                    strength={playing && game.activeSeat === seat ? 0.95 : 0.7}
+                  />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -606,6 +612,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
+  noBorder: { borderWidth: 0 },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },

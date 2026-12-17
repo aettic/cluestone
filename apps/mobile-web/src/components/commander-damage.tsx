@@ -1,6 +1,6 @@
 import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
 import { X } from 'lucide-react-native';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -205,27 +205,29 @@ export function CommanderDamageEditor({
 }
 
 /** A soft glow of `color` along all four edges of a seat, fading to nothing toward the middle. */
-function InnerGlow({ color }: { color: string }) {
+export function InnerGlow({ color, strength = 0.75 }: { color: string; strength?: number }) {
   const depth = 44;
-  const fade = (id: string, x2: number, y2: number, reverse = false) => (
-    <LinearGradient id={id} x1="0" y1="0" x2={String(x2)} y2={String(y2)}>
-      <Stop offset="0" stopColor={color} stopOpacity={reverse ? 0 : 0.75} />
-      <Stop offset="1" stopColor={color} stopOpacity={reverse ? 0.75 : 0} />
+  // SVG ids can't hold useId's colons, and each seat's glow needs its own.
+  const key = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const fade = (name: string, x2: number, y2: number, reverse = false) => (
+    <LinearGradient id={`${key}-${name}`} x1="0" y1="0" x2={String(x2)} y2={String(y2)}>
+      <Stop offset="0" stopColor={color} stopOpacity={reverse ? 0 : strength} />
+      <Stop offset="1" stopColor={color} stopOpacity={reverse ? strength : 0} />
     </LinearGradient>
   );
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Svg width="100%" height="100%">
         <Defs>
-          {fade('glow-top', 0, 1)}
-          {fade('glow-bottom', 0, 1, true)}
-          {fade('glow-left', 1, 0)}
-          {fade('glow-right', 1, 0, true)}
+          {fade('top', 0, 1)}
+          {fade('bottom', 0, 1, true)}
+          {fade('left', 1, 0)}
+          {fade('right', 1, 0, true)}
         </Defs>
-        <Rect x="0" y="0" width="100%" height={depth} fill="url(#glow-top)" />
-        <Rect x="0" y="100%" width="100%" height={depth} transform={`translate(0 -${depth})`} fill="url(#glow-bottom)" />
-        <Rect x="0" y="0" width={depth} height="100%" fill="url(#glow-left)" />
-        <Rect x="100%" y="0" width={depth} height="100%" transform={`translate(-${depth} 0)`} fill="url(#glow-right)" />
+        <Rect x="0" y="0" width="100%" height={depth} fill={`url(#${key}-top)`} />
+        <Rect x="0" y="100%" width="100%" height={depth} transform={`translate(0 -${depth})`} fill={`url(#${key}-bottom)`} />
+        <Rect x="0" y="0" width={depth} height="100%" fill={`url(#${key}-left)`} />
+        <Rect x="100%" y="0" width={depth} height="100%" transform={`translate(-${depth} 0)`} fill={`url(#${key}-right)`} />
       </Svg>
     </View>
   );
