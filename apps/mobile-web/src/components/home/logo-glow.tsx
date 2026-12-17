@@ -8,6 +8,7 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
+  withDelay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
@@ -57,7 +58,9 @@ const blobs: Blob[] = [
   { from: 3, to: 1, angle: 330, orbit: 0.44, size: 0.44, spin: -8500, shift: 4800, pulse: 3400 },
 ];
 
+// Starts at `from` so each lap picks up where the last ended, with no jump at the seam.
 const swing = (value: SharedValue<number>, from: number, to: number, duration: number) => {
+  value.value = from;
   value.value = withRepeat(
     withSequence(withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }), withTiming(from, { duration, easing: Easing.inOut(Easing.sin) })),
     -1,
@@ -86,6 +89,12 @@ function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
   const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
   const cloudStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const toStyle = useAnimatedStyle(() => ({ opacity: tone.value }));
+  const appear = useSharedValue(0);
+  useEffect(() => {
+    appear.value = withDelay(blob.angle * 6, withTiming(1, { duration: 2600, easing: Easing.out(Easing.quad) }));
+    return () => cancelAnimation(appear);
+  }, [blob, appear]);
+  const fadeIn = useAnimatedStyle(() => ({ opacity: appear.value }));
   const size = radius * 2;
   const cloud = radius * blob.size * 2;
   const dot = (index: number) => (
@@ -100,7 +109,7 @@ function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
     </Svg>
   );
   return (
-    <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: size, height: size, alignItems: 'center' }, spinStyle]}>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: size, height: size, alignItems: 'center' }, spinStyle, fadeIn]}>
       <Animated.View style={[{ marginTop: radius - cloud / 2 - radius * blob.orbit }, cloudStyle]}>
         {dot(blob.from)}
         <Animated.View style={[StyleSheet.absoluteFill, toStyle]}>{dot(blob.to)}</Animated.View>
@@ -164,11 +173,18 @@ export const logoGlowCss = `
   }
 }
 @media (hover: none), (pointer: coarse) {
-  [data-logo="swirl"], [data-logo="counter"] { opacity: 0.8; transform: scale(1); animation-play-state: running; }
+  [data-logo="swirl"], [data-logo="counter"] {
+    opacity: 0.8;
+    transform: scale(1);
+    animation: logo-swirl 9s linear infinite, logo-breathe 3.2s ease-in-out infinite, logo-fade-in 2.6s ease-out;
+    animation-play-state: running;
+  }
+  [data-logo="counter"] { animation: logo-swirl 13s linear infinite reverse, logo-fade-in 2.6s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-logo="swirl"], [data-logo="counter"] { animation: none; }
 }
+@keyframes logo-fade-in { from { opacity: 0; } }
 @keyframes logo-swirl { to { rotate: 360deg; } }
 @keyframes logo-breathe { 0%, 100% { scale: 0.92; } 50% { scale: 1.06; } }
 `;
