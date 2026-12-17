@@ -1,12 +1,15 @@
-import { type GameSummary, listGames } from '@cluestone/db';
-import { gameRecord } from '@cluestone/domain';
+import { type GameSummary, deleteGame, listGames, updateGame } from '@cluestone/db';
+import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, Trophy } from 'lucide-react-native';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { DialogButton } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ResultDialog } from '@/components/games/result-dialog';
+import { SwipeRow } from '@/components/games/swipe-row';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isIPhoneDuo } from '@/components/use-small-screen';
 import { GameTile } from '@/components/games/game-tile';
@@ -25,10 +28,21 @@ export default function GamesScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
-  const { data, error } = useQuery(async () => {
+  const { data, error, reload } = useQuery(async () => {
     const games = await listGames(db);
     return { games, art: await loadSeatArt(db, games) };
   }, 'games');
+  // The game a swipe action is for, and which one.
+  const [swiped, setSwiped] = useState<{ game: GameSummary; action: 'result' | 'delete' }>();
+  const [problem, setProblem] = useState<string>();
+  const finish = (task: Promise<void>) =>
+    task.then(
+      () => {
+        setProblem(undefined);
+        reload();
+      },
+      (reason: unknown) => setProblem(reason instanceof Error ? reason.message : String(reason)),
+    );
   const played = data?.games.filter((game) => yourSeat(game) && game.status !== 'abandoned') ?? [];
   const record = gameRecord(played.map(yourOutcome));
   const top = topDeck(played);
@@ -43,6 +57,7 @@ export default function GamesScreen() {
       title="Games"
       titleAction={isIPhoneDuo ? undefined : <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
+      {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (
         <Card>
           <Body>No games yet.</Body>
@@ -93,11 +108,50 @@ export default function GamesScreen() {
       )}
       <View style={styles.list}>
         {data?.games.map((game) => (
-          <GameTile key={game.id} game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
+          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => setSwiped({ game, action: 'result' })} onDelete={() => setSwiped({ game, action: 'delete' })}>
+            <GameTile game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
+          </SwipeRow>
         ))}
       </View>
+      {swiped?.action === 'result' && (
+        <ResultDialog
+          names={Array.from({ length: swiped.game.seat_count ?? 4 }, (_, seat) => swiped.game.seats.find((entry) => entry.seat === seat)?.player_name ?? `Seat ${seat + 1}`)}
+          current={endingOf(swiped.game)}
+          onSave={(next) => {
+            const { id } = swiped.game;
+            setSwiped(undefined);
+            void finish(updateGame(db, id, { ending: next }));
+          }}
+          onClose={() => setSwiped(undefined)}
+        />
+      )}
+      {swiped?.action === 'delete' && (
+        <Dialog title="Delete game" onClose={() => setSwiped(undefined)}>
+          <DialogText>Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone.</DialogText>
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={() => setSwiped(undefined)} />
+            <DialogButton
+              label="Delete game"
+              kind="warning"
+              onPress={() => {
+                const { id } = swiped.game;
+                setSwiped(undefined);
+                void finish(deleteGame(db, id));
+              }}
+            />
+          </DialogActions>
+        </Dialog>
+      )}
     </Screen>
   );
+}
+
+/** How a game ended, as the result dialog starts from it. */
+function endingOf(game: GameSummary): GameEnding | undefined {
+  if (game.status === 'completed' && game.winner_seat !== null) return { kind: 'win', seat: game.winner_seat };
+  if (game.status === 'drawn') return { kind: 'draw' };
+  if (game.status === 'abandoned') return { kind: 'abandon' };
+  return undefined;
 }
 
 /** One number in your record, with its icon above it. */

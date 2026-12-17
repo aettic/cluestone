@@ -2,6 +2,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Suspense } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DatabaseProvider } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
@@ -58,6 +59,7 @@ export default function RootLayout() {
     },
   };
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ThemeProvider value={theme}>
       <DatabaseErrorBoundary>
         <Suspense fallback={<Loading background={colors.background} />}>
@@ -92,6 +94,7 @@ export default function RootLayout() {
         verticalBarBehaviorIOS={isIPhoneDuo ? 'automatic' : 'disabled'}
       />
     </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
