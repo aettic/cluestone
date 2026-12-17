@@ -205,6 +205,22 @@ export default function DeckScreen() {
         ? entries.find((entry) => entry.card?.oracleId === openCard.oracleId && entry.section === openCard.section)
         : undefined))
     : undefined;
+  // The order card view steps through. The deck: the commander(s), then the cards as listed (with any
+  // filters), round again to the commander, so the commander is the anchor between the end and the
+  // start. The maybeboard's cards go round among themselves, in their categories' order.
+  const cardOrder =
+    opened?.section === 'maybeboard'
+      ? maybeboard.flatMap((group) => group.entries)
+      : [
+          ...[...commanders].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)),
+          ...groupEntries(mainShown).flatMap((group) => group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'))),
+        ];
+  const stepCard = (delta: 1 | -1) => {
+    if (!opened || cardOrder.length < 2) return;
+    const index = cardOrder.findIndex((entry) => entry.id === opened.id);
+    const next = cardOrder[(Math.max(index, 0) + delta + cardOrder.length) % cardOrder.length];
+    if (next) setOpenEntry(next.id);
+  };
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
   const { setHovered, preview } = useCardPreview();
@@ -585,6 +601,7 @@ export default function DeckScreen() {
           // Keyed by card rather than entry, so the dialog stays open when a save moves the card to a new list version.
           key={`${opened.section}:${opened.card?.oracleId ?? opened.id}`}
           entry={opened}
+          onStep={cardOrder.length > 1 ? stepCard : undefined}
           warning={warnings.get(opened.id)}
           labels={
             opened.card
