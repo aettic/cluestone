@@ -13,7 +13,7 @@ import {
 } from '@cluestone/db';
 import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import {
   Archive,
@@ -500,46 +500,7 @@ export default function DeckScreen() {
         )}
       </View>
       {preview}
-      {deck && choosing && isIPhoneDuo && (
-        // iOS's own floating toolbar near the bottom, as in GitHub's app: what can be done to the selected cards.
-        <Stack.Toolbar placement="bottom">
-          <Stack.Toolbar.Button disabled>{selection.length === 0 ? 'Select cards' : `${selection.length} selected`}</Stack.Toolbar.Button>
-          <Stack.Toolbar.Spacer />
-          <Stack.Toolbar.Button icon="checkmark.circle" accessibilityLabel="Statuses" disabled={selection.length === 0} onPress={() => setEditing('statuses')} />
-          <Stack.Toolbar.Button icon="tag" accessibilityLabel="Roles" disabled={selection.length === 0} onPress={() => setEditing('roles')} />
-          <Stack.Toolbar.Button
-            icon="arrow.left.arrow.right"
-            accessibilityLabel={allInMaybeboard ? 'Move to deck' : 'Move to maybeboard'}
-            disabled={selection.length === 0}
-            onPress={moveSelection}
-          />
-          {allInMaybeboard && (
-            <Stack.Toolbar.Button
-              icon="folder"
-              accessibilityLabel="Move to category"
-              onPress={() => setMoveTargets(selection.map((entry) => entry.id))}
-            />
-          )}
-          <Stack.Toolbar.Button
-            icon="trash"
-            accessibilityLabel="Remove"
-            tintColor="#d9453e"
-            disabled={selection.length === 0}
-            onPress={() => setEditing('remove')}
-          />
-          <Stack.Toolbar.Spacer />
-          <Stack.Toolbar.Button
-            accessibilityLabel="Select all"
-            onPress={() =>
-              setSelectedIds(
-                new Set(shown.filter((entry) => !(entry.commander === 1 && entry.section === 'main')).map((entry) => entry.id)),
-              )
-            }>
-            Select all
-          </Stack.Toolbar.Button>
-        </Stack.Toolbar>
-      )}
-      {deck && choosing && !isIPhoneDuo && (
+      {deck && choosing && (
         <View pointerEvents="box-none" style={[styles.selectionBar, wide && { right: sidebarWidth }]}>
           <SelectionBar
             count={selection.length}
