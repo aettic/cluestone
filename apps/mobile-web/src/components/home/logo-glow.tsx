@@ -9,6 +9,7 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
+  type SharedValue,
 } from 'react-native-reanimated';
 import Svg, { Circle, Defs, RadialGradient, Stop, SvgXml } from 'react-native-svg';
 
@@ -39,46 +40,83 @@ export function HomeLogo({ size, color }: { size: number; color: string }) {
   );
 }
 
-const auraColors = ['0,184,194', '70,120,255', '160,90,240', '60,210,130'];
+const tones = ['0,184,194', '70,120,255', '160,90,240', '60,210,130'];
 
-/** The always-on aura for the app: four soft blobs of light orbiting and breathing behind the logo. */
-function NativeAura({ size, spill }: { size: number; spill: number }) {
-  const turn = useSharedValue(0);
-  const breathe = useSharedValue(1);
+type Blob = { from: number; to: number; angle: number; orbit: number; size: number; spin: number; shift: number; pulse: number };
+
+// Eight clouds, each on its own orbit, speed and direction, growing and shrinking at their own pace
+// and slowly changing tone from one color to the next, so the light never settles into a pattern.
+const blobs: Blob[] = [
+  { from: 0, to: 1, angle: 20, orbit: 0.34, size: 0.62, spin: 11000, shift: 5200, pulse: 3600 },
+  { from: 1, to: 2, angle: 110, orbit: 0.4, size: 0.55, spin: -15000, shift: 6800, pulse: 4400 },
+  { from: 2, to: 3, angle: 200, orbit: 0.3, size: 0.6, spin: 9000, shift: 4600, pulse: 3000 },
+  { from: 3, to: 0, angle: 290, orbit: 0.42, size: 0.5, spin: -12500, shift: 7400, pulse: 5000 },
+  { from: 1, to: 3, angle: 60, orbit: 0.2, size: 0.7, spin: -19000, shift: 8800, pulse: 6200 },
+  { from: 2, to: 0, angle: 240, orbit: 0.22, size: 0.66, spin: 17000, shift: 6000, pulse: 5600 },
+  { from: 0, to: 2, angle: 150, orbit: 0.46, size: 0.42, spin: 7500, shift: 4000, pulse: 2800 },
+  { from: 3, to: 1, angle: 330, orbit: 0.44, size: 0.44, spin: -8500, shift: 4800, pulse: 3400 },
+];
+
+const swing = (value: SharedValue<number>, from: number, to: number, duration: number) => {
+  value.value = withRepeat(
+    withSequence(withTiming(to, { duration, easing: Easing.inOut(Easing.sin) }), withTiming(from, { duration, easing: Easing.inOut(Easing.sin) })),
+    -1,
+  );
+};
+
+function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
+  const turn = useSharedValue(blob.angle);
+  const scale = useSharedValue(1);
+  const tone = useSharedValue(0);
   const reduced = useReducedMotion();
   useEffect(() => {
-    if (reduced) return;
-    turn.value = withRepeat(withTiming(360, { duration: 14000, easing: Easing.linear }), -1);
-    breathe.value = withRepeat(
-      withSequence(withTiming(1.08, { duration: 3200, easing: Easing.inOut(Easing.sin) }), withTiming(0.92, { duration: 3200, easing: Easing.inOut(Easing.sin) })),
-      -1,
-    );
+    if (reduced) {
+      tone.value = 0.5;
+      return;
+    }
+    turn.value = withRepeat(withTiming(blob.angle + (blob.spin < 0 ? -360 : 360), { duration: Math.abs(blob.spin), easing: Easing.linear }), -1);
+    swing(scale, 0.7, 1.3, blob.pulse);
+    swing(tone, 0, 1, blob.shift);
     return () => {
       cancelAnimation(turn);
-      cancelAnimation(breathe);
+      cancelAnimation(scale);
+      cancelAnimation(tone);
     };
-  }, [reduced, turn, breathe]);
-  const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }, { scale: breathe.value }] }));
-  const r = size / 2;
-  const blob = r * 0.62;
-  const orbit = r * 0.36;
+  }, [reduced, blob, turn, scale, tone]);
+  const spinStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
+  const cloudStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const toStyle = useAnimatedStyle(() => ({ opacity: tone.value }));
+  const size = radius * 2;
+  const cloud = radius * blob.size * 2;
+  const dot = (index: number) => (
+    <Svg width={cloud} height={cloud}>
+      <Defs>
+        <RadialGradient id="g" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={`rgb(${tones[index]})`} stopOpacity={0.7} />
+          <Stop offset="1" stopColor={`rgb(${tones[index]})`} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={cloud / 2} cy={cloud / 2} r={cloud / 2} fill="url(#g)" />
+    </Svg>
+  );
   return (
-    <Animated.View pointerEvents="none" style={[styles.aura, { top: -spill, left: -spill, width: size, height: size }, style]}>
-      <Svg width={size} height={size}>
-        <Defs>
-          {auraColors.map((rgb, i) => (
-            <RadialGradient key={rgb} id={`blob${i}`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={`rgb(${rgb})`} stopOpacity={0.75} />
-              <Stop offset="1" stopColor={`rgb(${rgb})`} stopOpacity={0} />
-            </RadialGradient>
-          ))}
-        </Defs>
-        {auraColors.map((rgb, i) => {
-          const angle = (i * Math.PI) / 2 + Math.PI / 4;
-          return <Circle key={rgb} cx={r + Math.cos(angle) * orbit} cy={r + Math.sin(angle) * orbit} r={blob} fill={`url(#blob${i})`} />;
-        })}
-      </Svg>
+    <Animated.View pointerEvents="none" style={[{ position: 'absolute', width: size, height: size, alignItems: 'center' }, spinStyle]}>
+      <Animated.View style={[{ marginTop: radius - cloud / 2 - radius * blob.orbit }, cloudStyle]}>
+        {dot(blob.from)}
+        <Animated.View style={[StyleSheet.absoluteFill, toStyle]}>{dot(blob.to)}</Animated.View>
+      </Animated.View>
     </Animated.View>
+  );
+}
+
+/** The always-on aura for the app: soft clouds of light orbiting, breathing and shifting tone behind the logo. */
+function NativeAura({ size, spill }: { size: number; spill: number }) {
+  return (
+    <View pointerEvents="none" style={[styles.aura, { top: -spill, left: -spill, width: size, height: size }]}>
+      {blobs.map((blob, index) => (
+        <AuraBlob key={index} blob={blob} radius={size / 2} />
+      ))}
+    </View>
   );
 }
 

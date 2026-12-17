@@ -291,7 +291,21 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
   const faces = entry.card?.images ?? [];
   // A double-faced card shows the face its flip button (CardWithButtons) chose.
   const face = Math.min(turn?.face ?? 0, Math.max(0, faces.length - 1));
-  const image = faces[face]?.normal ?? faces[face]?.small;
+  // If the full-size image won't load (Scryfall's image server can refuse or drop a burst of
+  // requests), try the small one, then ask again once after a pause; the name shows meanwhile.
+  const [failures, setFailures] = useState(0);
+  const [retried, setRetried] = useState(false);
+  const sources = [faces[face]?.normal, faces[face]?.small].filter((url): url is string => !!url);
+  const image = failures < sources.length ? sources[failures] : undefined;
+  const gaveUp = sources.length > 0 && failures >= sources.length;
+  useEffect(() => {
+    if (!gaveUp || retried) return;
+    const timer = setTimeout(() => {
+      setRetried(true);
+      setFailures(0);
+    }, 5000 + Math.random() * 5000);
+    return () => clearTimeout(timer);
+  }, [gaveUp, retried]);
   const size = {
     width,
     height: (width * 680) / 488,
@@ -305,7 +319,9 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
   return image ? (
     <Animated.View style={[size, styles.noSelect, turn?.turning]}>
       <Image
+        key={image}
         source={{ uri: image }}
+        onError={() => setFailures((count) => count + 1)}
         style={[size, styles.passThrough]}
         contentFit="cover"
         cachePolicy="disk"

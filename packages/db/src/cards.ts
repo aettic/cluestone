@@ -123,7 +123,8 @@ export async function getCards(db: SqlDatabase, printingIds: readonly string[]):
 /**
  * Printings that decks and friends' deck shortcuts use but this device hasn't cached yet. That is
  * what a device has after syncing: the account carries the deck lists, never the card data, so
- * each device fetches it from Scryfall itself.
+ * each device fetches it from Scryfall itself. A printing saved without its images counts as
+ * missing too, so its art is asked for again.
  */
 export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
   const rows = await db.getAllAsync<{ id: string }>(
@@ -132,7 +133,8 @@ export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
        UNION SELECT artwork FROM deck WHERE artwork IS NOT NULL
        UNION SELECT commander FROM opponent_deck WHERE commander IS NOT NULL
        UNION SELECT artwork FROM opponent_deck WHERE artwork IS NOT NULL
-     ) WHERE id NOT IN (SELECT id FROM card_printing) ORDER BY id`,
+     ) WHERE id NOT IN (SELECT id FROM card_printing WHERE image_uris IS NOT NULL AND image_uris <> '[]' AND art_crop IS NOT NULL)
+     ORDER BY id`,
     [],
   );
   return rows.map((row) => row.id);
