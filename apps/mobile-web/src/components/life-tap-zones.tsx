@@ -1,8 +1,7 @@
 import { type LucideIcon, Minus, Plus } from 'lucide-react-native';
-import { useEffect, useId } from 'react';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { noHover } from '@/components/hover';
 import { useHoldRepeat } from '@/components/use-hold-repeat';
@@ -59,8 +58,6 @@ function TapZone({
     () => onChange(10),
   );
 
-  // An SVG id: useId's colons would break the url() reference.
-  const gradient = `zone-glow-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   // The glow and the hint fade in quickly and out a little slower, rather than switching.
   const glow = useSharedValue(0);
   useEffect(() => {
@@ -79,18 +76,16 @@ function TapZone({
       {
         // The glow fills the whole half: the zone has no padding, since on iPhone and iPad an
         // absolutely placed child is measured inside its parent's padding. Its outer corners follow the seat's.
-        <Animated.View style={[styles.glow, side === 'left' ? styles.glowLeft : styles.glowRight, glowStyle]}>
-          <Svg width="100%" height="100%" preserveAspectRatio="none">
-            <Defs>
-              {/* From the outer edge (full) to the seat's middle (none). */}
-              <LinearGradient id={gradient} x1={side === 'left' ? '0' : '1'} y1="0" x2={side === 'left' ? '1' : '0'} y2="0">
-                <Stop offset="0" stopColor="#fff" stopOpacity={0.35} />
-                <Stop offset="1" stopColor="#fff" stopOpacity={0} />
-              </LinearGradient>
-            </Defs>
-            <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
-          </Svg>
-        </Animated.View>
+        <Animated.View
+          style={[
+            styles.glow,
+            side === 'left' ? styles.glowLeft : styles.glowRight,
+            // From the outer edge (full) to the seat's middle (none). A native gradient follows the seat's size
+            // by itself, so it always reaches the edge.
+            { experimental_backgroundImage: `linear-gradient(to ${side === 'left' ? 'right' : 'left'}, rgba(255,255,255,0.35), rgba(255,255,255,0))` },
+            glowStyle,
+          ]}
+        />
       }
       <Animated.View style={[styles.icon, iconStyle]}>
         <Icon size={iconSize} strokeWidth={2.5} color="#fff" />
