@@ -38,6 +38,7 @@ import {
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
 import { FlameEdge } from '@/components/flame-edge';
+import { useLifeFont } from '@/components/life-font';
 import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -170,6 +171,7 @@ function Tracker({
   // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
   // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
   const swipes = Platform.OS === 'ios';
+  const lifeFont = useLifeFont();
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
   const [slideDir, setSlideDir] = useState<1 | -1>(1);
@@ -378,8 +380,8 @@ function Tracker({
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} />
                   {swipes && playing && game.activeSeat === seat ? (
-                    // The active seat's edges flicker like bright gold flame.
-                    <FlameEdge />
+                    // The active seat's edges flicker like flame in the seat's own color.
+                    <FlameEdge color={seatColorValues[game.colors[seat]!]} />
                   ) : (
                     <InnerGlow
                       color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
@@ -418,7 +420,7 @@ function Tracker({
                       <Text
                         adjustsFontSizeToFit
                         numberOfLines={1}
-                        style={[styles.life, { fontSize: metrics.lifeSize }]}
+                        style={[styles.life, lifeFont, { fontSize: metrics.lifeSize }]}
                         accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
@@ -481,7 +483,7 @@ function Tracker({
                       <Text
                         adjustsFontSizeToFit
                         numberOfLines={1}
-                        style={[styles.life, { fontSize: metrics.lifeSize }]}
+                        style={[styles.life, lifeFont, { fontSize: metrics.lifeSize }]}
                         accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>

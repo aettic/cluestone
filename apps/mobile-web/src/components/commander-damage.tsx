@@ -5,6 +5,7 @@ import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { useLifeFont } from '@/components/life-font';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
 import { radius, seatColorValues } from '@/theme/colors';
@@ -153,6 +154,7 @@ export function CommanderDamageEditor({
   onSelect: (damage: DamageSource) => void;
   onClose: () => void;
 }) {
+  const lifeFont = useLifeFont();
   const value = game.commanderDamage[seat]?.[damage.source]?.[damage.slot] ?? 0;
   const partner = game.partner[damage.source] === true;
   const name = sourceName(game, damage);
@@ -180,7 +182,7 @@ export function CommanderDamageEditor({
       <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} />
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         <Text
-          style={[styles.number, { fontSize: metrics.lifeSize }]}
+          style={[styles.number, lifeFont, { fontSize: metrics.lifeSize }]}
           accessibilityLabel={`Seat ${seat + 1} commander damage from ${name}`}>
           {value}
         </Text>
@@ -342,6 +344,7 @@ export function CommanderDamageDealt({
   metrics: SeatMetrics;
   onChange: (slot: CommanderSlot, delta: number) => void;
 }) {
+  const lifeFont = useLifeFont();
   const [size, onLayout] = useSize();
   const partner = game.partner[source] === true;
   const slots: CommanderSlot[] = partner ? [0, 1] : [0];
@@ -372,7 +375,7 @@ export function CommanderDamageDealt({
                   <Text
                     adjustsFontSizeToFit
                     numberOfLines={1}
-                    style={[styles.number, { fontSize: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize }]}
+                    style={[styles.number, lifeFont, { fontSize: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize }]}
                     accessibilityLabel={`Seat ${receiver + 1} commander damage from ${name}`}>
                     {value}
                   </Text>
