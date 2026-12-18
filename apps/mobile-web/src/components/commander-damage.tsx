@@ -36,12 +36,15 @@ export function SeatLabel({
   above,
   onPress,
   accessibilityLabel,
+  below,
 }: {
   text: string;
   metrics: SeatMetrics;
   above?: React.ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
+  /** Sits under the big number (three quarters of the way down) instead of above it. */
+  below?: boolean;
 }) {
   const lineHeight = Math.round(metrics.labelSize * 1.3);
   const label = (
@@ -51,7 +54,7 @@ export function SeatLabel({
   );
   return (
     // A tappable label is a bigger pill, still centered on the same line.
-    <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
+    <View style={[styles.labelSlot, below && styles.labelBelow, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
       {above && <View style={styles.aboveLabel}>{above}</View>}
       {onPress ? (
         <Pressable
@@ -242,6 +245,7 @@ export function InnerGlow({ color, strength = 0.35 }: { color: string; strength?
 }
 
 const styles = StyleSheet.create({
+  labelBelow: { top: '78%' },
   dim: { backgroundColor: 'rgba(0,0,0,0.5)' },
   half: { flex: 1, justifyContent: 'center' },
   // One of two commanders' halves: its own card on the seat's color.
