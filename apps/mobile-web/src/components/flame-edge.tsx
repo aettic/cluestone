@@ -13,7 +13,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { withAlpha } from '@/theme/colors';
+import { mixColors, withAlpha } from '@/theme/colors';
 
 type Edge = 'top' | 'bottom' | 'left' | 'right';
 
@@ -57,7 +57,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
       style={[
         styles.tongue,
         {
-          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(color, 0.9)}, ${withAlpha(color, 0)})`,
+          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(mixColors(color, '#ffffff', 0.35), 0.9)}, ${withAlpha(color, 0)})`,
           transformOrigin: origin,
         },
         style,
