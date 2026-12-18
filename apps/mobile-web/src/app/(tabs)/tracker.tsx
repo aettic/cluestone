@@ -343,7 +343,7 @@ function Tracker({
                   )}
                   <InnerGlow
                     color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
-                    strength={playing && game.activeSeat === seat ? 0.95 : 0.7}
+                    strength={playing && game.activeSeat === seat ? 0.6 : 0.4}
                   />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
