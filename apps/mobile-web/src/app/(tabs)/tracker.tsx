@@ -116,7 +116,9 @@ function TrackerLoader() {
 }
 
 /** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
-type Panel = { kind: 'record' } | { kind: 'seat'; seat: number; back?: 'record' | 'players' };
+type Panel =
+  | { kind: 'record' }
+  | { kind: 'seat'; seat: number; back?: 'record' | 'players'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
 
 function Tracker({
   id,
@@ -252,6 +254,32 @@ function Tracker({
 
   const status = playing ? `Round ${game.round}, Turn ${game.turn} · ${names[game.activeSeat]}` : describeEnding(game, names);
   useEffect(() => setStatus(status), [status, setStatus]);
+
+  // The player and deck picker for a seat: a dialog, or (iPhone and iPad) a drawer.
+  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean }) => (
+        <SeatPlayerDialog
+          drawer={drawer}
+          title={`Seat ${p.seat + 1}`}
+          current={(() => {
+            const detail = seats.find((entry) => entry.seat === p.seat);
+            return detail
+              ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id }
+              : undefined;
+          })()}
+          onChoose={(player) => {
+            const seat = p.seat;
+            void changeSeats((gameId) =>
+              setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
+            );
+            setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
+            if (p.back === 'players') setDialog('players');
+          }}
+          onClose={() => {
+            setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
+            if (p.back === 'players') setDialog('players');
+          }}
+        />
+  );
 
   // Seats run edge to edge (no safe-area padding), so the tracker uses the whole screen.
   return (
@@ -478,6 +506,7 @@ function Tracker({
                       }
                     />
                   )}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true })}
                 </View>
               );
               return swipes ? (
@@ -486,13 +515,18 @@ function Tracker({
                   onSwipe={(direction, sign) => {
                     if (direction === 'horizontal') {
                       if (damageSeat === seat) setDamageFor(undefined);
-                      else if (damageSeat === undefined) {
+                      else if (damageSeat === undefined && !panel) {
                         // The top row is turned around, so its left and right are the screen's right and left.
                         setSlideDir(index === 0 ? ((-sign) as 1 | -1) : sign);
                         setDamageFor(seat);
                       }
                     }
-                    else if (damageSeat === undefined) setPanel({ kind: 'seat', seat });
+                    else if (damageSeat === undefined && !panel) {
+                      // The drawer comes in from the edge the swipe started toward, in the player's own view:
+                      // up from below, or down from above (and the top row is turned around).
+                      const fromBottom = (sign < 0) !== (index === 0);
+                      setPanel({ kind: 'seat', seat, inline: fromBottom ? 'bottom' : 'top' });
+                    }
                   }}>
                   {seatView}
                 </SeatSwipe>
@@ -575,30 +609,7 @@ function Tracker({
           onClose={() => setPanel(undefined)}
         />
       )}
-      {panel?.kind === 'seat' && (
-        <SeatPlayerDialog
-          drawer={swipes}
-          title={`Seat ${panel.seat + 1}`}
-          current={(() => {
-            const detail = seats.find((entry) => entry.seat === panel.seat);
-            return detail
-              ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id }
-              : undefined;
-          })()}
-          onChoose={(player) => {
-            const seat = panel.seat;
-            void changeSeats((gameId) =>
-              setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
-            );
-            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
-            if (panel.back === 'players') setDialog('players');
-          }}
-          onClose={() => {
-            setPanel(panel.back === 'record' ? { kind: 'record' } : undefined);
-            if (panel.back === 'players') setDialog('players');
-          }}
-        />
-      )}
+      {panel?.kind === 'seat' && !panel.inline && picker(panel, swipes ? { from: 'bottom' } : undefined)}
     </View>
   );
 }

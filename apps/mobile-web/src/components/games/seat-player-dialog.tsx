@@ -36,8 +36,8 @@ export function SeatPlayerDialog({
   /** Null clears the seat. */
   onChoose: (player: SeatPlayer | null) => void;
   onClose: () => void;
-  /** Slides up from the bottom as a drawer instead of opening as a centered dialog. */
-  drawer?: boolean;
+  /** A drawer instead of a centered dialog: from which edge it slides in, and whether it fills only its parent (a seat). */
+  drawer?: { from: 'top' | 'bottom'; inline?: boolean };
 }) {
   const db = useDatabase();
   const colors = usePalette();
@@ -88,9 +88,9 @@ export function SeatPlayerDialog({
             .filter((deck) => deck.guest_profile_id === player)
             .map((deck) => ({ id: deck.id, name: deck.name, detail: null, selected: current?.opponentDeckId === deck.id }));
 
-  const Shell = drawer ? Drawer : Dialog;
-  return (
-    <Shell title={chosen ? `${title} · ${chosen.display_name}` : title} onClose={onClose} maxWidth={620}>
+  const heading = chosen ? `${title} · ${chosen.display_name}` : title;
+  const body = (
+    <>
       {error && <DialogText muted>Couldn’t load the players: {error}</DialogText>}
       {data && !player && (
         <>
@@ -168,7 +168,16 @@ export function SeatPlayerDialog({
         <DialogButton label="Nobody" disabled={!current} onPress={() => onChoose(null)} />
         <DialogButton label="Cancel" onPress={onClose} />
       </DialogActions>
-    </Shell>
+    </>
+  );
+  return drawer ? (
+    <Drawer title={heading} onClose={onClose} from={drawer.from} inline={drawer.inline}>
+      {body}
+    </Drawer>
+  ) : (
+    <Dialog title={heading} onClose={onClose} maxWidth={620}>
+      {body}
+    </Dialog>
   );
 }
 

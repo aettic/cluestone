@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
 
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -10,22 +10,37 @@ import { usePalette } from '@/theme/use-palette';
  * alternative to a centered dialog. Put it last inside a full-size parent; tapping the
  * backdrop closes it.
  */
-export function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode; maxWidth?: number }) {
+export function Drawer({
+  title,
+  onClose,
+  children,
+  from = 'bottom',
+  inline,
+}: {
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  /** The edge it slides in from (and back out to). */
+  from?: 'top' | 'bottom';
+  /** Fills only its parent (a seat) instead of anchoring to the screen's bottom with a handle. */
+  inline?: boolean;
+}) {
   const colors = usePalette();
+  const top = from === 'top';
   return (
-    <View style={styles.root} pointerEvents="box-none">
+    <View style={[styles.root, top && inline && styles.rootTop]} pointerEvents="box-none">
       <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(200)} style={styles.backdrop}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
       <Animated.View
-        entering={SlideInDown.duration(300)}
-        exiting={SlideOutDown.duration(240)}
+        entering={(top ? SlideInUp : SlideInDown).duration(300)}
+        exiting={(top ? SlideOutUp : SlideOutDown).duration(240)}
         aria-modal
         role="dialog"
         aria-label={title}
-        style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        <View style={[styles.handle, { backgroundColor: colors.border }]} />
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
+        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent]} keyboardShouldPersistTaps="handled">
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>
@@ -38,6 +53,9 @@ export function Drawer({ title, onClose, children }: { title: string; onClose: (
 
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 20 },
+  rootTop: { justifyContent: 'flex-start' },
+  inlineSheet: { maxHeight: '100%', flexShrink: 1, borderRadius: radius.lg - 3, paddingTop: 0 },
+  inlineContent: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.md },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
     maxHeight: '85%',
