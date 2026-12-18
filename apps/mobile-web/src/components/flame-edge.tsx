@@ -67,7 +67,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
 }
 
 /**
- * Marks the active seat: tongues of soft white flicker along the seat's edges like flame.
+ * Marks the active seat: tongues of the seat's color flicker along the seat's edges like flame.
  */
 export const flameColor = '#fffaf0';
 

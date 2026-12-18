@@ -378,8 +378,8 @@ function Tracker({
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} />
                   {swipes && playing && game.activeSeat === seat ? (
-                    // The active seat's edges flicker like bright gold flame.
-                    <FlameEdge />
+                    // The active seat's edges flicker like flame in the seat's own color.
+                    <FlameEdge color={seatColorValues[game.colors[seat]!]} />
                   ) : (
                     <InnerGlow
                       color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
