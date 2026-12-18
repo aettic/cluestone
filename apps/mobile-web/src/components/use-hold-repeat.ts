@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-/** How long a quick tap keeps its highlight, so the flash is visible. */
-const minimumFlashMs = 140;
+/** How long the highlight stays after a tap, so the flash is visible. */
+const flashMs = 200;
 /** Hold this long before the hold action starts. */
 export const holdStartMs = 1000;
 /** While held, the hold action repeats this often. */
@@ -10,11 +10,11 @@ export const holdRepeatMs = 500;
 /**
  * Press handlers for a control that does one thing on a tap and another on a
  * hold: after a second of holding, `onHold` runs, then again every half second
- * until the press ends. `lit` is true while pressed (and briefly after a tap).
+ * until the press ends. `lit` flashes for a moment when a tap is released and at each step of a hold;
+ * merely touching the control doesn't light it.
  */
 export function useHoldRepeat(onTap: () => void, onHold: () => void) {
   const [lit, setLit] = useState(false);
-  const pressedAt = useRef(0);
   const release = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const repeat = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   useEffect(
@@ -25,25 +25,33 @@ export function useHoldRepeat(onTap: () => void, onHold: () => void) {
     [],
   );
 
+  // One flash of the highlight: for each tap released and each by-10 step of a hold.
+  const pulse = () => {
+    clearTimeout(release.current);
+    setLit(true);
+    release.current = setTimeout(() => setLit(false), flashMs);
+  };
+  const hold = () => {
+    onHold();
+    pulse();
+  };
+
   return {
     lit,
     handlers: {
-      onPressIn: () => {
-        clearTimeout(release.current);
-        pressedAt.current = Date.now();
-        setLit(true);
-      },
+      // Touching alone lights nothing: it may be the start of a swipe.
       onPressOut: () => {
         clearInterval(repeat.current);
         repeat.current = undefined;
-        const left = Math.max(0, minimumFlashMs - (Date.now() - pressedAt.current));
-        release.current = setTimeout(() => setLit(false), left);
       },
-      onPress: onTap,
+      onPress: () => {
+        onTap();
+        pulse();
+      },
       onLongPress: () => {
-        onHold();
+        hold();
         clearInterval(repeat.current);
-        repeat.current = setInterval(onHold, holdRepeatMs);
+        repeat.current = setInterval(hold, holdRepeatMs);
       },
       delayLongPress: holdStartMs,
     },

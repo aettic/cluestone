@@ -256,8 +256,10 @@ function Tracker({
     <View
       style={[
         styles.screen,
-        { backgroundColor: colors.background, paddingTop: duo ? 0 : inset },
-        duo && !fullScreen && { paddingLeft: Math.max(spacing.sm, safe.left), paddingRight: Math.max(spacing.sm, safe.right) },
+        { backgroundColor: colors.background, paddingTop: swipes ? 0 : duo ? 0 : inset },
+        // On iPhone and iPad the seats run right up to the edges of the display.
+        swipes && styles.edgeToEdge,
+        duo && !fullScreen && { paddingLeft: Math.max(swipes ? 0 : spacing.sm, safe.left), paddingRight: Math.max(swipes ? 0 : spacing.sm, safe.right) },
       ]}>
       {/*
         Full screen while the tracker is open, like a game: the status bar is hidden.
@@ -268,11 +270,6 @@ function Tracker({
         tracker goes full screen.
       */}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
-      {duo && status !== '' && (
-        <Text testID="tracker-status-line" numberOfLines={1} style={[styles.statusLine, { color: colors.text }]}>
-          {status}
-        </Text>
-      )}
       {(offer || !playing) && (
         <Card>
           {playing && offer && (
@@ -309,7 +306,7 @@ function Tracker({
             {row.map((seat, place) => {
               // The seats in the screen's bottom corners follow the curve of the display. Beside the
               // Duo's side strip, the seats on its side aren't in a corner.
-              const bottom = index === rows.length - 1 && screenCorners;
+              const bottom = !swipes && index === rows.length - 1 && screenCorners;
               const corners = bottom && {
                 ...(place === 0 && strip !== 'left' && { borderBottomLeftRadius: screenCornerSeatRadius }),
                 ...(place === row.length - 1 && strip !== 'right' && { borderBottomRightRadius: screenCornerSeatRadius }),
@@ -327,7 +324,7 @@ function Tracker({
                     corners,
                     isSeatOut(game, seat) && styles.out,
                     // On iPhone and iPad a soft inner glow marks the seat's color (and whose turn it is) instead of a border.
-                    swipes ? styles.noBorder : playing && game.activeSeat === seat && { borderColor: colors.accent },
+                    swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
                   {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
@@ -612,7 +609,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
-  noBorder: { borderWidth: 0 },
+  // No border: every corner is rounded the same, as the inner corners of the bordered seats were.
+  plainSeat: { borderWidth: 0, borderRadius: radius.lg - 3 },
+  edgeToEdge: { padding: 0 },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },
