@@ -20,5 +20,5 @@ export function SeatShade({ active, playing }: { active: boolean; playing: boole
 }
 
 const styles = StyleSheet.create({
-  dim: { backgroundColor: 'rgba(0,0,0,0.3)' },
+  dim: { backgroundColor: 'rgba(0,0,0,0.42)' },
 });
