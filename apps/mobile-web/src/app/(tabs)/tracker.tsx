@@ -525,6 +525,7 @@ function Tracker({
               return swipes ? (
                 <SeatSwipe
                   key={seat}
+                  enabled={!panel}
                   onSwipe={(direction, sign) => {
                     if (direction === 'horizontal') {
                       if (damageSeat === seat) setDamageFor(undefined);

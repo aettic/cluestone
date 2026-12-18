@@ -4,7 +4,7 @@ import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
 import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Drawer } from '@/components/drawer';
@@ -95,7 +95,7 @@ export function SeatPlayerDialog({
       {data && !player && (
         <>
           <DialogText muted>Who’s sitting here?</DialogText>
-          <View style={styles.grid}>
+          <Choices line={!!drawer}>
             {people.map((profile) => (
               <PlayerTile
                 key={profile.id}
@@ -110,7 +110,7 @@ export function SeatPlayerDialog({
               </View>
               <Text style={[styles.playerName, { color: colors.textMuted }]}>Add friend</Text>
             </Tile>
-          </View>
+          </Choices>
         </>
       )}
       {data && player && (
@@ -121,7 +121,7 @@ export function SeatPlayerDialog({
           </Pressable>
           <DialogText muted>{own ? 'Which of your decks?' : `Which of ${chosen?.display_name ?? 'their'}’s decks?`}</DialogText>
           {own && decks.length === 0 && <DialogText muted>You have no decks yet. Make one in Decks.</DialogText>}
-          <View style={styles.grid}>
+          <Choices line={!!drawer}>
             {decks.map((deck) => (
               <DeckTile
                 key={deck.id}
@@ -146,7 +146,7 @@ export function SeatPlayerDialog({
                 <Text style={[styles.deckName, { color: colors.textMuted }]}>Add deck</Text>
               </Tile>
             )}
-          </View>
+          </Choices>
         </>
       )}
       {adding && (
@@ -256,7 +256,19 @@ function DeckTile({
   );
 }
 
+/** The tiles to pick from: a wrapping grid in a dialog, a single sideways-scrolling line in a drawer. */
+function Choices({ line, children }: { line: boolean; children: ReactNode }) {
+  return line ? (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.line}>
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={styles.grid}>{children}</View>
+  );
+}
+
 const styles = StyleSheet.create({
+  line: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: { borderRadius: radius.md, borderWidth: 2, padding: spacing.xs, gap: spacing.xs },
   pressed: { opacity: 0.7 },
