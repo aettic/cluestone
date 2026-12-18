@@ -57,7 +57,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
       style={[
         styles.tongue,
         {
-          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(color, 0.95)}, ${withAlpha(color, 0)})`,
+          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(color, 0.9)}, ${withAlpha(color, 0)})`,
           transformOrigin: origin,
         },
         style,
@@ -67,11 +67,11 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
 }
 
 /**
- * Marks the active seat: flame-like tongues dance along the seat's edges, and where they fall they
- * crank up the saturation of whatever is underneath (the deck's art, or the seat's plain color)
- * instead of laying a white glow over it.
+ * Marks the active seat: tongues of bright gold flicker along the seat's edges like flame.
  */
-export function FlameEdge({ color }: { color: string }) {
+export const flameGold = '#ffc21a';
+
+export function FlameEdge({ color = flameGold }: { color?: string }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (event: LayoutChangeEvent) => setSize(event.nativeEvent.layout);
   const across = Math.max(1, Math.round(size.width / segmentSize));
@@ -110,8 +110,8 @@ export function FlameEdge({ color }: { color: string }) {
 }
 
 const styles = StyleSheet.create({
-  // The whole flame blends with what is behind it, boosting saturation rather than covering it.
-  root: { mixBlendMode: 'saturation', overflow: 'hidden' },
+  // 'screen' lets the gold glow like light over both art and plain seat color.
+  root: { mixBlendMode: 'screen', overflow: 'hidden' },
   edge: { position: 'absolute' },
   row: { flexDirection: 'row', left: 0, right: 0, height: depth },
   column: { flexDirection: 'column', top: 0, bottom: 0, width: depth },
