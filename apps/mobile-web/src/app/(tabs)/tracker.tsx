@@ -37,6 +37,7 @@ import {
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
+import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { GameRecordDialog } from '@/components/games/game-record-dialog';
@@ -341,6 +342,7 @@ function Tracker({
                       <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
+                  <SeatShade active={game.activeSeat === seat} playing={playing} />
                   <InnerGlow
                     color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
                     strength={playing && game.activeSeat === seat ? 0.5 : 0.35}

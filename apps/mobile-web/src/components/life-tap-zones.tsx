@@ -1,6 +1,7 @@
 import { type LucideIcon, Minus, Plus } from 'lucide-react-native';
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { noHover } from '@/components/hover';
@@ -60,6 +61,13 @@ function TapZone({
 
   // An SVG id: useId's colons would break the url() reference.
   const gradient = `zone-glow-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // The glow and the hint fade in quickly and out a little slower, rather than switching.
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    glow.value = withTiming(lit ? 1 : 0, { duration: lit ? 90 : 260 });
+  }, [lit, glow]);
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  const iconStyle = useAnimatedStyle(() => ({ opacity: 0.45 + 0.55 * glow.value, transform: [{ scale: 1 + 0.15 * glow.value }] }));
   return (
     <Pressable
       accessibilityRole="button"
@@ -68,10 +76,10 @@ function TapZone({
       {...handlers}
       {...noHover}
       style={[styles.zone, side === 'left' ? styles.left : styles.right]}>
-      {lit && (
+      {
         // The glow fills the whole half: the zone has no padding, since on iPhone and iPad an
         // absolutely placed child is measured inside its parent's padding. Its outer corners follow the seat's.
-        <View style={[styles.glow, side === 'left' ? styles.glowLeft : styles.glowRight]}>
+        <Animated.View style={[styles.glow, side === 'left' ? styles.glowLeft : styles.glowRight, glowStyle]}>
           <Svg width="100%" height="100%" preserveAspectRatio="none">
             <Defs>
               {/* From the outer edge (full) to the seat's middle (none). */}
@@ -82,11 +90,11 @@ function TapZone({
             </Defs>
             <Rect width="100%" height="100%" fill={`url(#${gradient})`} />
           </Svg>
-        </View>
-      )}
-      <View style={[styles.icon, lit && styles.iconLit]}>
+        </Animated.View>
+      }
+      <Animated.View style={[styles.icon, iconStyle]}>
         <Icon size={iconSize} strokeWidth={2.5} color="#fff" />
-      </View>
+      </Animated.View>
     </Pressable>
   );
 }
@@ -100,6 +108,5 @@ const styles = StyleSheet.create({
   // The seat's corner radius, less its 3-point border.
   glowLeft: { borderTopLeftRadius: radius.lg - 3, borderBottomLeftRadius: radius.lg - 3 },
   glowRight: { borderTopRightRadius: radius.lg - 3, borderBottomRightRadius: radius.lg - 3 },
-  icon: { marginHorizontal: 16, opacity: 0.45, pointerEvents: 'none' },
-  iconLit: { opacity: 1, transform: [{ scale: 1.15 }] },
+  icon: { marginHorizontal: 16, pointerEvents: 'none' },
 });
