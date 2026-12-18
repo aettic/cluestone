@@ -14,8 +14,8 @@ export function SeatSwipe({ onSwipe, children }: { onSwipe: (direction: 'horizon
     () =>
       Gesture.Pan()
         .runOnJS(true)
-        .activeOffsetX([-24, 24])
-        .activeOffsetY([-24, 24])
+        .activeOffsetX([-12, 12])
+        .activeOffsetY([-12, 12])
         .onEnd((event, success) => {
           if (!success) return;
           const across = Math.abs(event.translationX);
