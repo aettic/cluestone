@@ -366,8 +366,13 @@ function Tracker({
                     // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
                     <View style={styles.art}>
                       <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
-                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
-                      <View style={[StyleSheet.absoluteFill, styles.shade]} />
+                      {!(playing && game.activeSeat === seat) && (
+                        // The active seat shows its art untouched; only the glow marks it.
+                        <>
+                          <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
+                          <View style={[StyleSheet.absoluteFill, styles.shade]} />
+                        </>
+                      )}
                     </View>
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} />
@@ -644,5 +649,5 @@ const styles = StyleSheet.create({
   // The board stays visible while paused, but taps do nothing.
   locked: { opacity: 0.6 },
   // Taps pass through the text to the tap zones underneath.
-  life: { maxWidth: '94%', textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
+  life: { maxWidth: '94%', textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
 });
