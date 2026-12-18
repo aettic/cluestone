@@ -37,6 +37,7 @@ import {
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
+import { FlameEdge } from '@/components/flame-edge';
 import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -376,10 +377,15 @@ function Tracker({
                     </View>
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} />
-                  <InnerGlow
-                    color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
-                    strength={playing && game.activeSeat === seat ? 0.5 : 0.35}
-                  />
+                  {swipes && playing && game.activeSeat === seat ? (
+                    // The active seat's edges flicker like flame, boosting the saturation underneath.
+                    <FlameEdge color={seatColorValues[game.colors[seat]!]} />
+                  ) : (
+                    <InnerGlow
+                      color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
+                      strength={playing && game.activeSeat === seat ? 0.5 : 0.35}
+                    />
+                  )}
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
