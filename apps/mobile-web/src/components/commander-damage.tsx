@@ -205,8 +205,8 @@ export function CommanderDamageEditor({
 }
 
 /** A soft glow of `color` along all four edges of a seat, fading to nothing toward the middle. */
-export function InnerGlow({ color, strength = 0.45 }: { color: string; strength?: number }) {
-  const depth = 44;
+export function InnerGlow({ color, strength = 0.35 }: { color: string; strength?: number }) {
+  const depth = 34;
   // SVG ids can't hold useId's colons, and each seat's glow needs its own.
   const key = useId().replace(/[^a-zA-Z0-9]/g, '');
   const fade = (name: string, x2: number, y2: number, reverse = false) => (
