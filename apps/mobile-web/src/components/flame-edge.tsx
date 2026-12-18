@@ -47,7 +47,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
   }, [flicker, seed, still]);
   const vertical = edge === 'left' || edge === 'right';
   const style = useAnimatedStyle(() => ({
-    opacity: 0.4 + flicker.value * 0.5,
+    opacity: 0.3 + flicker.value * 0.4,
     transform: vertical ? [{ scaleX: 0.4 + flicker.value * 0.6 }] : [{ scaleY: 0.4 + flicker.value * 0.6 }],
   }));
   const direction = { top: 'to bottom', bottom: 'to top', left: 'to right', right: 'to left' }[edge];
@@ -67,11 +67,11 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
 }
 
 /**
- * Marks the active seat: tongues of bright gold flicker along the seat's edges like flame.
+ * Marks the active seat: tongues of soft white flicker along the seat's edges like flame.
  */
-export const flameGold = '#ffc21a';
+export const flameColor = '#fffaf0';
 
-export function FlameEdge({ color = flameGold }: { color?: string }) {
+export function FlameEdge({ color = flameColor }: { color?: string }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (event: LayoutChangeEvent) => setSize(event.nativeEvent.layout);
   const across = Math.max(1, Math.round(size.width / segmentSize));
