@@ -5,9 +5,10 @@ import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { ExternalLink, Shuffle } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
+import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { noHover } from '@/components/hover';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
@@ -56,7 +57,7 @@ export function CardSpotlight() {
           <Shuffle size={18} color={colors.text} />
         </Pressable>
       </View>
-      {shown && <SpotlightCard entry={shown.entry} printing={shown.printing} onOpen={() => openInDeck(shown.entry)} />}
+      {shown && <SpotlightCard key={shown.entry.entry_id} entry={shown.entry} printing={shown.printing} onOpen={() => openInDeck(shown.entry)} />}
     </View>
   );
 }
@@ -65,8 +66,14 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
   const colors = usePalette();
   // The art crop's own shape, so the whole crop shows; most are about 626 by 457.
   const [aspect, setAspect] = useState(626 / 457);
+  // A double-faced card turns over to its other face's artwork. Only the front's crop is stored, but
+  // Scryfall serves every face's crop at the same path as its card image.
+  const faceCount = printing.images.length;
+  const { face, flip, style: turning } = useCardFlip(faceCount);
+  const art = face === 0 ? printing.artCrop : (printing.images[face]?.normal?.replace('/normal/', '/art_crop/') ?? printing.artCrop);
   return (
     <View style={styles.card}>
+      <View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Show ${printing.name} in ${entry.deck_name}`}
@@ -78,17 +85,21 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
           { aspectRatio: aspect, backgroundColor: colors.surfaceRaised },
           ((state as { hovered?: boolean }).hovered || state.pressed) && styles.artLit,
         ]}>
-        {printing.artCrop && (
-          <Image
-            source={{ uri: printing.artCrop }}
-            style={StyleSheet.absoluteFill}
-            contentFit="cover"
-            cachePolicy="disk"
-            accessibilityIgnoresInvertColors
-            onLoad={({ source }) => source.width > 0 && source.height > 0 && setAspect(source.width / source.height)}
-          />
+        {art && (
+          <Animated.View style={[StyleSheet.absoluteFill, turning]}>
+            <Image
+              source={{ uri: art }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              cachePolicy="disk"
+              accessibilityIgnoresInvertColors
+              onLoad={({ source }) => source.width > 0 && source.height > 0 && setAspect(source.width / source.height)}
+            />
+          </Animated.View>
         )}
       </Pressable>
+      {faceCount > 1 && <FlipButton cardWidth={320} corner onFlip={flip} />}
+      </View>
       <View style={styles.rules}>
         <CardRules name={printing.name} oracleText={printing.oracleText} />
       </View>

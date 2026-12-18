@@ -35,8 +35,9 @@ export function useCardFlip(faceCount: number) {
 /**
  * The round button that flips a double-faced card, on its right edge about halfway
  * down: on a normal frame, the bottom right corner of the artwork, as in the plugin.
+ * With `corner` it sits in the bottom right corner of the picture it's placed over.
  */
-export function FlipButton({ cardWidth, onFlip }: { cardWidth: number; onFlip: () => void }) {
+export function FlipButton({ cardWidth, onFlip, corner }: { cardWidth: number; onFlip: () => void; corner?: boolean }) {
   const size = Math.round(Math.min(40, Math.max(26, cardWidth * 0.12)));
   return (
     <Pressable
@@ -50,7 +51,8 @@ export function FlipButton({ cardWidth, onFlip }: { cardWidth: number; onFlip: (
       }}
       style={({ pressed }) => [
         styles.button,
-        { width: size, height: size, borderRadius: size / 2, marginTop: -size / 2 },
+        { width: size, height: size, borderRadius: size / 2, marginTop: corner ? 0 : -size / 2 },
+        corner && styles.corner,
         pressed && styles.pressed,
       ]}>
       <CaretsToAxisDashedVertical size={Math.round(size * 0.52)} color="#fff" strokeWidth={2.2} />
@@ -125,5 +127,7 @@ const styles = StyleSheet.create({
     boxShadow: '0 1px 4px rgba(0, 0, 0, 0.5)',
     zIndex: 2,
   },
+  // In the bottom right corner of a picture (the spotlight's artwork) instead of halfway down its right edge.
+  corner: { top: 'auto', bottom: 10, right: 10 },
   pressed: { opacity: 0.7 },
 });
