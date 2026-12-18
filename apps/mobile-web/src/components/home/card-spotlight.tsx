@@ -52,8 +52,8 @@ export function CardSpotlight() {
           accessibilityLabel="Show another card"
           disabled={pool.length < 2}
           onPress={() => setPicked(pickSpotlight(pool.length, index))}
-          style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
-          <Shuffle size={18} color={colors.textMuted} />
+          style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed, pool.length < 2 && styles.shuffleOff]}>
+          <Shuffle size={18} color={colors.text} />
         </Pressable>
       </View>
       {shown && <SpotlightCard entry={shown.entry} printing={shown.printing} onOpen={() => openInDeck(shown.entry)} />}
@@ -108,6 +108,8 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
 }
 
 const styles = StyleSheet.create({
+  // Nothing to shuffle to: visibly faded.
+  shuffleOff: { opacity: 0.4 },
   section: { gap: spacing.sm, marginTop: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
   heading: { fontSize: 22, fontWeight: '700' },
