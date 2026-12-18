@@ -36,12 +36,15 @@ export function SeatLabel({
   above,
   onPress,
   accessibilityLabel,
+  below,
 }: {
   text: string;
   metrics: SeatMetrics;
   above?: React.ReactNode;
   onPress?: () => void;
   accessibilityLabel?: string;
+  /** Sits under the big number (three quarters of the way down) instead of above it. */
+  below?: boolean;
 }) {
   const lineHeight = Math.round(metrics.labelSize * 1.3);
   const label = (
@@ -51,7 +54,7 @@ export function SeatLabel({
   );
   return (
     // A tappable label is a bigger pill, still centered on the same line.
-    <View style={[styles.labelSlot, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
+    <View style={[styles.labelSlot, below && styles.labelBelow, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
       {above && <View style={styles.aboveLabel}>{above}</View>}
       {onPress ? (
         <Pressable
@@ -204,8 +207,13 @@ export function CommanderDamageEditor({
   );
 }
 
-/** A soft glow of `color` along all four edges of a seat, fading to nothing toward the middle. */
+/**
+ * A soft glow of `color` along all four edges of a seat, fading to nothing toward the middle. It
+ * measures the seat itself, so it follows the seat's size and position when they change (full screen,
+ * rotating, a different table).
+ */
 export function InnerGlow({ color, strength = 0.35 }: { color: string; strength?: number }) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const depth = 34;
   // SVG ids can't hold useId's colons, and each seat's glow needs its own.
   const key = useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -215,25 +223,29 @@ export function InnerGlow({ color, strength = 0.35 }: { color: string; strength?
       <Stop offset="1" stopColor={color} stopOpacity={reverse ? strength : 0} />
     </LinearGradient>
   );
+  const { width, height } = size;
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Svg width="100%" height="100%">
-        <Defs>
-          {fade('top', 0, 1)}
-          {fade('bottom', 0, 1, true)}
-          {fade('left', 1, 0)}
-          {fade('right', 1, 0, true)}
-        </Defs>
-        <Rect x="0" y="0" width="100%" height={depth} fill={`url(#${key}-top)`} />
-        <Rect x="0" y="100%" width="100%" height={depth} transform={`translate(0 -${depth})`} fill={`url(#${key}-bottom)`} />
-        <Rect x="0" y="0" width={depth} height="100%" fill={`url(#${key}-left)`} />
-        <Rect x="100%" y="0" width={depth} height="100%" transform={`translate(-${depth} 0)`} fill={`url(#${key}-right)`} />
-      </Svg>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(event) => setSize(event.nativeEvent.layout)}>
+      {width > 0 && height > 0 && (
+        <Svg width={width} height={height}>
+          <Defs>
+            {fade('top', 0, 1)}
+            {fade('bottom', 0, 1, true)}
+            {fade('left', 1, 0)}
+            {fade('right', 1, 0, true)}
+          </Defs>
+          <Rect x={0} y={0} width={width} height={depth} fill={`url(#${key}-top)`} />
+          <Rect x={0} y={height - depth} width={width} height={depth} fill={`url(#${key}-bottom)`} />
+          <Rect x={0} y={0} width={depth} height={height} fill={`url(#${key}-left)`} />
+          <Rect x={width - depth} y={0} width={depth} height={height} fill={`url(#${key}-right)`} />
+        </Svg>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  labelBelow: { top: '78%' },
   dim: { backgroundColor: 'rgba(0,0,0,0.5)' },
   half: { flex: 1, justifyContent: 'center' },
   // One of two commanders' halves: its own card on the seat's color.

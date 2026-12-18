@@ -204,12 +204,13 @@ function Tracker({
   const far = Math.floor(game.seatCount / 2);
   const rows = [order.slice(0, far), order.slice(far).reverse()];
   const columns = Math.max(...rows.map((row) => row.length));
-  const baseMetrics = seatMetrics(
-    (boardSize.width - spacing.sm * (columns - 1)) / columns,
-    (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length,
-  );
-  // On iPhone and iPad the life total is bigger, as the damage buttons that shared the seat are gone.
-  const metrics = swipes ? { ...baseMetrics, lifeSize: Math.round(baseMetrics.lifeSize * 1.4) } : baseMetrics;
+  const seatWidth = (boardSize.width - spacing.sm * (columns - 1)) / columns;
+  const seatHeight = (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length;
+  const baseMetrics = seatMetrics(seatWidth, seatHeight);
+  // On iPhone and iPad the life total is as big as the seat allows (the damage buttons that shared the seat are gone).
+  const metrics = swipes
+    ? { ...baseMetrics, lifeSize: Math.max(baseMetrics.lifeSize, Math.round(Math.min(seatHeight * 0.58, seatWidth * 0.6))) }
+    : baseMetrics;
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
   const close = () => setDialog(undefined);
@@ -256,8 +257,10 @@ function Tracker({
     <View
       style={[
         styles.screen,
-        { backgroundColor: colors.background, paddingTop: duo ? 0 : inset },
-        duo && !fullScreen && { paddingLeft: Math.max(spacing.sm, safe.left), paddingRight: Math.max(spacing.sm, safe.right) },
+        { backgroundColor: colors.background, paddingTop: swipes ? 0 : duo ? 0 : inset },
+        // On iPhone and iPad the seats run right up to the edges of the display.
+        swipes && styles.edgeToEdge,
+        duo && !fullScreen && { paddingLeft: Math.max(swipes ? 0 : spacing.sm, safe.left), paddingRight: Math.max(swipes ? 0 : spacing.sm, safe.right) },
       ]}>
       {/*
         Full screen while the tracker is open, like a game: the status bar is hidden.
@@ -268,11 +271,6 @@ function Tracker({
         tracker goes full screen.
       */}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
-      {duo && status !== '' && (
-        <Text testID="tracker-status-line" numberOfLines={1} style={[styles.statusLine, { color: colors.text }]}>
-          {status}
-        </Text>
-      )}
       {(offer || !playing) && (
         <Card>
           {playing && offer && (
@@ -309,7 +307,7 @@ function Tracker({
             {row.map((seat, place) => {
               // The seats in the screen's bottom corners follow the curve of the display. Beside the
               // Duo's side strip, the seats on its side aren't in a corner.
-              const bottom = index === rows.length - 1 && screenCorners;
+              const bottom = !swipes && index === rows.length - 1 && screenCorners;
               const corners = bottom && {
                 ...(place === 0 && strip !== 'left' && { borderBottomLeftRadius: screenCornerSeatRadius }),
                 ...(place === row.length - 1 && strip !== 'right' && { borderBottomRightRadius: screenCornerSeatRadius }),
@@ -327,7 +325,9 @@ function Tracker({
                     corners,
                     isSeatOut(game, seat) && styles.out,
                     // On iPhone and iPad a soft inner glow marks the seat's color (and whose turn it is) instead of a border.
-                    swipes ? styles.noBorder : playing && game.activeSeat === seat && { borderColor: colors.accent },
+                    // The seats across the table face their players: the top row is upside down.
+                    swipes && index === 0 && styles.upsideDown,
+                    swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
                   {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
@@ -374,12 +374,16 @@ function Tracker({
                         onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
                       />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
+                      <Text
+                        adjustsFontSizeToFit
+                        numberOfLines={1}
+                        style={[styles.life, { fontSize: metrics.lifeSize }]}
+                        accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
-                        <SeatLabel text={names[seat]!} metrics={metrics} />
+                        <SeatLabel text={names[seat]!} metrics={metrics} below />
                       ) : (
                         <>
                           <SeatLabel
@@ -433,12 +437,16 @@ function Tracker({
                         onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
                       />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <Text style={[styles.life, { fontSize: metrics.lifeSize }]} accessibilityLabel={`Seat ${seat + 1} life`}>
+                      <Text
+                        adjustsFontSizeToFit
+                        numberOfLines={1}
+                        style={[styles.life, { fontSize: metrics.lifeSize }]}
+                        accessibilityLabel={`Seat ${seat + 1} life`}>
                         {game.life[seat]}
                       </Text>
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
-                        <SeatLabel text={names[seat]!} metrics={metrics} />
+                        <SeatLabel text={names[seat]!} metrics={metrics} below />
                       ) : (
                         <>
                           <SeatLabel
@@ -477,7 +485,8 @@ function Tracker({
                     if (direction === 'horizontal') {
                       if (damageSeat === seat) setDamageFor(undefined);
                       else if (damageSeat === undefined) {
-                        setSlideDir(sign);
+                        // The top row is turned around, so its left and right are the screen's right and left.
+                        setSlideDir(index === 0 ? ((-sign) as 1 | -1) : sign);
                         setDamageFor(seat);
                       }
                     }
@@ -612,12 +621,15 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
-  noBorder: { borderWidth: 0 },
+  // No border: every corner is rounded the same, as the inner corners of the bordered seats were.
+  plainSeat: { borderWidth: 0, borderRadius: radius.lg - 3 },
+  edgeToEdge: { padding: 0 },
+  upsideDown: { transform: [{ rotate: '180deg' }] },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },
   // The board stays visible while paused, but taps do nothing.
   locked: { opacity: 0.6 },
   // Taps pass through the text to the tap zones underneath.
-  life: { color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
+  life: { maxWidth: '94%', textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none' },
 });
