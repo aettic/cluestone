@@ -17,8 +17,8 @@ import { withAlpha } from '@/theme/colors';
 
 type Edge = 'top' | 'bottom' | 'left' | 'right';
 
-const depth = 54;
-const segmentSize = 46;
+const depth = 34;
+const segmentSize = 40;
 
 /** One tongue of the flame: it flickers in length and brightness, on its own rhythm. */
 function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number }) {
@@ -28,9 +28,9 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
     // With Reduce Motion on, the edges stay vivid but hold still.
     if (still) return;
     // Each tongue gets its own pace and phase so the edge never pulses in unison.
-    const slow = 520 + ((seed * 137) % 480);
-    const fast = 260 + ((seed * 71) % 240);
-    const high = 0.85 + ((seed * 29) % 15) / 100;
+    const slow = 1100 + ((seed * 137) % 900);
+    const fast = 600 + ((seed * 71) % 500);
+    const high = 0.75 + ((seed * 29) % 15) / 100;
     const low = 0.25 + ((seed * 53) % 30) / 100;
     flicker.value = withDelay(
       (seed * 97) % 500,
@@ -47,8 +47,8 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
   }, [flicker, seed, still]);
   const vertical = edge === 'left' || edge === 'right';
   const style = useAnimatedStyle(() => ({
-    opacity: 0.45 + flicker.value * 0.55,
-    transform: vertical ? [{ scaleX: 0.35 + flicker.value * 0.9 }] : [{ scaleY: 0.35 + flicker.value * 0.9 }],
+    opacity: 0.3 + flicker.value * 0.4,
+    transform: vertical ? [{ scaleX: 0.4 + flicker.value * 0.6 }] : [{ scaleY: 0.4 + flicker.value * 0.6 }],
   }));
   const direction = { top: 'to bottom', bottom: 'to top', left: 'to right', right: 'to left' }[edge];
   const origin = { top: 'top', bottom: 'bottom', left: 'left', right: 'right' }[edge];
@@ -67,11 +67,11 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
 }
 
 /**
- * Marks the active seat: tongues of bright gold flicker along the seat's edges like flame.
+ * Marks the active seat: tongues of soft white flicker along the seat's edges like flame.
  */
-export const flameGold = '#ffc21a';
+export const flameColor = '#fffaf0';
 
-export function FlameEdge({ color = flameGold }: { color?: string }) {
+export function FlameEdge({ color = flameColor }: { color?: string }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const onLayout = (event: LayoutChangeEvent) => setSize(event.nativeEvent.layout);
   const across = Math.max(1, Math.round(size.width / segmentSize));
