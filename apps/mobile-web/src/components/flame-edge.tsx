@@ -15,6 +15,27 @@ import Animated, {
 
 import { mixColors, withAlpha } from '@/theme/colors';
 
+/** The same hue at full saturation and a bright, even lightness, so the flames read as vivid color. */
+function vivid(hex: string): string {
+  const value = parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => channel / 255);
+  const max = Math.max(r!, g!, b!);
+  const min = Math.min(r!, g!, b!);
+  let hue = 0;
+  if (max !== min) {
+    const d = max - min;
+    hue = max === r ? ((g! - b!) / d) % 6 : max === g ? (b! - r!) / d + 2 : (r! - g!) / d + 4;
+  }
+  hue = (hue * 60 + 360) % 360;
+  const lightness = 0.55;
+  const chroma = 1 - Math.abs(2 * lightness - 1);
+  const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+  const m = lightness - chroma / 2;
+  const [rr, gg, bb] = hue < 60 ? [chroma, x, 0] : hue < 120 ? [x, chroma, 0] : hue < 180 ? [0, chroma, x] : hue < 240 ? [0, x, chroma] : hue < 300 ? [x, 0, chroma] : [chroma, 0, x];
+  const to = (n: number) => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+  return `#${to(rr!)}${to(gg!)}${to(bb!)}`;
+}
+
 type Edge = 'top' | 'bottom' | 'left' | 'right';
 
 const depth = 34;
@@ -47,7 +68,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
   }, [flicker, seed, still]);
   const vertical = edge === 'left' || edge === 'right';
   const style = useAnimatedStyle(() => ({
-    opacity: 0.3 + flicker.value * 0.4,
+    opacity: 0.4 + flicker.value * 0.5,
     transform: vertical ? [{ scaleX: 0.4 + flicker.value * 0.6 }] : [{ scaleY: 0.4 + flicker.value * 0.6 }],
   }));
   const direction = { top: 'to bottom', bottom: 'to top', left: 'to right', right: 'to left' }[edge];
@@ -57,7 +78,7 @@ function Tongue({ edge, color, seed }: { edge: Edge; color: string; seed: number
       style={[
         styles.tongue,
         {
-          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(mixColors(color, '#ffffff', 0.35), 0.9)}, ${withAlpha(color, 0)})`,
+          experimental_backgroundImage: `linear-gradient(${direction}, ${withAlpha(mixColors(vivid(color), '#ffffff', 0.15), 0.95)}, ${withAlpha(vivid(color), 0)})`,
           transformOrigin: origin,
         },
         style,
