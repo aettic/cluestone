@@ -1,5 +1,5 @@
 import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
-import { X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
@@ -8,6 +8,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
 import { radius, seatColorValues } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 /** One opponent commander whose damage to a seat is being edited. */
 export interface DamageSource {
@@ -252,8 +253,7 @@ const styles = StyleSheet.create({
   splitHalf: { backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: radius.md, overflow: 'hidden' },
   received: { backgroundColor: 'rgba(24,24,34,0.9)', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
   receivedTitle: { color: '#fff', fontWeight: '700', textAlign: 'center' },
-  returnButton: { backgroundColor: '#f5c542', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 10 },
-  returnText: { color: '#1c1c1e', fontWeight: '700' },
+  returnButton: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   // Centered a quarter of the way up from the bottom of the seat.
   row: {
     position: 'absolute',
@@ -388,15 +388,16 @@ export function CommanderDamageDealt({
 
 /** Covers the swiped seat in the commander damage view: what it shows, and the way back. */
 export function CommanderDamageReceived({ metrics, onClose }: { metrics: SeatMetrics; onClose: () => void }) {
+  const colors = usePalette();
   return (
     <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(260)} style={[StyleSheet.absoluteFill, styles.received]}>
-      <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage you’ve received</Text>
+      <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage</Text>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Return to game"
+        accessibilityLabel="Done"
         onPress={onClose}
-        style={({ pressed }) => [styles.returnButton, pressed && styles.pressed]}>
-        <Text style={[styles.returnText, { fontSize: metrics.labelSize + 1 }]}>Return to game</Text>
+        style={({ pressed }) => [styles.returnButton, { backgroundColor: colors.tint }, pressed && styles.pressed]}>
+        <Check size={28} strokeWidth={2.5} color="#fff" />
       </Pressable>
     </Animated.View>
   );
