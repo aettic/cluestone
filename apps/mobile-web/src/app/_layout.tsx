@@ -13,7 +13,7 @@ import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -90,7 +90,7 @@ export default function RootLayout() {
       */}
       <StatusBar
         style={scheme === 'light' ? 'dark' : 'light'}
-        hidden={!isIPhoneDuo}
+        hidden={!isNativeChrome}
         verticalBarBehaviorIOS={isIPhoneDuo ? 'automatic' : 'disabled'}
       />
     </ThemeProvider>
@@ -99,8 +99,8 @@ export default function RootLayout() {
 }
 
 /**
- * The app's screens. The tabs screen's native header is hidden except on iPhone Duo, where
- * its bar buttons fill the system's side bar (see duo-bar.tsx). The providers
+ * The app's screens. The tabs screen's native header shows on iOS and iPadOS, where
+ * its bar buttons fill the navigation bar (on iPhone Duo, the system's side bar) (see duo-bar.tsx). The providers
  * the toolbar shares with pages sit above this, so the header can read the page's actions.
  */
 function RootStack() {

@@ -33,7 +33,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimen
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } from '@/components/deck/bulk-edit';
 import { CardDialog } from '@/components/deck/card-dialog';
@@ -64,13 +64,12 @@ import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, m
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
-import { keyboardScroll } from '@/components/dialog';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
-import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
@@ -310,7 +309,7 @@ export default function DeckScreen() {
       { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
     ],
   };
-  const actions: ToolbarAction[] = isIPhoneDuo
+  const actions: ToolbarAction[] = isNativeChrome
     ? // On iPhone Duo the side bar has Add card and More; Filter, the views and Select sit above the card list.
       [add, more]
     : [
@@ -356,7 +355,7 @@ export default function DeckScreen() {
   };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
   // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
-  useToolbarBack(isIPhoneDuo ? { label: 'Back to decks', onPress: back } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Back to decks', onPress: back } : undefined);
   const logGame = () => router.push(`/games/log?deck=${id}`);
 
   // What the deck's cards and the maybeboard's share.
@@ -381,7 +380,7 @@ export default function DeckScreen() {
   const pageWidth = Math.min(width, 1800) - spacing.md * 2;
   // Beside the stats the commander is a little smaller, so more of the stats fit beside it.
   // Folded on iPhone Duo the commander fills the column (whose own width excludes the side bar).
-  const foldedDuo = isIPhoneDuo && !wide && !beside;
+  const foldedDuo = isNativeChrome && !wide && !beside;
   const commanderWidth = beside
     ? Math.min(250, Math.floor(pageWidth * 0.3))
     : foldedDuo && columnWidth > 0
@@ -417,7 +416,7 @@ export default function DeckScreen() {
           contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>
             <View style={styles.header}>
-              {!isIPhoneDuo && (
+              {!isNativeChrome && (
                 <Pressable accessibilityRole="button" accessibilityLabel="Back to decks" onPress={back} style={styles.iconButton} hitSlop={8}>
                   <ChevronLeft size={26} color={colors.text} />
                 </Pressable>
@@ -483,7 +482,7 @@ export default function DeckScreen() {
                     <View style={styles.besideStats}>{deckStats}</View>
                   </View>
                 )}
-                {isIPhoneDuo && entries.length > 0 && (
+                {isNativeChrome && entries.length > 0 && (
                   <ListControls
                     filtering={filtering}
                     onFilter={() => setEditing('filter')}
@@ -515,7 +514,7 @@ export default function DeckScreen() {
                     <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
                   </MaybeboardSection>
                 )}
-                {!wide && !beside && !isIPhoneDuo && deckStats}
+                {!wide && !beside && !isNativeChrome && deckStats}
               </View>
             )}
           </View>
@@ -680,7 +679,7 @@ export default function DeckScreen() {
       {editing === 'more' && (
         <MoreMenu
           views={
-            compact && !isIPhoneDuo
+            compact && !isNativeChrome
               ? cardViews.map((option) => ({
                   label: option.label,
                   selected: view === option.id,

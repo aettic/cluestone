@@ -11,7 +11,7 @@ import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/di
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SwipeRow } from '@/components/games/swipe-row';
 import { useToolbarActions } from '@/components/toolbar-actions';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { GameTile } from '@/components/games/game-tile';
 import { Body, Card, Screen } from '@/components/screen';
 import { describeWinRate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -51,14 +51,14 @@ export default function GamesScreen() {
   const top = topDeck(played);
   // On iPhone Duo Log game is the prominent button in the side bar, with the icon Notes uses to write a note.
   useToolbarActions(
-    isIPhoneDuo ? [{ key: 'log', label: 'Log game', Icon: NotebookPen, sfSymbol: 'square.and.pencil', primary: true, onPress: () => router.push('/games/log') }] : [],
+    isNativeChrome ? [{ key: 'log', label: 'Log game', Icon: NotebookPen, sfSymbol: 'square.and.pencil', primary: true, onPress: () => router.push('/games/log') }] : [],
     'log',
   );
 
   return (
     <Screen
       title="Games"
-      titleAction={isIPhoneDuo ? undefined : <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
+      titleAction={isNativeChrome ? undefined : <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (
@@ -116,7 +116,7 @@ export default function GamesScreen() {
       )}
       <View style={styles.list}>
         {data?.games.map((game) => (
-          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => (isIPhoneDuo ? router.push(`/games/result?id=${game.id}`) : setSwiped({ game, action: 'result' }))} onDelete={() => setSwiped({ game, action: 'delete' })}>
+          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${game.id}`) : setSwiped({ game, action: 'result' }))} onDelete={() => setSwiped({ game, action: 'delete' })}>
             <GameTile game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
           </SwipeRow>
         ))}

@@ -31,7 +31,7 @@ import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
-import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
+import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
@@ -74,7 +74,7 @@ export default function DecksScreen() {
     setCreating(true);
     router.setParams({ new: undefined });
   }, [startNew, router]);
-  const creatingPage = isIPhoneDuo && creating;
+  const creatingPage = isNativeChrome && creating;
   const [showWip, setShowWip] = useState(true);
   const [showArchived, setShowArchived] = useState(true);
   const { showArchivedDecks } = useAppSettings();
@@ -96,7 +96,7 @@ export default function DecksScreen() {
     { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
   ];
   useToolbarActions(
-    isIPhoneDuo ? [{ key: 'new-deck', label: 'New deck', Icon: Plus, sfSymbol: 'plus', primary: true, onPress: () => setCreating(true) }, ...views] : views,
+    isNativeChrome ? [{ key: 'new-deck', label: 'New deck', Icon: Plus, sfSymbol: 'plus', primary: true, onPress: () => setCreating(true) }, ...views] : views,
     view,
   );
 
@@ -127,7 +127,7 @@ export default function DecksScreen() {
   );
 
   return (
-    <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isIPhoneDuo && !friendDeckOpen} maxWidth={1500}>
+    <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isNativeChrome && !friendDeckOpen} maxWidth={1500}>
       {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -732,8 +732,8 @@ function NewDeckDialog({
   const create = () =>
     onCreate(name, status, overview).catch((reason: unknown) => setError(describeError(reason)));
   // On iPhone Duo the form is a page of its own: Cancel and a Create checkmark sit in the side bar.
-  useToolbarBack(isIPhoneDuo ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
-  useToolbarActions(isIPhoneDuo ? [saveAction(create, !name.trim(), 'Create')] : [], `new-deck-${name.trim() ? 'ok' : 'empty'}`);
+  useToolbarBack(isNativeChrome ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarActions(isNativeChrome ? [saveAction(create, !name.trim(), 'Create')] : [], `new-deck-${name.trim() ? 'ok' : 'empty'}`);
   const form = (
     <>
       <TextField
@@ -765,7 +765,7 @@ function NewDeckDialog({
             <DialogButton key={option.id} label={option.label} selected={status === option.id} onPress={() => setStatus(option.id)} />
           ))}
       </DialogActions>
-      {!isIPhoneDuo && (
+      {!isNativeChrome && (
         <DialogActions>
           <DialogButton label="Cancel" onPress={onClose} />
           <DialogButton label="Create" kind="primary" disabled={!name.trim()} onPress={create} />
@@ -773,7 +773,7 @@ function NewDeckDialog({
       )}
     </>
   );
-  if (isIPhoneDuo) return <View style={styles.newDeckPage}>{form}</View>;
+  if (isNativeChrome) return <View style={styles.newDeckPage}>{form}</View>;
   return (
     <Dialog title="New deck" onClose={onClose}>
       {form}

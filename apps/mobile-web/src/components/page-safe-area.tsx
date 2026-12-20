@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import { type Edge, SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 
 /**
  * A page's safe-area padding. On iPhone Duo the side bar and tab bar add insets only inside
@@ -17,7 +17,7 @@ export function PageSafeArea({ edges, style, children }: { edges: Edge[]; style?
       {children}
     </SafeAreaView>
   );
-  return isIPhoneDuo ? <SafeAreaProvider style={{ flex: 1 }}>{area}</SafeAreaProvider> : area;
+  return isNativeChrome ? <SafeAreaProvider style={{ flex: 1 }}>{area}</SafeAreaProvider> : area;
 }
 
 /**
@@ -29,5 +29,5 @@ export function BottomInset() {
   const { bottom } = useSafeAreaInsets();
   // iOS counts the floating tab bar and its margin in this inset, which left about twice the room
   // the last item needs to clear the bar. Half of it is enough, with the page's own padding.
-  return isIPhoneDuo ? <View style={{ height: Math.round(bottom / 2) }} /> : null;
+  return isNativeChrome ? <View style={{ height: Math.round(bottom / 2) }} /> : null;
 }

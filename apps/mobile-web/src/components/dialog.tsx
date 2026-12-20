@@ -4,7 +4,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { noHover } from '@/components/hover';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -211,7 +211,7 @@ export function DialogButton({
   save?: boolean;
 }) {
   const colors = usePalette();
-  if (save && isIPhoneDuo) {
+  if (save && isNativeChrome) {
     return (
       <Pressable
         accessibilityRole="button"

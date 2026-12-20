@@ -25,7 +25,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View }
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
@@ -66,7 +66,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
   }, 'friends');
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
-  const deckPage = isIPhoneDuo && editing?.kind === 'deck';
+  const deckPage = isNativeChrome && editing?.kind === 'deck';
   useEffect(() => {
     onPage?.(deckPage);
     return () => onPage?.(false);
@@ -326,9 +326,9 @@ function OpponentDeckDialog({
   // On iPhone Duo the deck fills the page, and its buttons are in the side bar: Back (cancel), Done,
   // then Delete as a trash.
   const canSave = !!name.trim() || !!commander;
-  useToolbarBack(isIPhoneDuo ? { label: 'Back', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Back', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
   useToolbarActions(
-    isIPhoneDuo
+    isNativeChrome
       ? [
           { key: 'done', label: 'Done', Icon: Check, sfSymbol: 'checkmark', primary: true, disabled: !canSave, onPress: () => void save() },
           ...(onDelete
@@ -413,12 +413,12 @@ function OpponentDeckDialog({
       </DialogActions>
 
       {error && <DialogText>{error}</DialogText>}
-      {!isIPhoneDuo && onDelete && (
+      {!isNativeChrome && onDelete && (
         <DialogActions>
           <DialogButton label="Delete deck" kind="warning" onPress={() => onDelete().catch((reason: unknown) => setError(message(reason)))} />
         </DialogActions>
       )}
-      {!isIPhoneDuo && (
+      {!isNativeChrome && (
         <DialogActions>
           <DialogButton label="Cancel" onPress={onClose} />
           <DialogButton label={deck ? 'Save' : 'Add'} save={!!deck} kind="primary" disabled={!name.trim() && !commander} onPress={save} />
@@ -427,7 +427,7 @@ function OpponentDeckDialog({
     </>
   );
   // On iPhone Duo the deck is a page of its own, inside the safe area; elsewhere, a dialog.
-  if (isIPhoneDuo) {
+  if (isNativeChrome) {
     return (
       <View style={styles.page}>
         {banner}

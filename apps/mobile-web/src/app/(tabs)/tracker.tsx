@@ -50,7 +50,7 @@ import { Body, Card } from '@/components/screen';
 import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { isIPhoneDuo, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
+import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { useTrackerSettings } from '@/components/tracker-settings';
@@ -84,7 +84,7 @@ function describeEnding(game: TrackerGame, names: readonly string[]): string {
 export default function TrackerScreen() {
   // On iPhone Duo the side bar's inset reaches this screen only through a provider inside it
   // (the app's own sits above the native bars), so the seats can keep clear of the bar.
-  return isIPhoneDuo ? (
+  return isNativeChrome ? (
     <SafeAreaProvider>
       <TrackerLoader />
     </SafeAreaProvider>
@@ -185,7 +185,7 @@ function Tracker({
   // iPhone Duo: the buttons sit in the system's side bar, and the round and turn go in a line
   // along the top. A Full screen button in the bar hides the bar and the clock; the center
   // button's menu has the way back.
-  const duo = isIPhoneDuo;
+  const duo = isNativeChrome;
   const [fullScreenSetting, setFullScreen] = useTrackerFullScreen();
   const fullScreen = duo && fullScreenSetting;
   useToolbarActions(

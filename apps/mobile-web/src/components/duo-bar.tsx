@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToolbarActionList, useToolbarBackItem } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -40,7 +40,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
   const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
 
   // The title is always empty, so the route's name "(tabs)" never shows while the header moves.
-  if (!isIPhoneDuo || (route === 'tracker' && trackerFullScreen)) return { headerShown: false, title: '' };
+  if (!isNativeChrome || (route === 'tracker' && trackerFullScreen)) return { headerShown: false, title: '' };
 
   const backItems: NativeStackHeaderItem[] = back
     ? [
@@ -107,6 +107,6 @@ export function useDuoPageInset() {
   const setInset = useSetToolbarInset();
   const { top } = useSafeAreaInsets();
   useEffect(() => {
-    if (isIPhoneDuo) setInset(top + spacing.md);
+    if (isNativeChrome) setInset(top + spacing.md);
   }, [setInset, top]);
 }
