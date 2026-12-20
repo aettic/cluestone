@@ -5,7 +5,7 @@ import { Platform, Pressable, type PressableStateCallbackType, StyleSheet, Text,
 import { useCallback } from 'react';
 import { SvgXml } from 'react-native-svg';
 
-import { useCustomStatuses } from '@/components/custom-statuses';
+import { type BuiltInStatus, useCustomStatuses } from '@/components/custom-statuses';
 import { lucideIcons } from '@/components/lucide-icons';
 import { manaSymbols } from '@/components/mana-symbol-data';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -62,9 +62,13 @@ export function inkFor(hex: string): string {
  * Every status, in the sidebar's order: the built-in ones, custom ones, then
  * Game Changer. `styles` gives custom statuses their chosen color and icon.
  */
-export function statusChoices(custom: readonly string[], styles?: readonly CustomCardStatus[]): StatusChoice[] {
+export function statusChoices(
+  custom: readonly string[],
+  styles?: readonly CustomCardStatus[],
+  builtIns: readonly BuiltInStatus[] = cardStatuses,
+): StatusChoice[] {
   return [
-    ...cardStatuses.map((status) => ({ ...status, ink: '#fff' })),
+    ...builtIns.map((status) => ({ ...status, ink: inkFor(status.color) })),
     ...[...new Set(custom)]
       .filter((status) => !cardStatuses.some((builtIn) => builtIn.id === status))
       .map((status) => {
@@ -81,10 +85,10 @@ export function statusChoices(custom: readonly string[], styles?: readonly Custo
  * `includeAll`, every custom status you've made is offered, used or not.
  */
 export function useStatusChoices(): (custom: readonly string[], includeAll?: boolean) => StatusChoice[] {
-  const { statuses } = useCustomStatuses();
+  const { statuses, builtIns } = useCustomStatuses();
   return useCallback(
-    (custom, includeAll) => statusChoices(includeAll ? [...custom, ...statuses.map((status) => status.label)] : custom, statuses),
-    [statuses],
+    (custom, includeAll) => statusChoices(includeAll ? [...custom, ...statuses.map((status) => status.label)] : custom, statuses, builtIns),
+    [statuses, builtIns],
   );
 }
 

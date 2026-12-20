@@ -1,6 +1,6 @@
 /** Built-in card statuses, from the plugin's card-status.ts. Players can add custom ones. */
 // Each has the plugin's color and Lucide icon name.
-export const cardStatuses = [
+export const cardStatusDefaults = [
   { id: 'owned', label: 'Owned', color: '#388456', icon: 'check' },
   { id: 'proxy', label: 'Proxy', color: '#d78332', icon: 'copy' },
   { id: 'missing', label: 'Missing', color: '#bf5c70', icon: 'ban' },
@@ -8,7 +8,9 @@ export const cardStatuses = [
   { id: 'contender', label: 'Contender', color: '#8058b0', icon: 'star' },
   { id: 'possible-cut', label: 'Possible cut', color: '#942a36', icon: 'scissors' },
 ] as const;
-export type BuiltInCardStatus = (typeof cardStatuses)[number]['id'];
+export type BuiltInCardStatus = (typeof cardStatusDefaults)[number]['id'];
+/** The defaults as shipped; the app applies the player's changes to them (see packages/db card-statuses). */
+export const cardStatuses = cardStatusDefaults;
 
 /** Shown alongside statuses but set by Scryfall, not the player. */
 export const gameChangerStatus = { id: 'game-changer', label: 'Game Changer', color: '#dfb52a', icon: 'zap' } as const;
