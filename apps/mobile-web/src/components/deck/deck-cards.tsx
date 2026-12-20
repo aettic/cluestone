@@ -1,7 +1,7 @@
 import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { AlertTriangle, Check, Pencil } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
@@ -14,6 +14,10 @@ import { DropZone, MoveHandle, type Moving, moveCardData } from '@/components/de
 import type { ListEntry } from '@/data/deck-list';
 import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+/** Why a card breaks Commander rules (illegal, too many copies, wrong commander), by entry id. Those cards get a red border. */
+const problemColor = '#ff2d2d';
+export const CardProblems = createContext<ReadonlyMap<string, string | undefined>>(new Map());
 
 /** Card types in the order the Deck List wireframe shows them. */
 const typeOrder = ['Creature', 'Planeswalker', 'Battle', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Land'];
@@ -324,6 +328,7 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
     }, 5000 + Math.random() * 5000);
     return () => clearTimeout(timer);
   }, [gaveUp, retried]);
+  const problem = useContext(CardProblems).get(entry.id);
   const size = {
     width,
     height: (width * 680) / 488,
@@ -346,9 +351,10 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
         accessibilityIgnoresInvertColors
       />
       <FoilShine finish={entry.finish} radius={size.borderRadius} />
+      {problem && <View pointerEvents="none" accessibilityLabel={problem} style={[styles.problemBorder, { borderRadius: size.borderRadius }]} />}
     </Animated.View>
   ) : (
-    <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+    <View style={[size, styles.placeholder, { backgroundColor: colors.surfaceRaised, borderColor: problem ? problemColor : colors.border }]}>
       <Text numberOfLines={2} style={[styles.placeholderText, { color: colors.text }]}>
         {entry.card?.name ?? 'Loading…'}
       </Text>
@@ -478,7 +484,7 @@ function DeckList({ groups, width, onHover, selected, highlighted, moving, ...pr
                 <Text numberOfLines={1} style={[styles.name, { color: entry.card ? colors.text : colors.textMuted }]}>
                   {entry.card?.name ?? 'Loading…'}
                 </Text>
-                {warning && <AlertTriangle size={14} color="#e5a54b" />}
+                {warning && <AlertTriangle size={14} color={problemColor} />}
                 <Text style={[styles.cost, { color: colors.textMuted }]}>{entry.card?.manaCost?.replace(/[{}]/g, '') ?? ''}</Text>
                 {handleFor(entry, moving, true)}
               </Pressable>
@@ -569,6 +575,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 6,
     borderTopColor: 'transparent',
   },
+  problemBorder: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 4, borderColor: problemColor },
   noSelect: { userSelect: 'none' } as object,
   highlightMark: { position: 'absolute', top: -4, left: -4, right: -4, bottom: -4, borderWidth: 3 },
   selectedMark: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderWidth: 3 },

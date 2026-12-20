@@ -61,4 +61,21 @@ describe('commanderWarnings', () => {
     const entry = card({ name: 'Mana Crypt', commanderLegality: 'banned' }, { quantity: 2 });
     expect(commanderWarnings([entry]).get(entry)).toBe('Banned in Commander · Commander copy limit exceeded (2/1)');
   });
+
+  it('flags restricted cards but not Game Changers', () => {
+    const restricted = card({ name: 'Odd Card', commanderLegality: 'restricted' });
+    const changer = card({ name: 'Rhystic Study', commanderLegality: 'legal', gameChanger: true });
+    const warnings = commanderWarnings([restricted, changer]);
+    expect(warnings.get(restricted)).toBe('Restricted in Commander');
+    expect(warnings.has(changer)).toBe(false);
+  });
+
+  it('flags commanders that cannot lead a deck, and more than two commanders', () => {
+    const plain = card({ name: 'Sol Ring', typeLine: 'Artifact' }, { commander: true });
+    const legend = card({ name: 'Atraxa', typeLine: 'Legendary Creature — Phyrexian Angel' }, { commander: true });
+    expect(commanderWarnings([plain, legend]).get(plain)).toBe('Can’t be a commander');
+    expect(commanderWarnings([plain, legend]).has(legend)).toBe(false);
+    const extras = [1, 2, 3].map((n) => card({ name: `Legend ${n}`, typeLine: 'Legendary Creature — Elf' }, { commander: true }));
+    expect(commanderWarnings(extras).get(extras[0]!)).toBe('Too many commanders (3)');
+  });
 });

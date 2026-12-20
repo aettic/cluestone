@@ -125,6 +125,31 @@ export async function addCard(
 }
 
 /**
+ * Adds each token to the deck's tokens, one copy, unless the deck has that token already
+ * (the same Oracle card, in any printing). Returns how many were added.
+ */
+export async function addTokens(db: SqlDatabase, deckId: string, tokens: readonly PrintedCard[]): Promise<number> {
+  const revision = await currentRevision(db, deckId);
+  const rows = revision ? await listEntries(db, revision.id) : [];
+  const have = new Set([...(await getCards(db, rows.filter((row) => row.section === 'tokens').map((row) => row.printing_id))).values()].map((card) => card.oracleId));
+  const fresh = tokens.filter((token) => !have.has(token.oracleId));
+  if (fresh.length === 0) return 0;
+  await saveCards(db, fresh);
+  await changeDeckList(
+    db,
+    deckId,
+    fresh.map((token) => ({
+      kind: 'add' as const,
+      printingId: token.id,
+      finish: token.finishes.includes('nonfoil') ? ('nonfoil' as const) : (token.finishes[0] ?? ('nonfoil' as const)),
+      section: 'tokens' as const,
+      commander: false,
+    })),
+  );
+  return fresh.length;
+}
+
+/**
  * Brings imported cards into the deck. Replacing clears the list first;
  * adding puts copies onto matching rows (same printing, finish and place).
  */
