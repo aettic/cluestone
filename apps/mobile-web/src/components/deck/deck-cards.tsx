@@ -9,7 +9,8 @@ import { type CardTurn, CardWithButtons } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
 import { DragBand, useDragSelect } from '@/components/deck/drag-select';
 import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
-import { DropZone, MoveHandle, type Moving, moveCardData } from '@/components/deck/maybeboard';
+import { type DropTarget, DropZone, MoveHandle, type Moving, endCardDrag, moveCardData, startCardDrag } from '@/components/deck/maybeboard';
+import { type MenuPoint, holdOpensMenu, menuTrigger } from '@/components/context-menu';
 
 import type { ListEntry } from '@/data/deck-list';
 import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
@@ -121,9 +122,21 @@ interface ViewProps {
   onSelect: (entry: ListEntry) => void;
   /** A card to point out for a moment, by entry id, as from the Card spotlight. */
   highlighted?: string;
-  /** For the maybeboard: move handles on the cards, categories as drop targets. */
+  /** Cards can be dragged to the deck or a maybeboard category, and categories are drop targets. */
   moving?: Moving;
+  /** Right click or press and hold on a card: show its menu. */
+  onMenu?: (entry: ListEntry, point: MenuPoint) => void;
+  /** The card the pointer is over (web), for the keyboard shortcuts. */
+  onHoverEntry?: (entryId: string | undefined) => void;
 }
+
+/** Where dropping on a group puts cards: the deck for a type group, a category for a maybeboard group. */
+function targetOf(group: Group): DropTarget {
+  return group.category === undefined ? { kind: 'deck' } : { kind: 'category', id: group.category };
+}
+
+/** The elements of cards a drag can pick up, in the deck and the maybeboard. */
+const draggable = (entry: ListEntry) => entry.section === 'main' || entry.section === 'maybeboard';
 
 /** Where drag-select finds each card on the page (web). */
 export const cardElementPrefix = 'deck-card-';
@@ -138,19 +151,28 @@ export const cardNodes = new Map<
  * A tap opens a card, or selects it while choosing cards. Holding Command,
  * Control or Shift while clicking, or a long press, selects too.
  */
-function pressProps(entry: ListEntry, { selecting, onSelect, onOpen }: Pick<ViewProps, 'selecting' | 'onSelect' | 'onOpen'>) {
+function pressProps(
+  entry: ListEntry,
+  moving: Moving | undefined,
+  { selecting, onSelect, onOpen, onMenu }: Pick<ViewProps, 'selecting' | 'onSelect' | 'onOpen' | 'onMenu'>,
+) {
   return {
     nativeID: cardElementPrefix + entry.id,
     ref: (view: unknown) => {
-      if (view) cardNodes.set(entry.id, view as NonNullable<ReturnType<typeof cardNodes.get>>);
-      else cardNodes.delete(entry.id);
+      if (view) {
+        cardNodes.set(entry.id, view as NonNullable<ReturnType<typeof cardNodes.get>>);
+        // Any part of a card can be grabbed and dragged to another section (web); the drop zones take it from there.
+        if (Platform.OS === 'web') (view as unknown as HTMLElement).draggable = !!moving && draggable(entry);
+      } else cardNodes.delete(entry.id);
     },
+    ...(onMenu ? menuTrigger((point) => onMenu(entry, point)) : {}),
     onPress: (event: GestureResponderEvent) => {
       const keys = event.nativeEvent as unknown as { metaKey?: boolean; ctrlKey?: boolean; shiftKey?: boolean };
       if (selecting || keys.metaKey || keys.ctrlKey || keys.shiftKey) onSelect(entry);
       else onOpen(entry);
     },
-    onLongPress: () => onSelect(entry),
+    // A press and hold shows the card's menu on a touch screen (which has Select in it); on the web it still selects.
+    onLongPress: holdOpensMenu && onMenu ? () => onMenu(entry, { x: 0, y: 0 }) : () => onSelect(entry),
   };
 }
 
@@ -247,6 +269,30 @@ export function DeckCards({
     .filter((group, index) => group.entries.length > 0 || groups[index]!.entries.length === 0);
   const cardWidth = cardWidthFor(width);
   const { area, band } = useDragSelect({ prefix: cardElementPrefix, onBegin: onDragBegin, onChange: onDragChange });
+  // Dragging a card (web): it carries the rest of the selection when it's part of it (see Moving.dragIds).
+  const dragIds = props.moving?.dragIds;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !dragIds) return;
+    const root = area.current as unknown as HTMLElement | null;
+    if (!root) return;
+    const start = (event: DragEvent) => {
+      const card = (event.target as HTMLElement).closest<HTMLElement>(`[id^="${cardElementPrefix}"]`);
+      const entry = cards.flatMap((group) => group.entries).find((candidate) => candidate.id === card?.id.slice(cardElementPrefix.length));
+      if (!card || !entry || !draggable(entry)) return;
+      startCardDrag(dragIds(entry));
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', entry.card?.name ?? '');
+        event.dataTransfer.setDragImage(card, 24, 24);
+      }
+    };
+    root.addEventListener('dragstart', start);
+    window.addEventListener('dragend', endCardDrag);
+    return () => {
+      root.removeEventListener('dragstart', start);
+      window.removeEventListener('dragend', endCardDrag);
+    };
+  });
   return (
     <View ref={area} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <DragBand band={band} />
@@ -293,14 +339,18 @@ function handleFor(entry: ListEntry, moving: Moving | undefined, inline?: boolea
   return moving && entry.section === 'maybeboard' ? <MoveHandle entry={entry} moving={moving} inline={inline} /> : null;
 }
 
-function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps['onHover']) {
+function hoverProps(entry: ListEntry, kind: Hovered['kind'], onHover: ViewProps['onHover'], onHoverEntry: ViewProps['onHoverEntry']) {
   if (Platform.OS !== 'web') return {};
   return {
     onHoverIn: (event: unknown) => {
       const rect = hoveredRect(event);
       if (rect) onHover({ image: entry.card?.images[0]?.normal, rect, kind });
+      onHoverEntry?.(entry.id);
     },
-    onHoverOut: () => onHover(undefined),
+    onHoverOut: () => {
+      onHover(undefined);
+      onHoverEntry?.(undefined);
+    },
   };
 }
 
@@ -389,11 +439,11 @@ function Badge({ quantity, beside }: { quantity: number; beside?: boolean }) {
   );
 }
 
-function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, ...press }: ViewProps) {
+function DeckGrid({ groups, cardWidth, onHover, onHoverEntry, selected, highlighted, moving, ...press }: ViewProps) {
   return (
     <View style={styles.gridGroups}>
       {groups.map((group) => (
-        <DropZone key={group.key} category={group.category ?? null} moving={moving}>
+        <DropZone key={group.key} target={targetOf(group)} moving={moving}>
           <GroupHeader group={group} moving={moving} />
           <View style={[styles.grid, { gap: cardGap }]}>
             {group.entries.map((entry) => (
@@ -402,8 +452,8 @@ function DeckGrid({ groups, cardWidth, onHover, selected, highlighted, moving, .
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                    {...pressProps(entry, press)}
-                    {...hoverProps(entry, 'image', onHover)}
+                    {...pressProps(entry, moving, press)}
+                    {...hoverProps(entry, 'image', onHover, onHoverEntry)}
                     {...moveCardData}
                     style={({ pressed }) => pressed && styles.pressed}>
                     <CardImage entry={entry} width={cardWidth} turn={turn} />
@@ -442,7 +492,7 @@ export function listColumns<T extends { entries: readonly unknown[] }>(groups: r
   return stacks;
 }
 
-function DeckList({ groups, width, onHover, selected, highlighted, moving, ...press }: ViewProps & { width: number }) {
+function DeckList({ groups, width, onHover, onHoverEntry, selected, highlighted, moving, ...press }: ViewProps & { width: number }) {
   const colors = usePalette();
   const columnCount = Math.max(1, Math.floor((width + spacing.lg) / (listColumnWidth + spacing.lg)));
   const stacks = listColumns(groups, columnCount);
@@ -454,7 +504,7 @@ function DeckList({ groups, width, onHover, selected, highlighted, moving, ...pr
       {stacks.map((stack, column) => (
         <View key={column} style={styles.listColumn}>
       {stack.map((group) => (
-        <DropZone key={group.key} category={group.category ?? null} moving={moving} style={styles.group}>
+        <DropZone key={group.key} target={targetOf(group)} moving={moving} style={styles.group}>
           <GroupHeader group={group} moving={moving} />
           {group.entries.map((entry) => {
             const warning = warningFor.get(entry.id);
@@ -463,8 +513,8 @@ function DeckList({ groups, width, onHover, selected, highlighted, moving, ...pr
                 key={entry.id}
                 accessibilityRole="button"
                 accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}${warning ? `. ${warning}` : ''}`}
-                {...pressProps(entry, press)}
-                {...hoverProps(entry, 'row', onHover)}
+                {...pressProps(entry, moving, press)}
+                {...hoverProps(entry, 'row', onHover, onHoverEntry)}
                 {...moveCardData}
                 style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
                   styles.row,

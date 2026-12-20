@@ -17,8 +17,8 @@ interface Band {
 /**
  * Click and drag to select (web, with a mouse): a box follows the pointer and
  * every element inside the area whose id starts with `prefix` is selected.
- * A drag can start on a card or between cards; holding Shift, Command or
- * Control adds to the selection instead of replacing it. A short click is
+ * A drag can start between cards, or on a card that can't itself be dragged;
+ * holding Shift, Command or Control starts it on any card and adds to the selection instead of replacing it. A short click is
  * left alone, so it still opens or selects the card under it.
  *
  * @returns a ref for the area, and the box to draw inside it while dragging
@@ -52,9 +52,14 @@ export function useDragSelect({
     const down = (event: PointerEvent) => {
       if (event.button !== 0 || event.pointerType !== 'mouse') return;
       // Text boxes and the maybeboard's move handles (dragged to a category instead) are left alone.
-      if ((event.target as HTMLElement).closest('input, textarea, [data-move-handle]')) return;
+      const target = event.target as HTMLElement;
+      if (target.closest('input, textarea, [data-move-handle]')) return;
+      const additive = event.shiftKey || event.metaKey || event.ctrlKey;
+      // A card that can be dragged to another section is grabbed, not boxed round; start the box between cards
+      // (or on a card with Shift, Command or Control held).
+      if (!additive && target.closest('[draggable="true"]')) return;
       const bounds = root.getBoundingClientRect();
-      start = { x: event.clientX - bounds.left, y: event.clientY - bounds.top, additive: event.shiftKey || event.metaKey || event.ctrlKey };
+      start = { x: event.clientX - bounds.left, y: event.clientY - bounds.top, additive };
       dragging = false;
     };
     const move = (event: PointerEvent) => {

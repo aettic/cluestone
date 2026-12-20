@@ -6,6 +6,7 @@ import {
   createDeck,
   deckNameLimit,
   getCards,
+  deleteDeck,
   listDecks,
   saveCards,
   listGames,
@@ -16,11 +17,12 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
+import { type MenuItem, type MenuPoint, holdOpensMenu, menuTrigger, useMenu } from '@/components/context-menu';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/deck-dialogs';
@@ -55,7 +57,7 @@ export default function DecksScreen() {
   const router = useRouter();
   const profileId = useSelfProfileId();
   const { width: screenWidth } = useWindowDimensions();
-  const { data, error } = useQuery(async () => {
+  const { data, error, reload } = useQuery(async () => {
     if (!profileId) return undefined;
     const decks = await listDecks(db, profileId);
     const cards = await getCards(
@@ -123,6 +125,18 @@ export default function DecksScreen() {
   const wip = matching.filter((deck) => deck.status === 'wip');
   const archived = matching.filter((deck) => deck.status === 'archived');
   const columns = Math.max(1, Math.floor((width + tileGap) / (minTileWidth + tileGap)));
+  const { open: showMenu, element: menuElement } = useMenu();
+  const [deleting, setDeleting] = useState<DeckSummary>();
+  const setStatus = (deck: DeckSummary, status: DeckStatus) => void updateDeck(db, deck.id, { status }).then(reload);
+  /** Right click or press and hold on a deck tile. */
+  const openDeckMenu = (deck: DeckSummary, point: MenuPoint) => {
+    const items: MenuItem[] = [];
+    if (deck.status !== 'ready') items.push({ label: 'Move to Ready', Icon: CircleCheck, onPress: () => setStatus(deck, 'ready') });
+    if (deck.status !== 'wip') items.push({ label: 'Move to Work in progress', Icon: Wrench, onPress: () => setStatus(deck, 'wip') });
+    if (deck.status !== 'archived') items.push({ label: 'Archive', Icon: Archive, onPress: () => setStatus(deck, 'archived') });
+    items.push({ label: 'Delete', Icon: Trash2, destructive: true, separated: true, onPress: () => setDeleting(deck) });
+    showMenu({ title: deck.name, point, items });
+  };
   const tile = (deck: DeckSummary) => (
     <DeckTile
       key={deck.id}
@@ -131,6 +145,7 @@ export default function DecksScreen() {
       selectedTags={selectedTags}
       onTag={(chosen) => setSelectedTags(toggled(selectedTags, chosen))}
       onPress={() => open(deck.id)}
+      onMenu={(point) => openDeckMenu(deck, point)}
     />
   );
 
@@ -182,6 +197,25 @@ export default function DecksScreen() {
             </Disclosure>
           )}
         </View>
+      )}
+      {menuElement}
+      {deleting && (
+        <Dialog title={`Delete ${deleting.name}?`} onClose={() => setDeleting(undefined)}>
+          <DialogText>This removes the deck, its card list and all its revisions from this device. It can’t be undone.</DialogText>
+          <DialogText muted>To keep it out of the way instead, archive it.</DialogText>
+          <DialogActions>
+            <DialogButton label="Cancel" onPress={() => setDeleting(undefined)} />
+            <DialogButton
+              label="Delete"
+              kind="warning"
+              onPress={() => {
+                const deck = deleting;
+                setDeleting(undefined);
+                void deleteDeck(db, deck.id).then(reload);
+              }}
+            />
+          </DialogActions>
+        </Dialog>
       )}
       {creating && profileId && (
         <NewDeckDialog
@@ -626,12 +660,15 @@ function DeckTile({
   selectedTags,
   onTag,
   onPress,
+  onMenu,
 }: {
   deck: DeckSummary;
   art?: string;
   selectedTags: string[];
   onTag: (tag: string) => void;
   onPress: () => void;
+  /** Right click or press and hold: show the tile's menu at this point. */
+  onMenu: (point: { x: number; y: number }) => void;
 }) {
   const colors = usePalette();
   const StatusIcon = statusIcons[deck.status as keyof typeof statusIcons] ?? Wrench;
@@ -651,6 +688,8 @@ function DeckTile({
         accessibilityRole="button"
         accessibilityLabel={`Open ${deck.name}`}
         onPress={onPress}
+        onLongPress={holdOpensMenu ? () => onMenu({ x: 0, y: 0 }) : undefined}
+        {...menuTrigger(onMenu)}
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: 'rgba(255,255,255,0.04)' }]}
