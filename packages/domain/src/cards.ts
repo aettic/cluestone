@@ -112,7 +112,7 @@ export interface PrintedCard {
 export function canBeCommander(card: Pick<PrintedCard, 'typeLine' | 'oracleText'>): boolean {
   const front = card.typeLine?.split('//')[0] ?? '';
   return (
-    (/\bLegendary\b/.test(front) && /\bCreature\b/.test(front)) ||
+    (/\bLegendary\b/.test(front) && /\b(?:Creature|Vehicle|Spacecraft)\b/.test(front)) ||
     isBackground(card) ||
     /can be your commander/i.test(card.oracleText ?? '')
   );
