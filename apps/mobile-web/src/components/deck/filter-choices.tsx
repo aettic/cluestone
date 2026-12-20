@@ -80,6 +80,10 @@ export function statusChoices(
   ];
 }
 
+/** The filter for cards with no status yet. Only in the filters (sidebar and Filter), never offered as a status to set. */
+export const uncategorizedId = '__uncategorized';
+export const uncategorizedStatus: StatusChoice = { id: uncategorizedId, label: 'Uncategorized', color: '#6b7280', icon: 'tag', ink: '#fff' };
+
 /**
  * `statusChoices` with your custom statuses' colors and icons. With
  * `includeAll`, every custom status you've made is offered, used or not.

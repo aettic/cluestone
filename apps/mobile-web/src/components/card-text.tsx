@@ -1,5 +1,6 @@
 import { type CardRulesFace, parseCardRules, splitRulesLine } from '@cluestone/domain';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgUri, SvgXml } from 'react-native-svg';
 
 import { artistNib, cardSymbols } from '@/components/card-symbol-data';
@@ -93,15 +94,43 @@ export function CardRules({ name, oracleText }: { name: string; oracleText?: str
   );
 }
 
-/** The pen nib and the artist's name, as printed at the bottom of a card. */
-export function ArtistCredit({ artist }: { artist?: string }) {
+/**
+ * The credit Scryfall's guidelines ask for wherever its art crop shows: the
+ * artist and the image's source. Scryfall's card data has no copyright
+ * string (only the artist), so the notice is Wizards' general one.
+ */
+export function copyrightLine(artist: string): string {
+  return `Illustrated by ${artist}\n™ & © Wizards of the Coast\nCard image from Scryfall`;
+}
+
+/**
+ * The pen nib and the artist's name, as printed at the bottom of a card.
+ * Hovering it (web, iPad with a pointer) or tapping it shows the copyright
+ * credit above it. `align` is the side the credit sits on, so the bubble
+ * grows away from that edge.
+ */
+export function ArtistCredit({ artist, align = 'left' }: { artist?: string; align?: 'left' | 'right' }) {
   const colors = usePalette();
+  const [shown, setShown] = useState(false);
   if (!artist) return null;
   return (
-    <View style={styles.artist} accessible accessibilityLabel={`Illustrated by ${artist}`}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={copyrightLine(artist)}
+      onHoverIn={() => setShown(true)}
+      onHoverOut={() => setShown(false)}
+      onPress={() => setShown(!shown)}
+      style={[styles.artist, align === 'right' && styles.artistRight]}>
       <SvgXml xml={artistNib} width={18} height={18} color={colors.textMuted} />
       <Text style={[styles.artistName, { color: colors.textMuted }]}>{artist}</Text>
-    </View>
+      {shown && (
+        <View
+          pointerEvents="none"
+          style={[styles.credit, align === 'right' ? styles.creditRight : styles.creditLeft, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+          <Text style={[styles.creditText, { color: colors.text }]}>{copyrightLine(artist)}</Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -135,6 +164,25 @@ const styles = StyleSheet.create({
   rules: { fontSize: 16, lineHeight: 24 },
   reminder: { fontStyle: 'italic' },
   stats: { fontSize: 17, fontWeight: '700', alignSelf: 'flex-end' },
-  artist: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  artist: { flexDirection: 'row', alignItems: 'center', gap: 6, zIndex: 10 },
+  artistRight: { alignSelf: 'flex-end' },
+  credit: {
+    position: 'absolute',
+    bottom: '100%',
+    marginBottom: 6,
+    width: 260,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowColor: '#000',
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 6,
+  },
+  creditLeft: { left: 0 },
+  creditRight: { right: 0 },
+  creditText: { fontSize: 13, lineHeight: 18 },
   artistName: { fontSize: 15 },
 });

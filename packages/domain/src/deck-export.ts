@@ -62,8 +62,9 @@ function group(card: ExportCard, sort: ExportSort): { label: string; order: numb
 
 /**
  * The deck as text: commanders first, then the deck grouped by `sort`, then the
- * maybeboard and tokens, with a header line per group when `headers` is on.
- * Headers use names parseDeckList understands, so the text imports back.
+ * maybeboard and tokens, with a Markdown heading per group when `headers` is on
+ * ("## Deck", and "### Artifact" for a group within it). The headings use names
+ * parseDeckList understands, so the text imports back.
  */
 export function exportDeckText(
   cards: readonly ExportCard[],
@@ -79,13 +80,14 @@ export function exportDeckText(
     if (options.headers && label !== current) {
       if (current !== undefined) lines.push('');
       if (sections.includes(label)) {
-        lines.push(label);
+        lines.push(`## ${label}`);
         section = label;
       } else {
-        // Type and mana value groups are comments under a Deck header, so the text reads back into the deck.
-        if (section !== 'Deck') lines.push('Deck');
+        // Type, mana value and name groups are subheadings under Deck. parseDeckList reads an unknown
+        // "###" line as a comment, so the text still reads back into the deck.
+        if (section !== 'Deck') lines.push('## Deck');
         section = 'Deck';
-        lines.push(`// ${label}`);
+        lines.push(`### ${label}`);
       }
       current = label;
     }

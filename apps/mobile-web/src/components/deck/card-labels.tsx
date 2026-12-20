@@ -1,10 +1,11 @@
 import type { CardAnnotation } from '@cluestone/db';
 import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } from '@cluestone/domain';
+import { Plus } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
-import { DialogButton, DialogText } from '@/components/dialog';
+import { DialogText } from '@/components/dialog';
 import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { radius } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -159,7 +160,21 @@ export function AddLabel({ placeholder, onAdd }: { placeholder: string; onAdd: (
           },
         ]}
       />
-      <DialogButton label="Add" disabled={!text.trim()} onPress={submit} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${placeholder.toLowerCase()}`}
+        accessibilityState={{ disabled: !text.trim() }}
+        disabled={!text.trim()}
+        onPress={submit}
+        style={({ pressed }) => [
+          styles.addButton,
+          { backgroundColor: colors.surfaceRaised, borderColor: colors.border },
+          pressed && styles.pressed,
+          !text.trim() && styles.disabled,
+        ]}>
+        <Plus size={18} color={colors.text} />
+        <Text style={[styles.addText, { color: colors.text }]}>Add</Text>
+      </Pressable>
     </View>
   );
 }
@@ -203,15 +218,31 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   chipText: { fontSize: 14, fontWeight: '600' },
-  addRow: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  // The text box and Add button are each the size and shape of a status (half the row, 44 high), a little apart from the statuses.
+  addRow: { flexDirection: 'row', gap: 8, marginTop: 3 },
   input: {
     flex: 1,
+    minWidth: 0,
+    height: 44,
     fontSize: 15,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  addButton: {
+    flex: 1,
+    minWidth: 0,
+    height: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: radius.sm,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  addText: { fontSize: 15, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
+  disabled: { opacity: 0.4 },
   counts: { gap: 4 },
   countRow: { flexDirection: 'row', justifyContent: 'space-between' },
   countLabel: { fontSize: 14 },

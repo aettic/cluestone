@@ -62,7 +62,7 @@ export function GameRecordDialog({
       {yours.map((seat) => (
         <TextField
           key={seat.seat}
-          label={yours.length > 1 ? `Your notes (${seatTitle(seat, seat.seat)})` : 'Your notes'}
+          label={yours.length > 1 ? `Notes (${seatTitle(seat, seat.seat)})` : 'Notes'}
           placeholder={journalPrompt}
           multiline
           numberOfLines={4}

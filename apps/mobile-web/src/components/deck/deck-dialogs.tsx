@@ -3,6 +3,7 @@ import {
   type CardRoleIndex,
   type DeckCard,
   type Pip,
+  type PrintedCard,
   manaBucket,
   matchesCostFilter,
   maxCurveBucket,
@@ -17,10 +18,11 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { ArtistCredit } from '@/components/card-text';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { PipButton, RoleButton, StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
+import { PipButton, RoleButton, StatusButton, uncategorizedId, uncategorizedStatus, useStatusChoices } from '@/components/deck/filter-choices';
 import type { ListEntry } from '@/data/deck-list';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -65,18 +67,19 @@ export function DeckSettingsDialog({
   const db = useDatabase();
   const [choosingArt, setChoosingArt] = useState(false);
   // The art chosen for the tile, if any; without one the tile uses the first commander's.
-  const [chosenArt, setChosenArt] = useState<string>();
+  const [chosenArt, setChosenArt] = useState<PrintedCard>();
   useEffect(() => {
     let cancelled = false;
     if (!deck.artwork) return;
     getCards(db, [deck.artwork]).then((cards) => {
-      if (!cancelled) setChosenArt(cards.get(deck.artwork!)?.artCrop);
+      if (!cancelled) setChosenArt(cards.get(deck.artwork!));
     });
     return () => {
       cancelled = true;
     };
   }, [db, deck.artwork]);
-  const bannerArt = deck.artwork ? chosenArt : commanders[0]?.card?.artCrop;
+  const artCard = deck.artwork ? chosenArt : (commanders[0]?.card ?? undefined);
+  const bannerArt = artCard?.artCrop;
   const done = async () => {
     try {
       const changes: DeckChanges = {};
@@ -127,20 +130,26 @@ export function DeckSettingsDialog({
           onClose={() => setChoosingArt(false)}
         />
       )}
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        Deck artwork
+      </Text>
+      <View style={styles.artRow}>
+        {bannerArt ? (
+          <Image source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
+        )}
+        <View style={styles.artInfo}>
+          <Text numberOfLines={1} style={[styles.artName, { color: colors.text }]}>
+            {artCard?.name ?? 'No artwork yet'}
+          </Text>
+          <ArtistCredit artist={artCard?.artist} />
+        </View>
+        <DialogButton fit label="Browse art" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
+      </View>
       <DialogText muted>Status</DialogText>
       <DeckStatusMenu status={deck.status} onChange={(status) => onChange({ status })} />
-      <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
-      <DialogActions>
-        {[1, 2, 3, 4, 5].map((level) => (
-          <DialogButton
-            key={level}
-            label={String(level)}
-            selected={deck.bracket_level === level}
-            onPress={() => onChange({ bracketLevel: level })}
-          />
-        ))}
-        <DialogButton label="Not set" selected={deck.bracket_level === null} onPress={() => onChange({ bracketLevel: null })} />
-      </DialogActions>
+      <BracketPicker value={deck.bracket_level} onChange={(bracketLevel) => onChange({ bracketLevel })} />
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <DialogText>Theorycrafted</DialogText>
@@ -220,7 +229,11 @@ export function matchesFilter(card: DeckCard, filter: CardFilter, roleIndex?: Ca
     if (!filter.roles.some((role) => roles.has(role))) return false;
   }
   if (filter.statuses.length > 0) {
-    const statuses = new Set([...(card.statuses ?? []), ...(card.card.gameChanger ? ['game-changer'] : [])]);
+    const statuses = new Set([
+      ...(card.statuses ?? []),
+      ...(card.card.gameChanger ? ['game-changer'] : []),
+      ...((card.statuses ?? []).length === 0 ? [uncategorizedId] : []),
+    ]);
     if (!filter.statuses.some((status) => statuses.has(status))) return false;
   }
   return true;
@@ -243,7 +256,7 @@ export function FilterDialog({
 }) {
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onChange(toggleFilter(filter, kind, value));
   const choices = useStatusChoices();
-  const statuses = choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]);
+  const statuses = [...choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]), uncategorizedStatus];
   const roles = [...roleDefinitions(cards)].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <Dialog title="Filter cards" onClose={onClose}>
@@ -333,6 +346,10 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
+  artRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, zIndex: 5 },
+  artThumb: { width: 112, height: 66, borderRadius: radius.sm },
+  artInfo: { flex: 1, minWidth: 0, gap: 4 },
+  artName: { fontSize: 16, fontWeight: '600' },
   sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: spacing.sm },
   bannerPress: { flex: 1 },
   bannerImage: { width: '100%', height: '100%' },
@@ -402,8 +419,31 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
 
 const statusIcons = { ready: CircleCheckBig, wip: Hammer, archived: Archive } as const;
 
-/** The deck's status as a drop-down: the current one shows, and the list opens below it. */
-function DeckStatusMenu({ status, onChange }: { status: DeckRow['status']; onChange: (status: DeckRow['status']) => void }) {
+/** The deck's bracket, 1 to 5, or Not set. */
+export function BracketPicker({ value, onChange }: { value: number | null; onChange: (level: number | null) => void }) {
+  return (
+    <>
+      <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
+      <DialogActions>
+        {[1, 2, 3, 4, 5].map((level) => (
+          <DialogButton key={level} label={String(level)} selected={value === level} onPress={() => onChange(level)} />
+        ))}
+        <DialogButton label="Not set" selected={value === null} onPress={() => onChange(null)} />
+      </DialogActions>
+    </>
+  );
+}
+
+/** The deck's status as a drop-down: the current one shows, and the list opens below it. `exclude` leaves options out (New deck has no Archived). */
+export function DeckStatusMenu({
+  status,
+  onChange,
+  exclude = [],
+}: {
+  status: DeckRow['status'];
+  onChange: (status: DeckRow['status']) => void;
+  exclude?: readonly DeckRow['status'][];
+}) {
   const colors = usePalette();
   const [open, setOpen] = useState(false);
   const current = deckStatuses.find((option) => option.id === status) ?? deckStatuses[0];
@@ -426,7 +466,7 @@ function DeckStatusMenu({ status, onChange }: { status: DeckRow['status']; onCha
       </Pressable>
       {open && (
         <View style={[styles.menuList, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {deckStatuses.map((option) => {
+          {deckStatuses.filter((option) => !exclude.includes(option.id)).map((option) => {
             const OptionIcon = statusIcons[option.id];
             const selected = option.id === status;
             return (

@@ -25,7 +25,6 @@ import {
   ListFilter,
   Plus,
   SquareDashedMousePointer,
-  SquareStack,
   Wrench,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -47,6 +46,7 @@ import {
   cardNodes,
   cardWidthFor,
   groupEntries,
+  tokenGroups,
   highlightTiming,
   toDeckCard,
 } from '@/components/deck/deck-cards';
@@ -60,7 +60,7 @@ import {
   noFilter,
 } from '@/components/deck/deck-dialogs';
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
-import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
+import { CategoryDialog, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
@@ -78,8 +78,8 @@ import { usePalette } from '@/theme/use-palette';
 
 type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'remove';
 
-const viewIcons = { grid: LayoutGrid, stacks: SquareStack, list: List };
-const viewSymbols = { grid: 'square.grid.2x2', stacks: 'rectangle.stack', list: 'list.bullet' } as const;
+const viewIcons = { grid: LayoutGrid, list: List };
+const viewSymbols = { grid: 'square.grid.2x2', list: 'list.bullet' } as const;
 const statusIcons = { ready: CircleCheck, wip: Wrench, archived: Archive };
 const statusLabels = {
   ready: 'Ready',
@@ -89,7 +89,7 @@ const statusLabels = {
 
 /**
  * A deck's page, laid out like the plugin's: the toolbar carries Add card,
- * Filter, the views (Grid, Stacks, List) and More (Deck settings, Log game,
+ * Filter, the views (Grid, List) and More (Deck settings, Log game,
  * Import, Export). The cards fill the page as big images, grouped by type;
  * the sidebar shows the commanders and the deck stats (on a phone, the
  * commanders come first and the stats last). Tap a card to change it; hold
@@ -186,6 +186,8 @@ export default function DeckScreen() {
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
   const categories = useMemo(() => data?.categories ?? [], [data]);
   const maybeboard = useMemo(() => maybeboardGroups(entries, categories), [entries, categories]);
+  const tokens = useMemo(() => tokenGroups(mainShown), [mainShown]);
+  const tokenCount = tokens.reduce((total, group) => total + group.entries.reduce((sum, entry) => sum + entry.quantity, 0), 0);
   const maybeboardCount = maybeboard.reduce((total, group) => total + group.entries.reduce((sum, entry) => sum + entry.quantity, 0), 0);
   /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
   const [moveTargets, setMoveTargets] = useState<string[]>();
@@ -207,14 +209,16 @@ export default function DeckScreen() {
     : undefined;
   // The order card view steps through. The deck: the commander(s), then the cards as listed (with any
   // filters), round again to the commander, so the commander is the anchor between the end and the
-  // start. The maybeboard's cards go round among themselves, in their categories' order.
+  // start. The maybeboard's cards go round among themselves, in their categories' order, as do the tokens.
   const cardOrder =
     opened?.section === 'maybeboard'
       ? maybeboard.flatMap((group) => group.entries)
-      : [
-          ...[...commanders].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)),
-          ...groupEntries(mainShown).flatMap((group) => group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'))),
-        ];
+      : opened?.section === 'tokens'
+        ? tokens.flatMap((group) => group.entries)
+        : [
+            ...[...commanders].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)),
+            ...groupEntries(mainShown).flatMap((group) => group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'))),
+          ];
   const stepCard = (delta: 1 | -1) => {
     if (!opened || cardOrder.length < 2) return;
     const index = cardOrder.findIndex((entry) => entry.id === opened.id);
@@ -506,13 +510,18 @@ export default function DeckScreen() {
                 {entries.length > 0 && (
                   <MaybeboardSection
                     count={maybeboardCount}
-                    onAdd={() => router.push(`/decks/${id}/add`)}
+                    onAdd={() => router.push(`/decks/${id}/add?to=maybeboard`)}
                     onAddCategory={async (name) => {
                       await addMaybeboardCategory(db, id, name, randomUUID);
                       reload();
                     }}>
                     <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
                   </MaybeboardSection>
+                )}
+                {entries.length > 0 && (
+                  <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)}>
+                    {tokens.length > 0 && <DeckCards view={view} groups={tokens} {...cardProps} />}
+                  </TokensSection>
                 )}
                 {!wide && !beside && !isNativeChrome && deckStats}
               </View>
@@ -717,7 +726,7 @@ export default function DeckScreen() {
           onClose={close}
         />
       )}
-      {deck && editing === 'export' && <ExportDialog entries={entries} onClose={close} />}
+      {deck && editing === 'export' && <ExportDialog deckName={deck.name} entries={entries} onClose={close} />}
       {deck && editing === 'delete' && (
         <Dialog title={`Delete ${deck.name}?`} onClose={close}>
           <DialogText>This removes the deck, its card list and all its revisions from this device. It can’t be undone.</DialogText>

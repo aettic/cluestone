@@ -210,7 +210,7 @@ export function CardDialog({
         {card?.oracleText && (
           <Section title="Card text">
             <CardRules name={card.name} oracleText={card.oracleText} />
-            <ArtistCredit artist={card.artist} />
+            <ArtistCredit artist={card.artist} align="right" />
           </Section>
         )}
 
@@ -534,7 +534,8 @@ function PrintingPicker({
 const styles = StyleSheet.create({
   layout: { gap: spacing.lg },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
-  imageColumn: { gap: spacing.md, alignItems: 'center' },
+  // Close under the card, so the name and printing line below still fit on an iPhone Duo.
+  imageColumn: { gap: spacing.sm, alignItems: 'center' },
   stepRow: { flexDirection: 'row', gap: spacing.md, justifyContent: 'center' },
   // On the web the card stays in view while the details scroll past it.
   imageColumnWide: { width: '40%', ...(Platform.OS === 'web' ? { position: 'sticky' as 'relative', top: 0 } : {}) },

@@ -65,16 +65,18 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
   // Now that you're seated, the result is yours.
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
-  await page.getByLabel('Your notes').fill('Seat 3 drew every card.');
+  await page.getByRole('textbox', { name: 'Notes' }).fill('Seat 3 drew every card.');
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Game over' })).toBeHidden();
   // In-app navigation, as a person would: a reload could cut off the notes' save.
   await page.getByRole('tab', { name: 'Games', exact: true }).click();
   await page.getByRole('button', { name: /Seat 3 won$/ }).click();
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
-  // Saved notes show as text (with any card names linked); tapping them edits.
-  await expect(page.getByRole('button', { name: 'Edit your notes' })).toHaveText('Seat 3 drew every card.');
-  await expect(page.getByText('Replay')).toBeVisible();
+  // The seat grid steps through the tracked turns; tapping your seat opens its notes,
+  // which show as text (with any card names linked) and tapping them edits.
+  await expect(page.getByText(/^End of game/)).toBeVisible();
+  await page.getByRole('button', { name: /^You.*Open notes$/ }).click();
+  await expect(page.getByRole('button', { name: 'Edit notes' })).toHaveText('Seat 3 drew every card.');
 });
 
 test('logs a game played without the tracker', async ({ page }) => {
@@ -196,7 +198,8 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
 
   // New maybeboard cards start uncategorized.
   await expect(page.getByRole('button', { name: 'Maybeboard, 2 cards' })).toBeVisible();
-  await expect(page.getByText('Uncategorized')).toBeVisible();
+  // (The sidebar's Uncategorized status filter is a button; the category heading is plain text.)
+  await expect(page.getByText('Uncategorized', { exact: true }).first()).toBeVisible();
   for (const name of ['Rituals', 'Win conditions']) {
     await page.getByLabel('Category name').fill(name);
     await page.getByRole('button', { name: 'Add category' }).click();
