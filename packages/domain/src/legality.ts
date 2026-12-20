@@ -2,7 +2,7 @@
  * Commander legality and copy-limit warnings, following docs/stats.md.
  * Ported from the plugin's commander-legality.ts. Warnings never block anything.
  */
-import type { CardInfo, DeckCard } from './cards';
+import { type CardInfo, type DeckCard, canBeCommander } from './cards';
 
 const writtenLimits = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
@@ -25,7 +25,9 @@ export function copyLimit(card: CardInfo): number {
 }
 
 /**
- * Warnings for cards that are banned, not legal in Commander, or over their copy limit.
+ * Warnings for cards that aren't explicitly legal in Commander (banned, not legal, restricted), are
+ * over their copy limit, or are a wrong commander (not one that can lead a deck, or more than two).
+ * A card being a Game Changer is not a warning. Unknown legality (not loaded yet) isn't either.
  * Copies are grouped by Oracle ID (falling back to name), so different printings count together.
  * Only the main section is checked; maybeboard and tokens are ignored.
  */
@@ -42,12 +44,18 @@ export function commanderWarnings<T extends DeckCard>(cards: readonly T[]): Map<
     quantities.set(id, (quantities.get(id) ?? 0) + quantity);
     limits.set(id, Math.max(limits.get(id) ?? 1, copyLimit(card)));
   }
+  const commanderCount = entries.filter((entry) => entry.commander).length;
   const warnings = new Map<T, string>();
   for (const entry of entries) {
     const { card } = entry;
     const reasons: string[] = [];
     if (card.commanderLegality === 'banned') reasons.push('Banned in Commander');
     if (card.commanderLegality === 'not_legal') reasons.push('Not legal in Commander');
+    if (card.commanderLegality === 'restricted') reasons.push('Restricted in Commander');
+    if (entry.commander) {
+      if (commanderCount > 2) reasons.push(`Too many commanders (${commanderCount})`);
+      if (card.typeLine && !canBeCommander(card)) reasons.push('Can’t be a commander');
+    }
     const id = key(card);
     const quantity = quantities.get(id) ?? 0;
     const limit = limits.get(id) ?? 1;

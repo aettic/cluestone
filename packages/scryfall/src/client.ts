@@ -52,6 +52,7 @@ export interface ScryfallCard extends Face {
   finishes?: string[];
   promo_types?: string[];
   card_faces?: Face[];
+  all_parts?: { id: string; component: string }[];
 }
 
 interface ScryfallList {
@@ -226,7 +227,53 @@ export class Scryfall {
   async collection(
     identifiers: readonly ({ id: string } | { set: string; collector_number: string } | { name: string; set?: string })[],
   ): Promise<{ cards: PrintedCard[]; notFound: unknown[] }> {
-    const cards: PrintedCard[] = [];
+    const { cards, notFound } = await this.rawCollection(identifiers);
+    return { cards: cards.map(toPrintedCard), notFound };
+  }
+
+  /**
+   * The tokens, emblems and game aids (Monarch, Initiative, Clue, ...) that Scryfall links to these
+   * printings through all_parts. One of each, however many cards make it, in the order first met; for
+   * each, the printing from the same set as the card that makes it when there is one (else the linked
+   * one). Tokens that need a search to find that printing cost a request each, so it is skipped for
+   * ones already in the set.
+   */
+  async relatedTokens(printingIds: readonly string[], { hideUniversesBeyond = false }: Pick<SearchOptions, 'hideUniversesBeyond'> = {}): Promise<PrintedCard[]> {
+    const sources = (await this.rawCollection([...new Set(printingIds)].map((id) => ({ id })))).cards;
+    const linked = (card: ScryfallCard) =>
+      (card.all_parts ?? []).filter((part) => part.component === 'token' && part.id !== card.id).map((part) => part.id);
+    const tokens = new Map(
+      (await this.rawCollection([...new Set(sources.flatMap(linked))].map((id) => ({ id })))).cards.map((card) => [card.id, toPrintedCard(card)]),
+    );
+    const found = new Map<string, PrintedCard>();
+    const searched = new Map<string, PrintedCard | undefined>();
+    for (const source of sources) {
+      for (const id of linked(source)) {
+        const token = tokens.get(id);
+        if (!token || !token.images.length) continue;
+        const key = token.oracleId;
+        const inSet = (card: PrintedCard) => card.set === source.set || card.set === `t${source.set}`;
+        if (found.has(key) && inSet(found.get(key)!)) continue;
+        let chosen = token;
+        if (!inSet(token) && /^[a-z0-9]+$/i.test(source.set)) {
+          const lookup = `${key}|${source.set}`;
+          if (!searched.has(lookup)) {
+            const page = await this.searchTokens(`oracleid:${key} (set:${source.set} or set:t${source.set})`, { hideUniversesBeyond });
+            searched.set(lookup, page.cards.find((card) => card.oracleId === key && card.images.length > 0));
+          }
+          chosen = searched.get(lookup) ?? token;
+        }
+        // The first copy found stays unless a later source's own set has a printing.
+        if (!found.has(key) || inSet(chosen)) found.set(key, chosen);
+      }
+    }
+    return [...found.values()];
+  }
+
+  private async rawCollection(
+    identifiers: readonly ({ id: string } | { set: string; collector_number: string } | { name: string; set?: string })[],
+  ): Promise<{ cards: ScryfallCard[]; notFound: unknown[] }> {
+    const cards: ScryfallCard[] = [];
     const notFound: unknown[] = [];
     for (let start = 0; start < identifiers.length; start += 75) {
       const response = await this.request(`${api}/cards/collection`, {
@@ -236,7 +283,7 @@ export class Scryfall {
       });
       if (response.status !== 200) throw new ScryfallError(`Scryfall returned HTTP ${response.status}.`);
       const result = (await response.json()) as { data: ScryfallCard[]; not_found?: unknown[] };
-      cards.push(...result.data.map(toPrintedCard));
+      cards.push(...result.data);
       notFound.push(...(result.not_found ?? []));
     }
     return { cards, notFound };

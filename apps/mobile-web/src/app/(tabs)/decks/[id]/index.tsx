@@ -40,6 +40,7 @@ import { CardLabels } from '@/components/deck/card-labels';
 import { useCardPreview } from '@/components/deck/card-preview';
 import {
   type CardView,
+  CardProblems,
   DeckCards,
   cardElementPrefix,
   cardViews,
@@ -71,7 +72,9 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
 import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
-import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
+import { describeError } from '@/components/error-details';
+import { scryfall } from '@/data/scryfall';
+import { type ListEntry, addTokens, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -272,6 +275,29 @@ export default function DeckScreen() {
     );
     reload();
   };
+  const [identifying, setIdentifying] = useState(false);
+  const [identified, setIdentified] = useState<string>();
+  // Finds the tokens and game aids the deck's cards make (Scryfall's linked parts) and adds one of each that isn't here yet.
+  const identifyTokens = async () => {
+    setIdentifying(true);
+    try {
+      const sources = [...new Set(entries.filter((entry) => entry.section !== 'tokens').map((entry) => entry.printing_id))];
+      const found = await scryfall.relatedTokens(sources);
+      const added = await addTokens(db, id, found);
+      if (added > 0) reload();
+      setIdentified(
+        added > 0
+          ? `Added ${added} ${added === 1 ? 'token' : 'tokens'}.`
+          : found.length > 0
+            ? 'The deck already has every token its cards make.'
+            : 'Scryfall lists no tokens for these cards.',
+      );
+    } catch (reason) {
+      setIdentified(describeError(reason));
+    } finally {
+      setIdentifying(false);
+    }
+  };
   const moving: Moving = {
     onChoose: (entry) => setMoveTargets(moving.dragIds(entry)),
     onDrop: (entryIds, category) => void moveCards(entryIds, category),
@@ -408,6 +434,7 @@ export default function DeckScreen() {
   );
 
   return (
+    <CardProblems.Provider value={warnings}>
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
         <ScrollView
@@ -518,7 +545,7 @@ export default function DeckScreen() {
                   </MaybeboardSection>
                 )}
                 {entries.length > 0 && (
-                  <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)}>
+                  <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)} onIdentify={() => void identifyTokens()} identifying={identifying}>
                     {tokens.length > 0 && <DeckCards view={view} groups={tokens} {...cardProps} />}
                   </TokensSection>
                 )}
@@ -707,6 +734,14 @@ export default function DeckScreen() {
           onClose={close}
         />
       )}
+      {identified !== undefined && (
+        <Dialog title="Identify tokens" onClose={() => setIdentified(undefined)}>
+          <DialogText>{identified}</DialogText>
+          <DialogActions>
+            <DialogButton label="OK" kind="primary" onPress={() => setIdentified(undefined)} />
+          </DialogActions>
+        </Dialog>
+      )}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
         <DeckSettingsDialog
@@ -745,6 +780,7 @@ export default function DeckScreen() {
         </Dialog>
       )}
     </PageSafeArea>
+    </CardProblems.Provider>
   );
 }
 
