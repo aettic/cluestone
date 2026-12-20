@@ -198,12 +198,13 @@ function topDeck(games: readonly GameSummary[]) {
 
 const styles = StyleSheet.create({
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  recordSide: { gap: spacing.sm, flexGrow: 1 },
+  // The record keeps its size and the Top deck box gives way, so they share one line until there's really no room.
+  recordSide: { gap: spacing.sm, flexGrow: 1, flexShrink: 0 },
   centered: { alignItems: 'center' },
   recordCentered: { justifyContent: 'center' },
   topDeckCentered: { width: '100%', justifyContent: 'center' },
   topTextCentered: { flex: 0, flexShrink: 1 },
-  record: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xl, rowGap: spacing.sm },
+  record: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
   stat: { alignItems: 'center', minWidth: 56 },
   statIcon: { height: 26, justifyContent: 'center' },
   count: { fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
@@ -212,7 +213,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    width: 300,
+    flexGrow: 0,
+    flexShrink: 1,
+    flexBasis: 300,
+    minWidth: 220,
     maxWidth: '100%',
     padding: spacing.sm,
     borderRadius: radius.md,

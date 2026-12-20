@@ -3,6 +3,7 @@ import {
   type CardRoleIndex,
   type DeckCard,
   type Pip,
+  type PrintedCard,
   manaBucket,
   matchesCostFilter,
   maxCurveBucket,
@@ -17,6 +18,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { ArtistCredit } from '@/components/card-text';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -65,18 +67,19 @@ export function DeckSettingsDialog({
   const db = useDatabase();
   const [choosingArt, setChoosingArt] = useState(false);
   // The art chosen for the tile, if any; without one the tile uses the first commander's.
-  const [chosenArt, setChosenArt] = useState<string>();
+  const [chosenArt, setChosenArt] = useState<PrintedCard>();
   useEffect(() => {
     let cancelled = false;
     if (!deck.artwork) return;
     getCards(db, [deck.artwork]).then((cards) => {
-      if (!cancelled) setChosenArt(cards.get(deck.artwork!)?.artCrop);
+      if (!cancelled) setChosenArt(cards.get(deck.artwork!));
     });
     return () => {
       cancelled = true;
     };
   }, [db, deck.artwork]);
-  const bannerArt = deck.artwork ? chosenArt : commanders[0]?.card?.artCrop;
+  const artCard = deck.artwork ? chosenArt : (commanders[0]?.card ?? undefined);
+  const bannerArt = artCard?.artCrop;
   const done = async () => {
     try {
       const changes: DeckChanges = {};
@@ -127,6 +130,23 @@ export function DeckSettingsDialog({
           onClose={() => setChoosingArt(false)}
         />
       )}
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        Deck artwork
+      </Text>
+      <View style={styles.artRow}>
+        {bannerArt ? (
+          <Image source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        ) : (
+          <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
+        )}
+        <View style={styles.artInfo}>
+          <Text numberOfLines={1} style={[styles.artName, { color: colors.text }]}>
+            {artCard?.name ?? 'No artwork yet'}
+          </Text>
+          <ArtistCredit artist={artCard?.artist} />
+        </View>
+        <DialogButton fit label="Browse art" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
+      </View>
       <DialogText muted>Status</DialogText>
       <DeckStatusMenu status={deck.status} onChange={(status) => onChange({ status })} />
       <BracketPicker value={deck.bracket_level} onChange={(bracketLevel) => onChange({ bracketLevel })} />
@@ -326,6 +346,10 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
+  artRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, zIndex: 5 },
+  artThumb: { width: 112, height: 66, borderRadius: radius.sm },
+  artInfo: { flex: 1, minWidth: 0, gap: 4 },
+  artName: { fontSize: 16, fontWeight: '600' },
   sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: spacing.sm },
   bannerPress: { flex: 1 },
   bannerImage: { width: '100%', height: '100%' },
