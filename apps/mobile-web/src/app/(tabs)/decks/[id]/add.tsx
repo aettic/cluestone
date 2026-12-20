@@ -174,6 +174,7 @@ export default function AddCardsScreen() {
         onEndReached={more}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
           <ResultRow card={item} token={kind === 'tokens'} added={added[item.id]} onAdd={(choice) => add(item, choice)} />
         )}

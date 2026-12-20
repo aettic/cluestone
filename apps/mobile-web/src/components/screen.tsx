@@ -2,6 +2,7 @@ import { ChevronLeft } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { keyboardScroll } from '@/components/dialog';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarBack } from '@/components/toolbar-actions';
@@ -38,6 +39,7 @@ export function Screen({
   return (
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <ScrollView
+        {...keyboardScroll}
         // On iPhone Duo iOS itself keeps the content clear of the top bar and the floating tab bar, the
         // same on every page however it is nested, so no measured insets are involved.
         contentInsetAdjustmentBehavior={isIPhoneDuo ? 'automatic' : undefined}

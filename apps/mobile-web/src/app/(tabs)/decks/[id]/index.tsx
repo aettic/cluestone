@@ -64,6 +64,7 @@ import { CategoryDialog, MaybeboardSection, type Moving, MoveToCategoryDialog, m
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
+import { keyboardScroll } from '@/components/dialog';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
@@ -412,6 +413,7 @@ export default function DeckScreen() {
             viewportHeight.current = event.nativeEvent.layout.height;
           }}
           style={styles.fill}
+          {...keyboardScroll}
           contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>
             <View style={styles.header}>

@@ -1,5 +1,6 @@
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { noHover } from '@/components/hover';
@@ -30,6 +31,18 @@ export function Dialog({
   banner?: ReactNode;
 }) {
   const colors = usePalette();
+  // On iOS every dialog is a full screen of its own (the system's modal), kept inside the safe areas.
+  if (Platform.OS === 'ios') {
+    return (
+      <Modal presentationStyle="fullScreen" animationType="slide" onRequestClose={onClose}>
+        <SafeAreaProvider>
+          <FullScreenDialog title={title} maxWidth={maxWidth} showTitle={showTitle} banner={banner}>
+            {children}
+          </FullScreenDialog>
+        </SafeAreaProvider>
+      </Modal>
+    );
+  }
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -65,7 +78,7 @@ export function Dialog({
                 </Text>
               )}
               {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
-              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} {...keyboardScroll}>
                 {children}
               </ScrollView>
             </>
@@ -73,6 +86,66 @@ export function Dialog({
         </View>
       </View>
     </Modal>
+  );
+}
+
+/** Scrolling that keeps a focused text box clear of the iOS keyboard, and lets taps reach buttons while it is up. */
+export const keyboardScroll = {
+  automaticallyAdjustKeyboardInsets: true,
+  keyboardShouldPersistTaps: 'handled',
+  keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+} as const;
+
+/** The iOS dialog: the whole screen, inside the safe areas (the Dynamic Island, home bar, Duo's side bar). */
+function FullScreenDialog({
+  title,
+  maxWidth,
+  showTitle,
+  banner,
+  children,
+}: {
+  title: string;
+  maxWidth: number;
+  showTitle: boolean;
+  banner?: ReactNode;
+  children: ReactNode;
+}) {
+  const colors = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      aria-modal
+      role="dialog"
+      aria-label={title}
+      style={[
+        styles.fullScreen,
+        // Art across the top runs under the status bar; everything else stays inside the safe area.
+        { backgroundColor: colors.surface, paddingTop: banner ? 0 : insets.top, paddingLeft: insets.left, paddingRight: insets.right, paddingBottom: insets.bottom },
+      ]}>
+      <View style={[styles.fullScreenPanel, { maxWidth }, !banner && styles.fullScreenPadding]}>
+        {banner ? (
+          <BannerScroll banner={banner}>
+            {showTitle && (
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                {title}
+              </Text>
+            )}
+            {children}
+          </BannerScroll>
+        ) : (
+          <>
+            {showTitle && (
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                {title}
+              </Text>
+            )}
+            <ScrollView style={styles.fullScreenBody} contentContainerStyle={styles.bodyContent} {...keyboardScroll}>
+              {children}
+            </ScrollView>
+          </>
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -97,7 +170,8 @@ function BannerScroll({ banner, children }: { banner: ReactNode; children: React
       style={styles.body}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
-      scrollEventThrottle={16}>
+      scrollEventThrottle={16}
+      {...keyboardScroll}>
       <Animated.View style={[styles.banner, { height, transform: [{ translateY }] }]}>{banner}</Animated.View>
       <View style={[styles.bannerContent, { backgroundColor: colors.surface }]}>{children}</View>
     </Animated.ScrollView>
@@ -200,6 +274,10 @@ const styles = StyleSheet.create({
     maxHeight: '100%',
     cursor: 'auto',
   },
+  fullScreen: { flex: 1 },
+  fullScreenPanel: { flex: 1, width: '100%', alignSelf: 'center', gap: spacing.md },
+  fullScreenPadding: { padding: spacing.md },
+  fullScreenBody: { flex: 1 },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { gap: spacing.md },
   title: { fontSize: 20, fontWeight: '700' },

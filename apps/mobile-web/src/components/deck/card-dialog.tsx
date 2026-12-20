@@ -20,7 +20,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -623,7 +623,7 @@ function DuoCardPage({ children }: { children: ReactNode }) {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
       {/* Keeps the content clear of the side bar, as the other pages do. */}
       <PageSafeArea edges={pageEdges()} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }}>
+        <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }} {...keyboardScroll}>
           {children}
           <BottomInset />
         </ScrollView>
