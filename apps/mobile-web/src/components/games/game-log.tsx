@@ -1,4 +1,5 @@
 import type { GameDetail, GameSeatDetail } from '@cluestone/db';
+import { ArtCredit } from '@/components/card-text';
 import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, turnOrder } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { ChevronLeft, ChevronRight, Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-native';
@@ -166,6 +167,7 @@ function SeatTile({
       {art && (
         <>
           <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <ArtCredit uri={art} corner="bottom-right" plain />
           {/* Darkened so the white text reads over any art, with the seat's color along the bottom. */}
           <View style={[StyleSheet.absoluteFill, styles.shade]} />
           <View style={[styles.colorEdge, { backgroundColor: color }]} />

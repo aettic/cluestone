@@ -1,4 +1,5 @@
 import { type PrintedCard, deckColorCounts, topDeckTags } from '@cluestone/domain';
+import { ArtCredit, ArtImage } from '@/components/card-text';
 import {
   type DeckStatus,
   type DeckSummary,
@@ -655,14 +656,17 @@ function DeckTile({
         onHoverOut={() => setHovered(false)}
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: 'rgba(255,255,255,0.04)' }]}
       />
-      <View pointerEvents="none">
+      <View pointerEvents="box-none">
         {art ? (
-          <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <View pointerEvents="none">
+            <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          </View>
         ) : (
-          <View style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
+          <View pointerEvents="none" style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
             <Layers size={32} color={colors.textMuted} />
           </View>
         )}
+        <ArtCredit uri={art} compact />
       </View>
       <View style={styles.details} pointerEvents="box-none">
         <View pointerEvents="none" style={styles.detailsTop}>
@@ -801,7 +805,7 @@ function NewDeckDialog({
       <DialogText muted>Commander (optional)</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {commander.artCrop && <ArtImage uri={commander.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Remove the commander" onPress={() => setCommander(undefined)} hitSlop={8}>
             <X size={18} color={colors.textMuted} />
@@ -841,7 +845,7 @@ function NewDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {card.artCrop && <ArtImage uri={card.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}

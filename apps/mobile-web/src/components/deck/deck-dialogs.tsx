@@ -18,7 +18,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ArtistCredit } from '@/components/card-text';
+import { ArtCredit, ArtImage, ArtistCredit } from '@/components/card-text';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -135,7 +135,7 @@ export function DeckSettingsDialog({
       </Text>
       <View style={styles.artRow}>
         {bannerArt ? (
-          <Image source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <ArtImage uri={bannerArt} style={styles.artThumb} />
         ) : (
           <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
         )}
@@ -402,7 +402,10 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
         return (
           <>
             {uri ? (
-              <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+              <>
+                <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+                <ArtCredit uri={uri} corner="bottom-right" plain />
+              </>
             ) : (
               <View style={[styles.bannerImage, { backgroundColor: colors.surfaceRaised }]} />
             )}

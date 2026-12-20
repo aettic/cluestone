@@ -1,4 +1,5 @@
 import type { GameSummary } from '@cluestone/db';
+import { ArtCredit } from '@/components/card-text';
 import { Image } from 'expo-image';
 import { ChessKnight, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -53,7 +54,10 @@ export function GameTile({
         pressed && styles.pressed,
       ]}>
       {image ? (
-        <Image source={{ uri: image }} style={[styles.art, small && styles.smallArt, brief && styles.briefArt]} contentFit="cover" cachePolicy="disk" />
+        <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
+          <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+          {!brief && <ArtCredit uri={image} compact plain />}
+        </View>
       ) : (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
           <ChessKnight size={brief ? 14 : small ? 18 : 24} color={colors.textMuted} />

@@ -23,6 +23,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
+import { ArtImage } from '@/components/card-text';
 import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { isNativeChrome } from '@/components/use-small-screen';
@@ -364,7 +365,7 @@ function OpponentDeckDialog({
       <DialogText muted>Commander</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {commander.artCrop && <ArtImage uri={commander.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
         </View>
       )}
@@ -400,7 +401,7 @@ function OpponentDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {card.artCrop && <ArtImage uri={card.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}

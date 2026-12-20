@@ -1,4 +1,4 @@
-import { type Finish, type PrintedCard, finishes, readCommanderLegality } from '@cluestone/domain';
+import { type Finish, type PrintedCard, finishes, readCommanderLegality, rememberArtist } from '@cluestone/domain';
 
 /**
  * Talks to Scryfall's API (https://scryfall.com/docs/api): card search,
@@ -93,7 +93,7 @@ export function toPrintedCard(card: ScryfallCard): PrintedCard {
   const imageFaces = card.image_uris ? [card.image_uris] : faces.map((face) => face.image_uris).filter((images) => !!images);
   const manaCost = card.layout === 'split' ? (card.mana_cost ?? faces.map((face) => face.mana_cost ?? '').join(' // ')) : (faces[0]?.mana_cost ?? card.mana_cost);
   const artists = [...new Set(faces.map((face) => face.artist?.trim()).filter(Boolean))];
-  return {
+  const printed: PrintedCard = {
     id: card.id,
     // Reversible cards keep their oracle id on each face.
     oracleId: card.oracle_id ?? (card.card_faces?.[0] as { oracle_id?: string } | undefined)?.oracle_id ?? card.id,
@@ -116,6 +116,8 @@ export function toPrintedCard(card: ScryfallCard): PrintedCard {
     images: imageFaces.map(({ small, normal }) => ({ small, normal })),
     artCrop: imageFaces[0]?.art_crop,
   };
+  rememberArtist(printed.artCrop, printed.artist);
+  return printed;
 }
 
 export interface SearchOptions {
