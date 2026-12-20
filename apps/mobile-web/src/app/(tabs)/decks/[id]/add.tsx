@@ -3,12 +3,13 @@ import type { CardPage } from '@cluestone/scryfall';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
-import { Check, ChevronLeft, Crown, Plus, Search } from 'lucide-react-native';
+import { Check, ChevronLeft, Crown, Plus } from 'lucide-react-native';
 import { useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body } from '@/components/screen';
+import { SearchField } from '@/components/search-field';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
@@ -22,11 +23,14 @@ import { describeError } from '@/components/error-details';
 /**
  * Card search for adding to a deck. Uses Scryfall's search, so plain names
  * work ("sol ring") as do Scryfall's search terms ("t:legendary c:bg").
- * Each result can be added to the deck, to the maybeboard, or as a commander.
+ * Each result can be added to the deck or the maybeboard (the switch at the top
+ * picks which; it starts on the maybeboard when opened from there), or as a commander.
  * The Tokens tab searches tokens and emblems for the deck's token list.
  */
 export default function AddCardsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `to=maybeboard`: opened from the Maybeboard section, so adding starts out going there.
+  // `kind=tokens`: opened from the Tokens section, so the Tokens tab starts open.
+  const { id, to, kind: startKind } = useLocalSearchParams<{ id: string; to?: string; kind?: string }>();
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
@@ -39,7 +43,8 @@ export default function AddCardsScreen() {
   /** How many of each card were added while on this screen, by printing id. */
   const [added, setAdded] = useState<Record<string, { deck: number; maybe: number; commander: boolean }>>({});
   const search = useRef(0);
-  const [kind, setKind] = useState<'cards' | 'tokens'>('cards');
+  const [kind, setKind] = useState<'cards' | 'tokens'>(startKind === 'tokens' ? 'tokens' : 'cards');
+  const [toMaybeboard, setToMaybeboard] = useState(to === 'maybeboard');
   const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
 
   const run = async (hide = hideUniversesBeyond) => {
@@ -142,23 +147,33 @@ export default function AddCardsScreen() {
               }}
             />
           </View>
-          <View style={[styles.searchBox, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-            <Search size={20} color={colors.textMuted} />
-            <TextInput
-              accessibilityLabel="Search Scryfall"
-              value={text}
-              onChangeText={setText}
-              onSubmitEditing={() => void run()}
-              returnKeyType="search"
-              autoFocus
-              autoCorrect={false}
-              autoCapitalize="none"
-              placeholder={kind === 'tokens' ? 'Token name, like Treasure or Zombie' : 'Card name or Scryfall search'}
-              placeholderTextColor={colors.textMuted}
-              style={[styles.searchInput, { color: colors.text }]}
-            />
-            {busy && <ActivityIndicator />}
-          </View>
+          {kind === 'cards' && (
+            <View style={styles.destination}>
+              <Text style={[styles.destinationText, { color: toMaybeboard ? colors.textMuted : colors.text }]}>Add to deck</Text>
+              <Switch
+                accessibilityLabel="Add to the maybeboard instead of the deck"
+                value={toMaybeboard}
+                onValueChange={setToMaybeboard}
+                trackColor={{ false: colors.tint, true: colors.tint }}
+              />
+              <Text style={[styles.destinationText, { color: toMaybeboard ? colors.text : colors.textMuted }]}>Add to maybeboard</Text>
+            </View>
+          )}
+          <SearchField
+            accessibilityLabel="Search Scryfall"
+            value={text}
+            onChangeText={(value) => {
+              setText(value);
+              if (!value) setResults(undefined);
+            }}
+            onSubmitEditing={() => void run()}
+            returnKeyType="search"
+            autoFocus
+            autoCorrect={false}
+            autoCapitalize="none"
+            placeholder={kind === 'tokens' ? 'Token name, like Treasure or Zombie' : 'Card name or Scryfall search'}
+            busy={busy}
+          />
           {error && <Body muted>{error}</Body>}
           {results && !error && (
             <Text style={[styles.count, { color: colors.textMuted }]}>
@@ -175,7 +190,13 @@ export default function AddCardsScreen() {
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
         renderItem={({ item }) => (
-          <ResultRow card={item} token={kind === 'tokens'} added={added[item.id]} onAdd={(choice) => add(item, choice)} />
+          <ResultRow
+            card={item}
+            token={kind === 'tokens'}
+            toMaybeboard={toMaybeboard}
+            added={added[item.id]}
+            onAdd={(choice) => add(item, choice)}
+          />
         )}
       />
       <Text style={[styles.credit, { color: colors.textMuted }]}>Card data and images from Scryfall</Text>
@@ -187,11 +208,13 @@ export default function AddCardsScreen() {
 function ResultRow({
   card,
   token,
+  toMaybeboard,
   added,
   onAdd,
 }: {
   card: PrintedCard;
   token: boolean;
+  toMaybeboard: boolean;
   added?: { deck: number; maybe: number; commander: boolean };
   onAdd: (kind: 'deck' | 'maybe' | 'commander' | 'token') => void;
 }) {
@@ -209,7 +232,7 @@ function ResultRow({
           {card.name}
         </Text>
         <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
-          {[card.manaCost, card.typeLine].filter(Boolean).join('  ·  ')}
+          {[card.manaCost, card.typeLine, token ? powerToughness(card) : undefined].filter(Boolean).join('  ·  ')}
         </Text>
         <Text numberOfLines={1} style={[styles.meta, { color: colors.textMuted }]}>
           {card.setName} · {card.set.toUpperCase()} {card.collectorNumber}
@@ -227,20 +250,24 @@ function ResultRow({
           />
         ) : (
           <>
-            <ActionButton
-              label={added?.deck ? `Added ${added.deck}` : 'Add'}
-              done={!!added?.deck}
-              Icon={added?.deck ? Check : Plus}
-              onPress={() => onAdd('deck')}
-              accessibilityLabel={`Add ${card.name} to the deck`}
-            />
-            <ActionButton
-              label={added?.maybe ? `Maybe ${added.maybe}` : 'Maybe'}
-              done={!!added?.maybe}
-              onPress={() => onAdd('maybe')}
-              accessibilityLabel={`Add ${card.name} to the maybeboard`}
-            />
-            {canBeCommander(card) && (
+            {toMaybeboard ? (
+              <ActionButton
+                label={added?.maybe ? `Added ${added.maybe}` : 'Add'}
+                done={!!added?.maybe}
+                Icon={added?.maybe ? Check : Plus}
+                onPress={() => onAdd('maybe')}
+                accessibilityLabel={`Add ${card.name} to the maybeboard`}
+              />
+            ) : (
+              <ActionButton
+                label={added?.deck ? `Added ${added.deck}` : 'Add'}
+                done={!!added?.deck}
+                Icon={added?.deck ? Check : Plus}
+                onPress={() => onAdd('deck')}
+                accessibilityLabel={`Add ${card.name} to the deck`}
+              />
+            )}
+            {!toMaybeboard && canBeCommander(card) && (
               <ActionButton
                 label="Commander"
                 done={added?.commander}
@@ -254,6 +281,12 @@ function ResultRow({
       </View>
     </View>
   );
+}
+
+/** A token's power and toughness ("1/1"), from the last line of its rules text, if it has them. */
+function powerToughness(card: PrintedCard): string | undefined {
+  const last = card.oracleText?.split('\n').at(-1)?.trim() ?? '';
+  return /^[\dX*+-]+\/[\dX*+-]+$/.test(last) ? last : undefined;
 }
 
 function ActionButton({
@@ -296,15 +329,8 @@ const styles = StyleSheet.create({
   kinds: { flexDirection: 'row', gap: spacing.xs },
   kind: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg, borderWidth: 1 },
   kindText: { fontSize: 14, fontWeight: '600' },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: 12,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  searchInput: { flex: 1, fontSize: 17, paddingVertical: 12 },
+  destination: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  destinationText: { fontSize: 15, fontWeight: '600' },
   count: { fontSize: 14 },
   list: { width: '100%', maxWidth: maxContentWidth, alignSelf: 'center', padding: spacing.md, gap: spacing.sm },
   row: {

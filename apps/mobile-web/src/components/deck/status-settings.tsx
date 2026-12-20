@@ -169,7 +169,7 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
         ))}
       </View>
       <ColorPicker value={color} onChange={setColor} />
-      <TextField label="Icon" value={search} onChangeText={setSearch} placeholder="Search Lucide icons: sparkles, gem, box…" autoCapitalize="none" autoCorrect={false} />
+      <TextField label="Icon" clearable value={search} onChangeText={setSearch} placeholder="Search Lucide icons: sparkles, gem, box…" autoCapitalize="none" autoCorrect={false} />
       <View style={styles.icons}>
         {icons.map((name) => (
           <Pressable

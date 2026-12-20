@@ -20,7 +20,7 @@ import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-nativ
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { PipButton, RoleButton, StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
+import { PipButton, RoleButton, StatusButton, uncategorizedId, uncategorizedStatus, useStatusChoices } from '@/components/deck/filter-choices';
 import type { ListEntry } from '@/data/deck-list';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -220,7 +220,11 @@ export function matchesFilter(card: DeckCard, filter: CardFilter, roleIndex?: Ca
     if (!filter.roles.some((role) => roles.has(role))) return false;
   }
   if (filter.statuses.length > 0) {
-    const statuses = new Set([...(card.statuses ?? []), ...(card.card.gameChanger ? ['game-changer'] : [])]);
+    const statuses = new Set([
+      ...(card.statuses ?? []),
+      ...(card.card.gameChanger ? ['game-changer'] : []),
+      ...((card.statuses ?? []).length === 0 ? [uncategorizedId] : []),
+    ]);
     if (!filter.statuses.some((status) => statuses.has(status))) return false;
   }
   return true;
@@ -243,7 +247,7 @@ export function FilterDialog({
 }) {
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onChange(toggleFilter(filter, kind, value));
   const choices = useStatusChoices();
-  const statuses = choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]);
+  const statuses = [...choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]), uncategorizedStatus];
   const roles = [...roleDefinitions(cards)].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <Dialog title="Filter cards" onClose={onClose}>

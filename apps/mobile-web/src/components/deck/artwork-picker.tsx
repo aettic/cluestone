@@ -199,6 +199,7 @@ export function ArtworkPicker({
     <Dialog title="Choose artwork" onClose={onClose} maxWidth={620}>
       <TextField
         label="Search for a card"
+        clearable
         value={text}
         onChangeText={setText}
         autoFocus

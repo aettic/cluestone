@@ -57,9 +57,11 @@ export interface Group {
   entries: ListEntry[];
   /** For a maybeboard group: its category's id, or null for Uncategorized. */
   category?: string | null;
+  /** Lands: how many modal double-faced cards in the list have a land on the back, counted after the land count. */
+  mdfcLands?: number;
 }
 
-/** Commanders first (if given), then the main deck by card type, then tokens. The maybeboard has its own section (maybeboardGroups). */
+/** Commanders first (if given), then the main deck by card type. The maybeboard and tokens have their own sections (maybeboardGroups, tokenGroups). */
 export function groupEntries(entries: readonly ListEntry[]): Group[] {
   const byName = (a: ListEntry, b: ListEntry) => (a.card?.name ?? '').localeCompare(b.card?.name ?? '');
   const main = entries.filter((entry) => entry.section === 'main');
@@ -76,23 +78,29 @@ export function groupEntries(entries: readonly ListEntry[]): Group[] {
     const rank = (type: string) => (typeOrder.includes(type) ? typeOrder.indexOf(type) : typeOrder.length);
     return rank(a) - rank(b) || a.localeCompare(b);
   });
+  // Spells with a land on the back (like Shatterskull Smashing) count as lands in brackets.
+  const backLand = (entry: ListEntry) => /\bLand\b/.test(entry.card?.typeLine?.split('//')[1] ?? '');
+  const mdfcLands = rest.filter((entry) => typeOf(entry) !== 'Land' && backLand(entry)).reduce((total, entry) => total + entry.quantity, 0);
   for (const type of types)
     groups.push({
       key: type,
       title: plural[type] ?? type,
       entries: rest.filter((entry) => typeOf(entry) === type).sort(byName),
+      mdfcLands: type === 'Land' && mdfcLands > 0 ? mdfcLands : undefined,
     });
-  groups.push({
-    key: 'Tokens',
-    title: 'Tokens',
-    entries: entries.filter((entry) => entry.section === 'tokens').sort(byName),
-  });
   return groups.filter((group) => group.entries.length > 0);
+}
+
+/** The deck's tokens and game aids, for their own foldable section at the bottom of the page. */
+export function tokenGroups(entries: readonly ListEntry[]): Group[] {
+  const tokens = entries
+    .filter((entry) => entry.section === 'tokens')
+    .sort((a, b) => (a.card?.name ?? '').localeCompare(b.card?.name ?? ''));
+  return tokens.length > 0 ? [{ key: 'Tokens', title: 'Tokens', entries: tokens }] : [];
 }
 
 export const cardViews = [
   { id: 'grid', label: 'Grid' },
-  { id: 'stacks', label: 'Stacks' },
   { id: 'list', label: 'List' },
 ] as const;
 export type CardView = (typeof cardViews)[number]['id'];
@@ -212,7 +220,7 @@ export function cardWidthFor(space: number): number {
 /**
  * The deck's cards, without the commanders (they have their own section),
  * grouped by type with each group's count: as a grid of card images (the
- * default, as in the plugin), as overlapping stacks, or as a text list.
+ * default, as in the plugin) or as a text list.
  * Tap a card to open it.
  */
 export function DeckCards({
@@ -243,9 +251,7 @@ export function DeckCards({
     <View ref={area} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
       <DragBand band={band} />
       {width > 0 &&
-        (view === 'stacks' ? (
-          <DeckStacks groups={cards} cardWidth={cardWidth} {...props} />
-        ) : view === 'grid' ? (
+        (view === 'grid' ? (
           <DeckGrid groups={cards} cardWidth={cardWidth} {...props} />
         ) : (
           <DeckList groups={cards} cardWidth={cardWidth} width={width} {...props} />
@@ -257,6 +263,7 @@ export function DeckCards({
 function GroupHeader({ group, moving }: { group: Group; moving?: Moving }) {
   const colors = usePalette();
   const category = group.category;
+  const count = group.entries.reduce((total, entry) => total + entry.quantity, 0);
   return (
     <>
       <View style={[styles.groupHeader, { borderColor: colors.border }]}>
@@ -272,7 +279,8 @@ function GroupHeader({ group, moving }: { group: Group; moving?: Moving }) {
           </Pressable>
         )}
         <Text style={[styles.groupCount, { color: colors.textMuted }]}>
-          {group.entries.reduce((total, entry) => total + entry.quantity, 0)}
+          {count}
+          {!!group.mdfcLands && ` (${count + group.mdfcLands} with MDFCs)`}
         </Text>
       </View>
       {group.entries.length === 0 && <Text style={[styles.empty, { color: colors.textMuted }]}>No cards in this category.</Text>}
@@ -377,48 +385,6 @@ function Badge({ quantity, beside }: { quantity: number; beside?: boolean }) {
   return (
     <View style={[styles.badge, beside && styles.badgeBeside]}>
       <Text style={styles.badgeText}>×{quantity}</Text>
-    </View>
-  );
-}
-
-/** How much of each covered card shows in a stack: about its title line. */
-const stripShare = 0.13;
-
-function DeckStacks({ groups, cardWidth, onHover, selected, highlighted, moving, ...press }: ViewProps) {
-  const height = (cardWidth * 680) / 488;
-  return (
-    <View style={[styles.columns, { gap: cardGap }]}>
-      {groups.map((group) => (
-        <DropZone key={group.key} category={group.category ?? null} moving={moving} style={{ width: cardWidth }}>
-          <GroupHeader group={group} moving={moving} />
-          {group.entries.map((entry, index) => {
-            const last = index === group.entries.length - 1;
-            return (
-              <CardWithButtons
-                key={entry.id}
-                entry={entry}
-                width={cardWidth}
-                style={{ marginBottom: last ? 0 : height * stripShare - height }}
-                extra={handleFor(entry, moving)}>
-                {(turn) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${entry.quantity} ${entry.card?.name ?? 'card'}`}
-                    {...pressProps(entry, press)}
-                    {...hoverProps(entry, 'image', onHover)}
-                    {...moveCardData}>
-                    <CardImage entry={entry} width={cardWidth} turn={turn} />
-                    <StatusTabs entry={entry} />
-                    <Badge quantity={entry.quantity} beside={!!moving} />
-                    {selected.has(entry.id) && <SelectedMark width={cardWidth} />}
-                    {highlighted === entry.id && <HighlightMark width={cardWidth} />}
-                  </Pressable>
-                )}
-              </CardWithButtons>
-            );
-          })}
-        </DropZone>
-      ))}
     </View>
   );
 }
