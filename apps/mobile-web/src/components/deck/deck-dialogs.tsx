@@ -129,18 +129,7 @@ export function DeckSettingsDialog({
       )}
       <DialogText muted>Status</DialogText>
       <DeckStatusMenu status={deck.status} onChange={(status) => onChange({ status })} />
-      <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
-      <DialogActions>
-        {[1, 2, 3, 4, 5].map((level) => (
-          <DialogButton
-            key={level}
-            label={String(level)}
-            selected={deck.bracket_level === level}
-            onPress={() => onChange({ bracketLevel: level })}
-          />
-        ))}
-        <DialogButton label="Not set" selected={deck.bracket_level === null} onPress={() => onChange({ bracketLevel: null })} />
-      </DialogActions>
+      <BracketPicker value={deck.bracket_level} onChange={(bracketLevel) => onChange({ bracketLevel })} />
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <DialogText>Theorycrafted</DialogText>
@@ -406,8 +395,31 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
 
 const statusIcons = { ready: CircleCheckBig, wip: Hammer, archived: Archive } as const;
 
-/** The deck's status as a drop-down: the current one shows, and the list opens below it. */
-function DeckStatusMenu({ status, onChange }: { status: DeckRow['status']; onChange: (status: DeckRow['status']) => void }) {
+/** The deck's bracket, 1 to 5, or Not set. */
+export function BracketPicker({ value, onChange }: { value: number | null; onChange: (level: number | null) => void }) {
+  return (
+    <>
+      <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
+      <DialogActions>
+        {[1, 2, 3, 4, 5].map((level) => (
+          <DialogButton key={level} label={String(level)} selected={value === level} onPress={() => onChange(level)} />
+        ))}
+        <DialogButton label="Not set" selected={value === null} onPress={() => onChange(null)} />
+      </DialogActions>
+    </>
+  );
+}
+
+/** The deck's status as a drop-down: the current one shows, and the list opens below it. `exclude` leaves options out (New deck has no Archived). */
+export function DeckStatusMenu({
+  status,
+  onChange,
+  exclude = [],
+}: {
+  status: DeckRow['status'];
+  onChange: (status: DeckRow['status']) => void;
+  exclude?: readonly DeckRow['status'][];
+}) {
   const colors = usePalette();
   const [open, setOpen] = useState(false);
   const current = deckStatuses.find((option) => option.id === status) ?? deckStatuses[0];
@@ -430,7 +442,7 @@ function DeckStatusMenu({ status, onChange }: { status: DeckRow['status']; onCha
       </Pressable>
       {open && (
         <View style={[styles.menuList, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {deckStatuses.map((option) => {
+          {deckStatuses.filter((option) => !exclude.includes(option.id)).map((option) => {
             const OptionIcon = statusIcons[option.id];
             const selected = option.id === status;
             return (

@@ -1,13 +1,13 @@
-import { deckColorCounts, topDeckTags } from '@cluestone/domain';
+import { type PrintedCard, deckColorCounts, topDeckTags } from '@cluestone/domain';
 import {
   type DeckStatus,
   type DeckSummary,
   type GameSummary,
   createDeck,
   deckNameLimit,
-  deckStatuses,
   getCards,
   listDecks,
+  saveCards,
   listGames,
   updateDeck,
 } from '@cluestone/db';
@@ -16,14 +16,15 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, ChevronUp, CircleCheck, Ellipsis, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, PlayingCards, Plus, Swords, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
-import { readTagList } from '@/components/deck/deck-dialogs';
-import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
+import { ArtworkPicker } from '@/components/deck/artwork-picker';
+import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/deck-dialogs';
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
@@ -32,7 +33,10 @@ import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
+import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
+import { addCard } from '@/data/deck-list';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
+import { scryfall } from '@/data/scryfall';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { mixColors, radius, spacing } from '@/theme/colors';
@@ -64,7 +68,9 @@ export default function DecksScreen() {
     return { decks, art, games, gameArt: await loadSeatArt(db, games) };
   }, profileId ?? '');
   const decks = data?.decks;
-  const [creating, setCreating] = useState(false);
+  /** The New deck form, open with the status of the section it was opened from. */
+  const [creating, setCreatingStatus] = useState<DeckStatus | false>(false);
+  const setCreating = (open: boolean | DeckStatus) => setCreatingStatus(open === true ? 'ready' : open);
   // Home's Add menu opens the New deck form straight away (/decks?new=1), once.
   const { new: startNew } = useLocalSearchParams<{ new?: string }>();
   useEffect(() => {
@@ -91,12 +97,14 @@ export default function DecksScreen() {
   const open = (id: string) => router.push(`/decks/${id}`);
   // The two views switch from a pill-shaped toggle on the right of the toolbar. On iPhone Duo the
   // side bar holds New deck (the prominent button) and, under it, the two views.
+  const newDeckAction: ToolbarAction = { key: 'new-deck', label: 'New deck', Icon: Plus, sfSymbol: 'plus', primary: true, onPress: () => setCreating('ready') };
   const views: ToolbarAction[] = [
     { key: 'mine', label: 'My decks', Icon: PlayingCards, sfSymbol: 'rectangle.stack', toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
     { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
   ];
   useToolbarActions(
-    isIPhoneDuo ? [{ key: 'new-deck', label: 'New deck', Icon: Plus, sfSymbol: 'plus', primary: true, onPress: () => setCreating(true) }, ...views] : views,
+    // Elsewhere New deck is a teal button at the right end of the toolbar.
+    isIPhoneDuo ? [newDeckAction, ...views] : [...views, newDeckAction],
     view,
   );
 
@@ -161,11 +169,11 @@ export default function DecksScreen() {
             </Pressable>
           )}
           {width > 0 && (
-            <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" onPress={() => setCreating(true)} />]}</Masonry>
+            <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" onPress={() => setCreating('ready')} />]}</Masonry>
           )}
           {width > 0 && wip.length > 0 && (
             <Disclosure label="Work in progress" open={showWip} onToggle={() => setShowWip(!showWip)}>
-              <Masonry columns={columns}>{wip.map(tile)}</Masonry>
+              <Masonry columns={columns}>{[...wip.map(tile), <NewDeckTile key="new" onPress={() => setCreating('wip')} />]}</Masonry>
             </Disclosure>
           )}
           {width > 0 && showArchivedDecks && archived.length > 0 && (
@@ -177,10 +185,18 @@ export default function DecksScreen() {
       )}
       {creating && profileId && (
         <NewDeckDialog
+          initialStatus={creating}
           onClose={() => setCreating(false)}
-          onCreate={async (name, status, overview) => {
+          onCreate={async ({ name, status, overview, bracket, commander, artwork }) => {
             const deck = await createDeck(db, profileId, name, { newId: randomUUID }, { status });
-            if (overview.trim()) await updateDeck(db, deck.id, { overview: overview.trim() });
+            if (commander) await addCard(db, deck.id, commander, { section: 'main', commander: true });
+            if (artwork) await saveCards(db, [artwork]);
+            const changes = {
+              ...(overview.trim() ? { overview: overview.trim() } : {}),
+              ...(bracket !== null ? { bracketLevel: bracket } : {}),
+              ...(artwork ? { artwork: artwork.id } : {}),
+            };
+            if (Object.keys(changes).length > 0) await updateDeck(db, deck.id, changes);
             setCreating(false);
             open(deck.id);
           }}
@@ -535,8 +551,6 @@ const minTileWidth = 300;
 const tileGap = 16;
 /** The space inside a deck tile, at its sides and between its parts. */
 const tilePadding = 14;
-/** How many tags a tile shows before the ellipsis button. */
-const maxTags = 3;
 const statusIcons = { ready: CircleCheck, wip: Wrench, archived: Archive } as const;
 const statusLabels = { ready: 'Ready', wip: 'Work in progress', archived: 'Archived' } as const;
 const winColor = '#5cc96b';
@@ -623,8 +637,6 @@ function DeckTile({
   const StatusIcon = statusIcons[deck.status as keyof typeof statusIcons] ?? Wrench;
   const [hovered, setHovered] = useState(false);
   const tags = readTagList(deck.tags);
-  const [allTags, setAllTags] = useState(false);
-  const shownTags = allTags ? tags : tags.slice(0, maxTags);
   // The whole tile opens the deck, but its tags are buttons of their own, and a
   // button can't hold buttons. So the tile's button lies behind its content,
   // which lets taps through everywhere except on the tags.
@@ -667,8 +679,9 @@ function DeckTile({
           {!!deck.overview && <Text style={[styles.overview, { color: colors.text }]}>{deck.overview}</Text>}
         </View>
         {tags.length > 0 && (
-          <View style={styles.tags} pointerEvents="box-none">
-            {shownTags.map((tag) => {
+          // Every tag on one line, which scrolls sideways when they don't fit.
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagLine} contentContainerStyle={styles.tileTags}>
+            {tags.map((tag) => {
               const selected = selectedTags.includes(tag);
               return (
                 <Pressable
@@ -686,21 +699,7 @@ function DeckTile({
                 </Pressable>
               );
             })}
-            {tags.length > maxTags && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={allTags ? 'Show fewer tags' : `Show all ${tags.length} tags`}
-                onPress={() => setAllTags(!allTags)}
-                style={({ pressed }) => [
-                  styles.tag,
-                  styles.moreTags,
-                  { backgroundColor: colors.surfaceRaised },
-                  pressed && styles.pressed,
-                ]}>
-                {allTags ? <ChevronUp size={16} color={colors.text} /> : <Ellipsis size={16} color={colors.text} />}
-              </Pressable>
-            )}
-          </View>
+          </ScrollView>
         )}
       </View>
       <View pointerEvents="none" style={[styles.record, { borderTopColor: colors.border }]}>
@@ -718,24 +717,73 @@ function DeckTile({
   );
 }
 
+export interface NewDeck {
+  name: string;
+  status: DeckStatus;
+  overview: string;
+  bracket: number | null;
+  commander?: PrintedCard;
+  artwork?: PrintedCard;
+}
+
+/**
+ * The New deck form: a name, then optionally the commander (a Scryfall search),
+ * the art for the tile, an overview, the status (Ready or Work in progress,
+ * starting on the section it was opened from) and the bracket.
+ */
 function NewDeckDialog({
+  initialStatus,
   onClose,
   onCreate,
 }: {
+  initialStatus: DeckStatus;
   onClose: () => void;
-  onCreate: (name: string, status: DeckStatus, overview: string) => Promise<void>;
+  onCreate: (deck: NewDeck) => Promise<void>;
 }) {
+  const colors = usePalette();
   const [name, setName] = useState('');
   const [overview, setOverview] = useState('');
-  const [status, setStatus] = useState<DeckStatus>('wip');
+  const [status, setStatus] = useState<DeckStatus>(initialStatus);
+  const [bracket, setBracket] = useState<number | null>(null);
+  const [commander, setCommander] = useState<PrintedCard>();
+  const [artwork, setArtwork] = useState<PrintedCard>();
+  const [choosingArt, setChoosingArt] = useState(false);
+  const [search, setSearch] = useState('');
+  const [results, setResults] = useState<PrintedCard[]>();
+  const [searching, setSearching] = useState(false);
+  const [hideUniversesBeyond, setHideUniversesBeyond] = useHideUniversesBeyond();
   const [error, setError] = useState<string>();
+  // A commander alone is enough: the deck takes its name.
+  const deckName = name.trim() || commander?.name || '';
   const create = () =>
-    onCreate(name, status, overview).catch((reason: unknown) => setError(describeError(reason)));
+    onCreate({ name: deckName, status, overview, bracket, commander, artwork }).catch((reason: unknown) => setError(describeError(reason)));
+  const find = async (hide = hideUniversesBeyond) => {
+    if (!search.trim()) return;
+    setSearching(true);
+    setError(undefined);
+    try {
+      const page = await scryfall.search(`${search} is:commander`, { hideUniversesBeyond: hide });
+      setResults(page.cards.slice(0, 8));
+    } catch (reason) {
+      setError(describeError(reason));
+    } finally {
+      setSearching(false);
+    }
+  };
   // On iPhone Duo the form is a page of its own: Cancel and a Create checkmark sit in the side bar.
   useToolbarBack(isIPhoneDuo ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
-  useToolbarActions(isIPhoneDuo ? [saveAction(create, !name.trim(), 'Create')] : [], `new-deck-${name.trim() ? 'ok' : 'empty'}`);
+  useToolbarActions(isIPhoneDuo ? [saveAction(create, !deckName, 'Create')] : [], `new-deck-${deckName ? 'ok' : 'empty'} ${status} ${bracket} ${commander?.id} ${artwork?.id}`);
+  const art = (artwork ?? commander)?.artCrop;
   const form = (
     <>
+      {choosingArt && (
+        <ArtworkPicker
+          commanders={commander ? [{ id: commander.id, card: commander, printing_id: commander.id }] : []}
+          onChoose={async (printing) => setArtwork(printing)}
+          onUseCommander={async () => setArtwork(undefined)}
+          onClose={() => setChoosingArt(false)}
+        />
+      )}
       <TextField
         label="Name"
         value={name}
@@ -747,9 +795,68 @@ function NewDeckDialog({
         autoFocus
         returnKeyType="done"
         onSubmitEditing={create}
-        placeholder="Moth-Eaten"
+        placeholder={commander?.name ?? 'Moth-Eaten'}
         error={error}
       />
+      <DialogText muted>Commander (optional)</DialogText>
+      {commander && (
+        <View style={styles.chosen}>
+          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove the commander" onPress={() => setCommander(undefined)} hitSlop={8}>
+            <X size={18} color={colors.textMuted} />
+          </Pressable>
+        </View>
+      )}
+      <TextField
+        label="Find a commander"
+        clearable
+        value={search}
+        onChangeText={(text) => {
+          setSearch(text);
+          if (!text) setResults(undefined);
+        }}
+        onSubmitEditing={() => void find()}
+        returnKeyType="search"
+        autoCorrect={false}
+        placeholder="Card name"
+      />
+      <UniversesBeyondToggle
+        value={hideUniversesBeyond}
+        onChange={(hide) => {
+          setHideUniversesBeyond(hide);
+          if (results) void find(hide);
+        }}
+      />
+      {searching && <ActivityIndicator />}
+      {results?.length === 0 && <DialogText muted>No commanders found.</DialogText>}
+      {results?.map((card) => (
+        <Pressable
+          key={card.id}
+          accessibilityRole="button"
+          accessibilityLabel={`Choose ${card.name}`}
+          onPress={() => {
+            setCommander(card);
+            setResults(undefined);
+            setSearch('');
+          }}
+          style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
+          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
+        </Pressable>
+      ))}
+      <DialogText muted>Deck artwork (optional)</DialogText>
+      <View style={styles.chosen}>
+        {art ? (
+          <Image source={{ uri: art }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
+        ) : (
+          <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
+        )}
+        <Text style={[styles.resultName, { color: colors.textMuted }]}>
+          {artwork ? artwork.name : commander ? 'The commander’s art' : 'None yet'}
+        </Text>
+        <DialogButton fit label="Browse art" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
+      </View>
       <TextField
         label="Overview (optional)"
         value={overview}
@@ -758,17 +865,13 @@ function NewDeckDialog({
         placeholder="What the deck does and how it wins."
         style={styles.overviewField}
       />
-      <DialogActions>
-        {deckStatuses
-          .filter((option) => option.id !== 'archived')
-          .map((option) => (
-            <DialogButton key={option.id} label={option.label} selected={status === option.id} onPress={() => setStatus(option.id)} />
-          ))}
-      </DialogActions>
+      <DialogText muted>Status</DialogText>
+      <DeckStatusMenu status={status} onChange={setStatus} exclude={['archived']} />
+      <BracketPicker value={bracket} onChange={setBracket} />
       {!isIPhoneDuo && (
         <DialogActions>
           <DialogButton label="Cancel" onPress={onClose} />
-          <DialogButton label="Create" kind="primary" disabled={!name.trim()} onPress={create} />
+          <DialogButton label="Create" kind="primary" disabled={!deckName} onPress={create} />
         </DialogActions>
       )}
     </>
@@ -784,6 +887,10 @@ function NewDeckDialog({
 const styles = StyleSheet.create({
   gallery: { gap: spacing.md },
   newDeckPage: { gap: spacing.md },
+  chosen: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  result: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  thumb: { width: 64, height: 46, borderRadius: 4 },
+  resultName: { fontSize: 15, fontWeight: '600', flexShrink: 1, flex: 1 },
   disclosure: { gap: spacing.md },
   disclosureHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, alignSelf: 'flex-start' },
   disclosureTitle: { fontSize: 22, fontWeight: '700' },
@@ -820,9 +927,11 @@ const styles = StyleSheet.create({
   commanderRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 - tilePadding },
   commander: { flex: 1, fontSize: 14 },
   overview: { fontSize: 15, lineHeight: 21 },
+  // The tags run to the tile's edges, so they scroll out of sight under its border instead of stopping short.
+  tagLine: { marginHorizontal: -tilePadding, flexGrow: 0 },
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tileTags: { flexDirection: 'row', gap: 6, paddingHorizontal: tilePadding },
   tag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
-  moreTags: { justifyContent: 'center' },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 16 },
   statPanel: { gap: 14 },
   recent: { gap: spacing.sm },
