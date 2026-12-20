@@ -370,6 +370,7 @@ function OpponentDeckDialog({
       )}
       <TextField
         label="Find a commander"
+        clearable
         value={search}
         onChangeText={setSearch}
         onSubmitEditing={() => void find()}

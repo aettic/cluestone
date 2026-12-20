@@ -246,6 +246,35 @@ export function MaybeboardSection({
   );
 }
 
+/** The deck's tokens and game aids: a foldable section under the maybeboard, at the bottom of the page. */
+export function TokensSection({ count, onAdd, children }: { count: number; onAdd: () => void; children: ReactNode }) {
+  const colors = usePalette();
+  const [open, setOpen] = useState(true);
+  const Chevron = open ? ChevronDown : ChevronRight;
+  return (
+    <View style={styles.section}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Tokens, ${count} ${count === 1 ? 'token' : 'tokens'}`}
+        onPress={() => setOpen(!open)}
+        style={[styles.heading, { borderColor: colors.border }]}>
+        <Chevron size={22} color={colors.textMuted} />
+        <Text style={[styles.title, { color: colors.text }]}>Tokens</Text>
+        <Text style={[styles.count, { color: colors.textMuted }]}>{count}</Text>
+      </Pressable>
+      {open && (
+        <>
+          <View style={styles.controls}>
+            <SmallButton label="Add token" Icon={Plus} onPress={onAdd} />
+          </View>
+          {children}
+        </>
+      )}
+    </View>
+  );
+}
+
 function SmallButton({ label, Icon, disabled, onPress }: { label: string; Icon: typeof Plus; disabled?: boolean; onPress: () => void }) {
   const colors = usePalette();
   return (

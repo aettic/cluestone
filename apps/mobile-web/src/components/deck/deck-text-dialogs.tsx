@@ -12,9 +12,11 @@ import {
 } from '@cluestone/domain';
 import { resolveDeckList } from '@cluestone/scryfall';
 import * as Clipboard from 'expo-clipboard';
+import { CheckSquare, Download, Square } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { StatusIcon, uncategorizedId, uncategorizedStatus, useStatusChoices } from '@/components/deck/filter-choices';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -171,15 +173,48 @@ export function ImportDialog({
 }
 
 /** The deck as text to copy, with a choice of what each line shows and how it's sorted. */
-export function ExportDialog({ entries, onClose }: { entries: readonly ListEntry[]; onClose: () => void }) {
+/** Saves text as a .txt file: a download on the web, the share sheet (Save to Files and the rest) on a device. */
+async function saveTextFile(name: string, text: string): Promise<void> {
+  const fileName = `${name.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Deck'}.txt`;
+  if (Platform.OS === 'web') {
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } else {
+    await Share.share({ title: fileName, message: text });
+  }
+}
+
+/**
+ * The deck as text to copy or download: which fields each line has, the
+ * order, Markdown headings, whether the maybeboard comes along, and
+ * (optionally) only the cards with certain statuses.
+ */
+export function ExportDialog({ deckName, entries, onClose }: { deckName: string; entries: readonly ListEntry[]; onClose: () => void }) {
   const colors = usePalette();
   const [fields, setFields] = useState<Set<ExportField>>(() => new Set(['quantity', 'set', 'number', 'finish']));
   const [sort, setSort] = useState<ExportSort>('section');
   const [headers, setHeaders] = useState(true);
+  const [maybeboard, setMaybeboard] = useState(true);
+  /** Only cards with any of these statuses; none chosen means every card. */
+  const [onlyStatuses, setOnlyStatuses] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
+  const choices = useStatusChoices();
+  const statusOptions = [
+    ...choices([...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))]).filter((status) => status.id !== 'game-changer'),
+    uncategorizedStatus,
+  ];
+  const chosen = (entry: ListEntry) => {
+    if (onlyStatuses.length === 0) return true;
+    const statuses = entry.annotation?.statuses ?? [];
+    return statuses.length === 0 ? onlyStatuses.includes(uncategorizedId) : statuses.some((status) => onlyStatuses.includes(status));
+  };
   const text = exportDeckText(
     entries.flatMap((entry) =>
-      entry.card
+      entry.card && (maybeboard || entry.section !== 'maybeboard') && chosen(entry)
         ? [
             {
               name: entry.card.name,
@@ -204,32 +239,60 @@ export function ExportDialog({ entries, onClose }: { entries: readonly ListEntry
       else next.add(field);
       return next;
     });
+  const toggleStatus = (id: string) =>
+    setOnlyStatuses((current) => (current.includes(id) ? current.filter((status) => status !== id) : [...current, id]));
+  const switchProps = {
+    trackColor: { true: colors.tint, false: colors.surfaceRaised },
+    thumbColor: '#fff',
+    ...{ activeThumbColor: '#fff' },
+  };
 
   return (
     <Dialog title="Export as text" onClose={onClose}>
       <DialogActions>
         {exportFields.map((field) => (
-          <DialogButton key={field.key} label={field.label} selected={fields.has(field.key)} onPress={() => toggle(field.key)} />
+          <DialogButton key={field.key} fit label={field.label} selected={fields.has(field.key)} onPress={() => toggle(field.key)} />
         ))}
       </DialogActions>
       <DialogText muted>Sort by</DialogText>
       <DialogActions>
         {exportSorts.map((option) => (
-          <DialogButton key={option.key} label={option.label} selected={sort === option.key} onPress={() => setSort(option.key)} />
+          <DialogButton key={option.key} fit label={option.label} selected={sort === option.key} onPress={() => setSort(option.key)} />
         ))}
       </DialogActions>
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
-          <DialogText>Group headers</DialogText>
+          <DialogText>Headings</DialogText>
         </View>
-        <Switch
-          accessibilityLabel="Group headers"
-          value={headers}
-          onValueChange={setHeaders}
-          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
-          thumbColor="#fff"
-          {...{ activeThumbColor: '#fff' }}
-        />
+        <Switch accessibilityLabel="Headings" value={headers} onValueChange={setHeaders} {...switchProps} />
+      </View>
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <DialogText>Include the maybeboard</DialogText>
+        </View>
+        <Switch accessibilityLabel="Include the maybeboard" value={maybeboard} onValueChange={setMaybeboard} {...switchProps} />
+      </View>
+      <DialogText muted>Only cards with these statuses (none checked: every card)</DialogText>
+      <View style={styles.checks}>
+        {statusOptions.map((status) => {
+          const checked = onlyStatuses.includes(status.id);
+          const Box = checked ? CheckSquare : Square;
+          return (
+            <Pressable
+              key={status.id}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked }}
+              accessibilityLabel={status.label}
+              onPress={() => toggleStatus(status.id)}
+              style={styles.check}>
+              <Box size={20} color={checked ? colors.tint : colors.textMuted} />
+              <View style={[styles.statusSquare, { backgroundColor: status.color }]}>
+                <StatusIcon icon={status.icon} size={13} color={status.ink} />
+              </View>
+              <Text style={[styles.checkText, { color: colors.text }]}>{status.label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
       <TextInput
         accessibilityLabel="Exported deck list"
@@ -247,6 +310,7 @@ export function ExportDialog({ entries, onClose }: { entries: readonly ListEntry
       />
       <DialogActions>
         <DialogButton label="Close" onPress={onClose} />
+        <DialogButton label="Download" icon={Download} onPress={() => void saveTextFile(deckName, text)} />
         <DialogButton
           label={copied ? 'Copied' : 'Copy'}
           kind="primary"
@@ -275,4 +339,8 @@ const styles = StyleSheet.create({
   issueText: { fontSize: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1, gap: spacing.xs },
+  checks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.sm },
+  check: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  statusSquare: { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
+  checkText: { fontSize: 15 },
 });

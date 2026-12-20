@@ -153,14 +153,14 @@ describe('exportDeckText', () => {
     const text = exportDeckText(cards, { fields: all, sort: 'type', headers: true });
     expect(text).toBe(
       [
-        'Commander',
+        '## Commander',
         '1x Valgavoth (dsc) 6',
         '',
-        'Deck',
-        '// Artifact',
+        '## Deck',
+        '### Artifact',
         '1x Sol Ring (c21) 263 *F*',
         '',
-        'Maybeboard',
+        '## Maybeboard',
         '1x Mana Crypt (cmm) 1 *E*',
       ].join('\n'),
     );
