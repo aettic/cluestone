@@ -94,9 +94,13 @@ export function CardRules({ name, oracleText }: { name: string; oracleText?: str
   );
 }
 
-/** The copyright line under an artist's name, as on the card itself. */
+/**
+ * The credit Scryfall's guidelines ask for wherever its art crop shows: the
+ * artist and the image's source. Scryfall's card data has no copyright
+ * string (only the artist), so the notice is Wizards' general one.
+ */
 export function copyrightLine(artist: string): string {
-  return `Illustrated by ${artist} · ™ & © Wizards of the Coast`;
+  return `Illustrated by ${artist}\n™ & © Wizards of the Coast\nCard image from Scryfall`;
 }
 
 /**
