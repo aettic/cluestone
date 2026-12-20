@@ -169,11 +169,11 @@ export default function DecksScreen() {
             </Pressable>
           )}
           {width > 0 && (
-            <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" onPress={() => setCreating('ready')} />]}</Masonry>
+            <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" label="New Ready deck" onPress={() => setCreating('ready')} />]}</Masonry>
           )}
           {width > 0 && wip.length > 0 && (
             <Disclosure label="Work in progress" open={showWip} onToggle={() => setShowWip(!showWip)}>
-              <Masonry columns={columns}>{[...wip.map(tile), <NewDeckTile key="new" onPress={() => setCreating('wip')} />]}</Masonry>
+              <Masonry columns={columns}>{[...wip.map(tile), <NewDeckTile key="new" label="New Work in progress deck" onPress={() => setCreating('wip')} />]}</Masonry>
             </Disclosure>
           )}
           {width > 0 && showArchivedDecks && archived.length > 0 && (
@@ -596,14 +596,14 @@ function Disclosure({ label, open, onToggle, children }: { label: string; open: 
  * solid. A border can't animate from dashed to solid, so a solid outline on
  * top fades in over the dashed one.
  */
-function NewDeckTile({ onPress }: { onPress: () => void }) {
+function NewDeckTile({ label, onPress }: { label: string; onPress: () => void }) {
   const colors = usePalette();
   const [hovered, setHovered] = useState(false);
   const ink = hovered ? colors.text : colors.textMuted;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="New deck"
+      accessibilityLabel={label}
       onPress={onPress}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}

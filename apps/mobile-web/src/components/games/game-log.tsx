@@ -44,12 +44,12 @@ export function GameBanner({ game }: { game: Pick<GameDetail, 'status' | 'winner
           ? 'The game was left unfinished'
           : 'Still being played';
   return (
-    <View style={[styles.banner, { backgroundColor: colors.surfaceRaised }]} accessible accessibilityLabel={`${result.label}. ${summary}`}>
-      <View style={[styles.result, { backgroundColor: result.fill }]}>
+    <View style={[styles.banner, { backgroundColor: colors.surfaceRaised }]}>
+      <View accessible accessibilityLabel={`Result: ${result.label}`} style={[styles.result, { backgroundColor: result.fill }]}>
         <ResultIcon size={26} color={result.text} />
         <Text style={[styles.resultText, { color: result.text }]}>{result.label}</Text>
       </View>
-      <View style={styles.winner}>
+      <View style={styles.winner} accessible accessibilityLabel={game.status === 'completed' && winnerName ? `Winner: ${summary}` : summary}>
         {game.status === 'completed' && winnerName && <Trophy size={22} color={winColor} />}
         <Text numberOfLines={2} style={[styles.winnerText, { color: colors.text }]}>
           {summary}
