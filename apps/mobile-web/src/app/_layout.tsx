@@ -108,6 +108,8 @@ function RootStack() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={duoBar} />
+      {/* Dialogs on iOS and iPadOS: real full-screen screens with their buttons in the navigation bar. */}
+      <Stack.Screen name="dialog" options={{ presentation: 'fullScreenModal', headerShown: true, animation: 'slide_from_bottom' }} />
     </Stack>
   );
 }
