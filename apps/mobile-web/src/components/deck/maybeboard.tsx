@@ -39,13 +39,16 @@ export function maybeboardGroups(entries: readonly ListEntry[], categories: read
   }));
 }
 
-/** How cards in the maybeboard get moved between categories. */
+/** Where cards can be dropped: the deck itself, or one of the maybeboard's categories (null for Uncategorized). */
+export type DropTarget = { kind: 'deck' } | { kind: 'category'; id: string | null };
+
+/** How cards get moved between the deck and the maybeboard's categories. */
 export interface Moving {
   /** A tap on a card's move handle: offer the categories to move it (and any other selected cards) to. */
   onChoose: (entry: ListEntry) => void;
   /** A card's handle was dragged onto a category (web): the entry ids that were dragged, and where to. */
-  onDrop: (entryIds: readonly string[], category: string | null) => void;
-  /** The entry ids a drag from this card carries: the whole selection when the card is in it. */
+  onDrop: (entryIds: readonly string[], target: DropTarget) => void;
+  /** The entry ids a drag from this card carries: the whole selection when the card is in it, else just the card. */
   dragIds: (entry: ListEntry) => string[];
   /** Opens a category's rename and delete dialog. */
   onEditCategory: (category: MaybeboardCategory) => void;
@@ -57,6 +60,14 @@ export interface Moving {
  * reassigned module-level variable read just before it's cleared.
  */
 const drag: { ids?: readonly string[] } = {};
+
+/** A card (or the selection it is part of) is being dragged: web drop zones take it from here. */
+export function startCardDrag(ids: readonly string[]) {
+  drag.ids = ids;
+}
+export function endCardDrag() {
+  drag.ids = undefined;
+}
 
 /**
  * A small button on a maybeboard card. Tap it to choose a category; on the
@@ -117,14 +128,14 @@ export function MoveHandle({ entry, moving, inline }: { entry: ListEntry; moving
 /** Marks a card so a drag from its handle shows the whole card. */
 export const moveCardData = { dataSet: { 'move-card': 'true' } } as object;
 
-/** A category's area: on the web, drop dragged cards here to move them into it. It lights up while a card is over it. */
+/** A category's (or the deck's) area: on the web, drop dragged cards here to move them into it. It lights up while a card is over it. */
 export function DropZone({
-  category,
+  target,
   moving,
   style,
   children,
 }: {
-  category: string | null;
+  target: DropTarget;
   moving: Moving | undefined;
   style?: object;
   children: ReactNode;
@@ -133,8 +144,10 @@ export function DropZone({
   const zone = useRef<ComponentRef<typeof View>>(null);
   const [over, setOver] = useState(false);
   const onDrop = useRef(moving?.onDrop);
+  const targetRef = useRef(target);
   useEffect(() => {
     onDrop.current = moving?.onDrop;
+    targetRef.current = target;
   });
   const active = !!moving;
   useEffect(() => {
@@ -156,7 +169,7 @@ export function DropZone({
       if (!ids) return;
       event.preventDefault();
       setOver(false);
-      onDrop.current?.(ids, category);
+      onDrop.current?.(ids, targetRef.current);
       drag.ids = undefined;
     };
     const end = () => setOver(false);
@@ -172,7 +185,7 @@ export function DropZone({
       element.removeEventListener('drop', drop);
       window.removeEventListener('dragend', end);
     };
-  }, [active, category]);
+  }, [active]);
   return (
     <View
       ref={zone}

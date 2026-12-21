@@ -17,6 +17,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import {
   Archive,
+  ArrowDownToLine,
   ChevronLeft,
   CircleCheck,
   EllipsisVertical,
@@ -25,11 +26,13 @@ import {
   ListFilter,
   Plus,
   SquareDashedMousePointer,
+  Trash2,
   Wrench,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
+import { type MenuItem, type MenuPoint, useMenu } from '@/components/context-menu';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
@@ -61,11 +64,12 @@ import {
   noFilter,
 } from '@/components/deck/deck-dialogs';
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
-import { CategoryDialog, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
+import { CategoryDialog, type DropTarget, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
 import { DeckGames } from '@/components/games/deck-games';
 import { useCustomStatuses } from '@/components/custom-statuses';
+import { useStatusChoices } from '@/components/deck/filter-choices';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -79,7 +83,7 @@ import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'remove';
+type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles';
 
 const viewIcons = { grid: LayoutGrid, list: List };
 const viewSymbols = { grid: 'square.grid.2x2', list: 'list.bullet' } as const;
@@ -266,13 +270,30 @@ export default function DeckScreen() {
     reload();
   };
   const allInMaybeboard = selection.length > 0 && selection.every((entry) => entry.section === 'maybeboard');
-  const moveCards = async (entryIds: readonly string[], category: string | null) => {
-    await moveToCategory(
-      db,
-      id,
-      entries.filter((entry) => entryIds.includes(entry.id)),
-      category,
-    );
+  const editList = async (edits: EntryEdit[], printing?: PrintedCard) => {
+    if (printing) await saveCards(db, [printing]);
+    await changeDeckList(db, id, edits);
+    reload();
+  };
+  const change = async (changes: DeckChanges) => {
+    await updateDeck(db, id, changes);
+    reload();
+  };
+  const moveCards = async (entryIds: readonly string[], target: DropTarget) => {
+    const cards = entries.filter((entry) => entryIds.includes(entry.id) && (entry.section === 'main' || entry.section === 'maybeboard'));
+    if (target.kind === 'deck') {
+      await editList(cards.filter((entry) => entry.section !== 'main').map((entry) => ({ kind: 'update', entryId: entry.id, changes: { section: 'main' } })));
+      return;
+    }
+    // Into the maybeboard first, if they're in the deck, then into the category.
+    const fromDeck = cards.filter((entry) => entry.section === 'main');
+    if (fromDeck.length > 0)
+      await changeDeckList(
+        db,
+        id,
+        fromDeck.map((entry) => ({ kind: 'update', entryId: entry.id, changes: { section: 'maybeboard', commander: false } })),
+      );
+    await moveToCategory(db, id, cards, target.id);
     reload();
   };
   const [identifying, setIdentifying] = useState(false);
@@ -299,11 +320,10 @@ export default function DeckScreen() {
     }
   };
   const moving: Moving = {
-    onChoose: (entry) => setMoveTargets(moving.dragIds(entry)),
-    onDrop: (entryIds, category) => void moveCards(entryIds, category),
-    // A selected card carries the rest of the selected maybeboard cards with it.
-    dragIds: (entry) =>
-      selectedIds.has(entry.id) ? selection.filter((other) => other.section === 'maybeboard').map((other) => other.id) : [entry.id],
+    onChoose: (entry) => setMoveTargets([entry.id, ...(selectedIds.has(entry.id) ? selection.filter((other) => other.section === 'maybeboard' && other.id !== entry.id).map((other) => other.id) : [])]),
+    onDrop: (entryIds, target) => void moveCards(entryIds, target),
+    // A selected card carries the rest of the selection with it; any other card goes alone.
+    dragIds: (entry) => (selectedIds.has(entry.id) ? selection.map((other) => other.id) : [entry.id]),
     onEditCategory: setEditingCategory,
   };
   const movingEntries = entries.filter((entry) => moveTargets?.includes(entry.id));
@@ -315,6 +335,89 @@ export default function DeckScreen() {
         changes: allInMaybeboard ? { section: 'main' } : { section: 'maybeboard', commander: false },
       })),
     );
+
+  // Shortcuts and the right click / press and hold menu act on the card they're on, or on the whole
+  // selection when that card is part of it.
+  const statusChoicesFor = useStatusChoices();
+  const { open: showMenu, element: menuElement } = useMenu();
+  const [removeIds, setRemoveIds] = useState<string[]>();
+  const hoveredEntry = useRef<string | undefined>(undefined);
+  const targetsOf = (entry: ListEntry) => (selectedIds.has(entry.id) ? selection : [entry]);
+  const changeQuantity = (targets: readonly ListEntry[], delta: number) =>
+    editList(
+      targets.map((entry): EntryEdit =>
+        entry.quantity + delta < 1 ? { kind: 'remove', entryId: entry.id } : { kind: 'update', entryId: entry.id, changes: { quantity: entry.quantity + delta } },
+      ),
+    );
+  const moveToSection = (targets: readonly ListEntry[], section: 'main' | 'maybeboard') =>
+    editList(
+      targets
+        .filter((entry) => entry.section !== section && (entry.section === 'main' || entry.section === 'maybeboard'))
+        .map((entry): EntryEdit => ({ kind: 'update', entryId: entry.id, changes: section === 'main' ? { section } : { section, commander: false } })),
+    );
+  const toggleStatus = (targets: readonly ListEntry[], status: string) => {
+    const withOracle = targets.filter((entry) => entry.card);
+    const all = withOracle.every((entry) => entry.annotation?.statuses.includes(status));
+    const seen = new Set<string>();
+    void relabel(
+      withOracle.flatMap((entry) => {
+        const oracleId = entry.card!.oracleId;
+        if (seen.has(oracleId)) return [];
+        seen.add(oracleId);
+        const current = entry.annotation?.statuses ?? [];
+        return [{ oracleId, changes: { statuses: all ? current.filter((value) => value !== status) : [...new Set([...current, status])] } }];
+      }),
+    );
+  };
+  const openCardMenu = (entry: ListEntry, point: MenuPoint) => {
+    const targets = targetsOf(entry);
+    const inDeck = targets.some((target) => target.section === 'main');
+    const inMaybeboard = targets.some((target) => target.section === 'maybeboard');
+    const items: MenuItem[] = [];
+    if (inMaybeboard) items.push({ label: 'Move to Deck', Icon: ArrowDownToLine, onPress: () => void moveToSection(targets, 'main') });
+    if (inDeck) items.push({ label: 'Move to Maybeboard', Icon: Archive, onPress: () => void moveToSection(targets, 'maybeboard') });
+    for (const status of statusChoicesFor([]).filter((choice) => choice.id !== 'game-changer'))
+      items.push({
+        label: status.label,
+        color: status.color,
+        checked: targets.every((target) => target.annotation?.statuses.includes(status.id)),
+        separated: items.length > 0 && !items.some((item) => item.color),
+        onPress: () => toggleStatus(targets, status.id),
+      });
+    items.push({
+      label: selectedIds.has(entry.id) ? 'Deselect' : 'Select',
+      Icon: SquareDashedMousePointer,
+      separated: true,
+      onPress: () => toggleSelected(entry),
+    });
+    items.push({ label: 'Delete', Icon: Trash2, destructive: true, onPress: () => setRemoveIds(targets.map((target) => target.id)) });
+    showMenu({ title: targets.length > 1 ? `${targets.length} cards` : (entry.card?.name ?? 'Card'), point, items });
+  };
+  // Keyboard shortcuts while the pointer is over a card (web): - and + change the quantity; D and M move it to the Deck or Maybeboard.
+  const shortcut = useRef<(key: string) => boolean>(() => false);
+  useEffect(() => {
+    shortcut.current = (key) => {
+      const entry = entries.find((candidate) => candidate.id === hoveredEntry.current);
+      if (!entry || (entry.commander === 1 && entry.section === 'main')) return false;
+      const targets = targetsOf(entry);
+      if (key === '-') void changeQuantity(targets, -1);
+      else if (key === '+' || key === '=') void changeQuantity(targets, 1);
+      else if (key === 'd') void moveToSection(targets, 'main');
+      else if (key === 'm') void moveToSection(targets, 'maybeboard');
+      else return false;
+      return true;
+    };
+  });
+  useEffect(() => {
+    if (Platform.OS !== 'web' || editing || openCard || removeIds) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if ((event.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (shortcut.current(event.key.toLowerCase())) event.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [editing, openCard, removeIds]);
 
   const add: ToolbarAction = {
     key: 'add',
@@ -374,15 +477,6 @@ export default function DeckScreen() {
       ];
   useToolbarActions(actions, `${id} ${view} ${filtering} ${compact} ${choosing}`);
 
-  const editList = async (edits: EntryEdit[], printing?: PrintedCard) => {
-    if (printing) await saveCards(db, [printing]);
-    await changeDeckList(db, id, edits);
-    reload();
-  };
-  const change = async (changes: DeckChanges) => {
-    await updateDeck(db, id, changes);
-    reload();
-  };
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
   // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
   useToolbarBack(isNativeChrome ? { label: 'Back to decks', onPress: back } : undefined);
@@ -396,6 +490,11 @@ export default function DeckScreen() {
     highlighted,
     selecting: choosing,
     onSelect: toggleSelected,
+    moving,
+    onMenu: openCardMenu,
+    onHoverEntry: (entryId: string | undefined) => {
+      hoveredEntry.current = entryId;
+    },
     onDragBegin: (additive: boolean) => {
       dragBase.current = additive ? selectedIds : new Set<string>();
     },
@@ -542,12 +641,12 @@ export default function DeckScreen() {
                       await addMaybeboardCategory(db, id, name, randomUUID);
                       reload();
                     }}>
-                    <DeckCards view={view} groups={maybeboard} moving={moving} {...cardProps} />
+                    <DeckCards view={view} groups={maybeboard} {...cardProps} />
                   </MaybeboardSection>
                 )}
                 {entries.length > 0 && (
                   <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)} onIdentify={() => void identifyTokens()} identifying={identifying}>
-                    {tokens.length > 0 && <DeckCards view={view} groups={tokens} {...cardProps} />}
+                    {tokens.length > 0 && <DeckCards view={view} groups={tokens} {...cardProps} moving={undefined} />}
                   </TokensSection>
                 )}
                 {!wide && !beside && !isNativeChrome && deckStats}
@@ -586,7 +685,7 @@ export default function DeckScreen() {
             onRoles={() => setEditing('roles')}
             onMove={moveSelection}
             onCategory={allInMaybeboard ? () => setMoveTargets(selection.map((entry) => entry.id)) : undefined}
-            onRemove={() => setEditing('remove')}
+            onRemove={() => setRemoveIds(selection.map((entry) => entry.id))}
             onSelectAll={() =>
               setSelectedIds(
                 new Set(shown.filter((entry) => !(entry.commander === 1 && entry.section === 'main')).map((entry) => entry.id)),
@@ -613,17 +712,17 @@ export default function DeckScreen() {
           onClose={close}
         />
       )}
-      {editing === 'remove' && (
-        <Dialog title={`Remove ${selection.length} ${selection.length === 1 ? 'card' : 'cards'}?`} onClose={close}>
+      {removeIds && (
+        <Dialog title={`Remove ${removeIds.length} ${removeIds.length === 1 ? 'card' : 'cards'}?`} onClose={() => setRemoveIds(undefined)}>
           <DialogText>They come out of the deck. You can add them again later.</DialogText>
           <DialogActions>
-            <DialogButton label="Cancel" onPress={close} />
+            <DialogButton label="Cancel" onPress={() => setRemoveIds(undefined)} />
             <DialogButton
               label="Remove"
               kind="warning"
               onPress={() =>
-                void editList(selection.map((entry) => ({ kind: 'remove', entryId: entry.id }))).then(() => {
-                  close();
+                void editList(removeIds.map((entryId) => ({ kind: 'remove', entryId }))).then(() => {
+                  setRemoveIds(undefined);
                   stopSelecting();
                 })
               }
@@ -631,6 +730,7 @@ export default function DeckScreen() {
           </DialogActions>
         </Dialog>
       )}
+      {menuElement}
 
       {opened && (
         <CardDialog
@@ -693,7 +793,7 @@ export default function DeckScreen() {
           categories={categories}
           onMove={(category) => {
             setMoveTargets(undefined);
-            void moveCards(moveTargets, category);
+            void moveCards(moveTargets, { kind: 'category', id: category });
           }}
           onClose={() => setMoveTargets(undefined)}
         />
