@@ -35,9 +35,6 @@ export default function GamesScreen() {
   // The game a swipe action is for, and which one.
   const [swiped, setSwiped] = useState<{ game: GameSummary; action: 'result' | 'delete' }>();
   const [problem, setProblem] = useState<string>();
-  // When the Top deck box doesn't fit beside the record it drops to a second line; both then centre.
-  const [rows, setRows] = useState<{ record?: number; top?: number }>({});
-  const stacked = rows.record !== undefined && rows.top !== undefined && rows.top > rows.record;
   const finish = (task: Promise<void>) =>
     task.then(
       () => {
@@ -74,25 +71,21 @@ export default function GamesScreen() {
         <Card>
           <View style={styles.summary}>
             <View
-              style={[styles.recordSide, stacked && styles.centered]}
-              onLayout={(event) => setRows((current) => ({ ...current, record: event.nativeEvent.layout.y }))}>
-              <View style={[styles.record, stacked && styles.recordCentered]}>
+              style={styles.recordSide}>
+              <View style={styles.record}>
                 <Stat Icon={ChessKnight} count={record.played} label="played" color={colors.text} />
                 <Stat Icon={Trophy} count={record.wins} label="won" color={winColor} />
                 <Stat Icon={Swords} count={record.losses} label="lost" color={lossColor} />
                 {record.other > 0 && <Stat Icon={Handshake} count={record.other} label="drawn" color={colors.textMuted} />}
               </View>
-              <View style={stacked && styles.centered}>
-                <Body muted>{describeWinRate(record)}</Body>
-              </View>
+              <Body muted>{describeWinRate(record)}</Body>
             </View>
             {top && (
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`Top deck: ${top.name}, ${top.wins} ${top.wins === 1 ? 'win' : 'wins'}. Open deck`}
                 onPress={() => router.push(`/decks/${top.deckId}`)}
-                onLayout={(event) => setRows((current) => ({ ...current, top: event.nativeEvent.layout.y }))}
-                style={({ pressed }) => [styles.topDeck, stacked && styles.topDeckCentered, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
+                style={({ pressed }) => [styles.topDeck, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
                 {top.cover && data?.art.get(top.cover) ? (
                   <Image source={{ uri: data.art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
                 ) : (
@@ -100,7 +93,7 @@ export default function GamesScreen() {
                     <Layers size={28} color={colors.textMuted} />
                   </View>
                 )}
-                <View style={[styles.topText, stacked && styles.topTextCentered]}>
+                <View style={styles.topText}>
                   <Text style={[styles.topLabel, { color: colors.textMuted }]}>Top deck</Text>
                   <Text numberOfLines={1} style={[styles.topName, { color: colors.text }]}>
                     {top.name}
@@ -200,10 +193,6 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   // The record keeps its size and the Top deck box gives way, so they share one line until there's really no room.
   recordSide: { gap: spacing.sm, flexGrow: 1, flexShrink: 0 },
-  centered: { alignItems: 'center' },
-  recordCentered: { justifyContent: 'center' },
-  topDeckCentered: { width: '100%', justifyContent: 'center' },
-  topTextCentered: { flex: 0, flexShrink: 1 },
   record: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
   stat: { alignItems: 'center', minWidth: 56 },
   statIcon: { height: 26, justifyContent: 'center' },
