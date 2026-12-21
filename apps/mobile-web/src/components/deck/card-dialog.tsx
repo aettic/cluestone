@@ -20,11 +20,11 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { FoilShine } from '@/components/deck/foil-shine';
@@ -117,9 +117,9 @@ export function CardDialog({
 
   // On iPhone Duo the card view fills the page (a dialog would cover the side bar), and its buttons
   // are in the bar: Close first, then Edit, Move and Remove.
-  useToolbarBack(isIPhoneDuo ? { label: 'Close', sfSymbol: 'xmark', onPress: onClose } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Close', sfSymbol: 'xmark', onPress: onClose } : undefined);
   useToolbarActions(
-    isIPhoneDuo
+    isNativeChrome
       ? actions.map((action) => ({
           key: action.label,
           label: action.label,
@@ -173,7 +173,7 @@ export function CardDialog({
           <Text accessibilityRole="header" style={[styles.name, { color: colors.text }]}>
             {name}
           </Text>
-          {!isIPhoneDuo && <RoundButton label="Close" Icon={X} onPress={onClose} />}
+          {!isNativeChrome && <RoundButton label="Close" Icon={X} onPress={onClose} />}
         </View>
         {card && (
           <Text style={[styles.meta, { color: colors.textMuted }]}>
@@ -192,7 +192,7 @@ export function CardDialog({
           </View>
         )}
 
-        {!isIPhoneDuo && (
+        {!isNativeChrome && (
         <View style={styles.actionRow}>
           {actions.map((action) => (
             <RoundButton key={action.label} {...action} onHover={setHint} />
@@ -219,7 +219,7 @@ export function CardDialog({
     </View>
     </>
   );
-  if (isIPhoneDuo) return <DuoCardPage>{content}</DuoCardPage>;
+  if (isNativeChrome) return <DuoCardPage>{content}</DuoCardPage>;
   return (
     <Dialog title={name} onClose={onClose} maxWidth={wide ? 1040 : 480} showTitle={false}>
       {content}
@@ -624,7 +624,7 @@ function DuoCardPage({ children }: { children: ReactNode }) {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
       {/* Keeps the content clear of the side bar, as the other pages do. */}
       <PageSafeArea edges={pageEdges()} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }}>
+        <ScrollView contentContainerStyle={{ padding: spacing.md, paddingTop: inset + spacing.md }} {...keyboardScroll}>
           {children}
           <BottomInset />
         </ScrollView>

@@ -1,3 +1,4 @@
+import { keyboardScroll } from '@/components/dialog';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
@@ -40,7 +41,7 @@ export function Drawer({
         aria-label={title}
         style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
-        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent]} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent]} {...keyboardScroll}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>

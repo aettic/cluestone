@@ -12,7 +12,7 @@ import { Body } from '@/components/screen';
 import { SearchField } from '@/components/search-field';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
-import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
@@ -34,7 +34,7 @@ export default function AddCardsScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
-  useToolbarBack(isIPhoneDuo ? { label: 'Back to the deck', onPress: () => router.back() } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Back to the deck', onPress: () => router.back() } : undefined);
   const inset = useToolbarInset();
   const [text, setText] = useState('');
   const [results, setResults] = useState<{ cards: PrintedCard[]; page?: CardPage; total?: number }>();
@@ -107,7 +107,7 @@ export default function AddCardsScreen() {
       <View style={[styles.top, { paddingTop: inset + spacing.md }]}>
         <View style={styles.content}>
           <View style={styles.header}>
-            {isIPhoneDuo ? null : (
+            {isNativeChrome ? null : (
               <Pressable accessibilityRole="button" accessibilityLabel="Back to the deck" onPress={() => router.back()} hitSlop={8}>
                 <ChevronLeft size={26} color={colors.text} />
               </Pressable>
@@ -189,6 +189,7 @@ export default function AddCardsScreen() {
         onEndReached={more}
         onEndReachedThreshold={0.5}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         renderItem={({ item }) => (
           <ResultRow
             card={item}

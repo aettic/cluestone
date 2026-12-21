@@ -1,4 +1,5 @@
 import { type PrintedCard, deckColorCounts, topDeckTags } from '@cluestone/domain';
+import { ArtCredit, ArtImage } from '@/components/card-text';
 import {
   type DeckStatus,
   type DeckSummary,
@@ -32,7 +33,7 @@ import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
-import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
+import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
@@ -80,7 +81,7 @@ export default function DecksScreen() {
     setCreating(true);
     router.setParams({ new: undefined });
   }, [startNew, router]);
-  const creatingPage = isIPhoneDuo && creating;
+  const creatingPage = isNativeChrome && creating;
   const [showWip, setShowWip] = useState(true);
   const [showArchived, setShowArchived] = useState(true);
   const { showArchivedDecks } = useAppSettings();
@@ -104,7 +105,7 @@ export default function DecksScreen() {
   ];
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
-    isIPhoneDuo ? [newDeckAction, ...views] : [...views, newDeckAction],
+    isNativeChrome ? [newDeckAction, ...views] : [...views, newDeckAction],
     view,
   );
 
@@ -135,7 +136,7 @@ export default function DecksScreen() {
   );
 
   return (
-    <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isIPhoneDuo && !friendDeckOpen} maxWidth={1500}>
+    <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isNativeChrome && !friendDeckOpen} maxWidth={1500}>
       {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
@@ -655,14 +656,17 @@ function DeckTile({
         onHoverOut={() => setHovered(false)}
         style={({ pressed }) => [StyleSheet.absoluteFill, pressed && { backgroundColor: 'rgba(255,255,255,0.04)' }]}
       />
-      <View pointerEvents="none">
+      <View pointerEvents="box-none">
         {art ? (
-          <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <View pointerEvents="none">
+            <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          </View>
         ) : (
-          <View style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
+          <View pointerEvents="none" style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
             <Layers size={32} color={colors.textMuted} />
           </View>
         )}
+        <ArtCredit uri={art} compact />
       </View>
       <View style={styles.details} pointerEvents="box-none">
         <View pointerEvents="none" style={styles.detailsTop}>
@@ -771,8 +775,8 @@ function NewDeckDialog({
     }
   };
   // On iPhone Duo the form is a page of its own: Cancel and a Create checkmark sit in the side bar.
-  useToolbarBack(isIPhoneDuo ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
-  useToolbarActions(isIPhoneDuo ? [saveAction(create, !deckName, 'Create')] : [], `new-deck-${deckName ? 'ok' : 'empty'} ${status} ${bracket} ${commander?.id} ${artwork?.id}`);
+  useToolbarBack(isNativeChrome ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarActions(isNativeChrome ? [saveAction(create, !deckName, 'Create')] : [], `new-deck-${deckName ? 'ok' : 'empty'} ${status} ${bracket} ${commander?.id} ${artwork?.id}`);
   const art = (artwork ?? commander)?.artCrop;
   const form = (
     <>
@@ -801,7 +805,7 @@ function NewDeckDialog({
       <DialogText muted>Commander (optional)</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {commander.artCrop && <ArtImage uri={commander.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Remove the commander" onPress={() => setCommander(undefined)} hitSlop={8}>
             <X size={18} color={colors.textMuted} />
@@ -841,7 +845,7 @@ function NewDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />}
+          {card.artCrop && <ArtImage uri={card.artCrop} style={styles.thumb} />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}
@@ -868,7 +872,7 @@ function NewDeckDialog({
       <DialogText muted>Status</DialogText>
       <DeckStatusMenu status={status} onChange={setStatus} exclude={['archived']} />
       <BracketPicker value={bracket} onChange={setBracket} />
-      {!isIPhoneDuo && (
+      {!isNativeChrome && (
         <DialogActions>
           <DialogButton label="Cancel" onPress={onClose} />
           <DialogButton label="Create" kind="primary" disabled={!deckName} onPress={create} />
@@ -876,7 +880,7 @@ function NewDeckDialog({
       )}
     </>
   );
-  if (isIPhoneDuo) return <View style={styles.newDeckPage}>{form}</View>;
+  if (isNativeChrome) return <View style={styles.newDeckPage}>{form}</View>;
   return (
     <Dialog title="New deck" onClose={onClose}>
       {form}

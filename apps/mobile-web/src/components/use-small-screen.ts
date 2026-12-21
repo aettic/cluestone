@@ -17,6 +17,12 @@ export function useSmallScreen() {
  * buttons under them (see duo-bar.tsx). iOS decides where the bar goes in each position;
  * where it uses horizontal bars, the same buttons sit in a native bar along the top.
  */
+/**
+ * iOS and iPadOS: the app uses the system's own bars (a native tab bar, and the page's buttons as
+ * native navigation bar buttons) instead of its floating toolbar. Desktop and Android keep the toolbar.
+ */
+export const isNativeChrome = Platform.OS === 'ios';
+
 export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').startsWith('iPhone Duo');
 
 /**
@@ -28,7 +34,7 @@ export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').sta
 export function pageEdges(bottom = false): Edge[] {
   // On Duo the page runs to the bottom of the screen under the tab bar; it pads its end by the
   // bar's inset instead (see BottomInset).
-  if (isIPhoneDuo) return ['left', 'right'];
+  if (isNativeChrome) return ['left', 'right'];
   if (bottom) return ['left', 'right', 'bottom'];
   return ['left', 'right'];
 }

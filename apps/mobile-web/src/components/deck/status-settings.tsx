@@ -1,5 +1,5 @@
 import type { CustomCardStatus } from '@cluestone/db';
-import { cardStatuses } from '@cluestone/domain';
+import { type BuiltInCardStatus, cardStatuses } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Check, Pencil, Plus } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -38,26 +38,30 @@ const swatches = [
 /** How many matching icons the picker shows at once; typing narrows them. */
 const iconLimit = 120;
 
+/** A status being edited; `builtIn` is set for one of the six defaults, which cards store by id. */
+type EditableStatus = CustomCardStatus & { builtIn?: BuiltInCardStatus };
+
 /**
- * Card statuses, in Deck settings and in Settings: your custom statuses, each with its
+ * Card statuses, in Deck settings and in Settings: the default statuses and your own, each with its
  * color and icon, and a button to make another. They're shared by every deck;
  * statuses this deck's cards use that have no color or icon yet are listed too.
  */
 export function CustomStatusSettings({ usedInDeck = [] }: { usedInDeck?: readonly string[] }) {
   const colors = usePalette();
-  const { statuses } = useCustomStatuses();
-  const [editing, setEditing] = useState<CustomCardStatus>();
+  const { statuses, builtIns } = useCustomStatuses();
+  const [editing, setEditing] = useState<EditableStatus>();
   const rows = useMemo(() => {
     const unstyled = usedInDeck
       .filter((label) => !cardStatuses.some((builtIn) => builtIn.id === label))
       .filter((label) => !statuses.some((status) => status.label === label))
       .map((label) => ({ id: '', label, icon: null, color: null }));
-    return [...statuses, ...unstyled].sort((a, b) => a.label.localeCompare(b.label));
-  }, [statuses, usedInDeck]);
+    const defaults: EditableStatus[] = builtIns.map((status) => ({ ...status, builtIn: status.id }));
+    return [...defaults, ...[...statuses, ...unstyled].sort((a, b) => a.label.localeCompare(b.label))];
+  }, [statuses, builtIns, usedInDeck]);
   return (
     <View style={styles.section}>
-      <DialogText muted>Custom card statuses, shared by all your decks. Tap one to change its name, color or icon.</DialogText>
-      {rows.map((status) => {
+      <DialogText muted>Card statuses, shared by all your decks. Tap one to change its name, color or icon.</DialogText>
+      {rows.map((status: EditableStatus) => {
         const color = status.color ?? customStatusColor;
         return (
           <Pressable
@@ -90,16 +94,16 @@ export function CustomStatusSettings({ usedInDeck = [] }: { usedInDeck?: readonl
 }
 
 /** Name, color and Lucide icon for one custom status, with a preview. */
-function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: () => void }) {
+function StatusEditor({ status, onClose }: { status: EditableStatus; onClose: () => void }) {
   const colors = usePalette();
-  const { save, remove } = useCustomStatuses();
+  const { save, remove, saveBuiltIn, removeBuiltIn } = useCustomStatuses();
   const [label, setLabel] = useState(status.label);
   const [color, setColor] = useState(status.color ?? customStatusColor);
   const [icon, setIcon] = useState(status.icon ?? 'tag');
   const [search, setSearch] = useState('');
   const [error, setError] = useState<string>();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const isNew = !status.id;
+  const isNew = !status.id && !status.builtIn;
   const icons = useMemo(() => {
     const words = search.trim().toLowerCase().split(/[\s-]+/).filter(Boolean);
     const found = lucideIconNames.filter((name) => words.every((word) => name.includes(word)));
@@ -109,7 +113,8 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
   const ink = inkFor(color);
   const done = async () => {
     try {
-      await save({ id: status.id || randomUUID(), label, icon, color }, status.label || undefined);
+      if (status.builtIn) await saveBuiltIn(status.builtIn, { label, color, icon });
+      else await save({ id: status.id || randomUUID(), label, icon, color }, status.label || undefined);
       onClose();
     } catch (reason) {
       setError(describeError(reason));
@@ -126,7 +131,8 @@ function StatusEditor({ status, onClose }: { status: CustomCardStatus; onClose: 
             label="Delete"
             kind="warning"
             onPress={async () => {
-              await remove(status);
+              if (status.builtIn) await removeBuiltIn(status.builtIn);
+              else await remove(status);
               onClose();
             }}
           />

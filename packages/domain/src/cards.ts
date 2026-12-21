@@ -127,3 +127,18 @@ export function isBackground(card: Pick<PrintedCard, 'typeLine'>): boolean {
 export function choosesBackground(card: Pick<PrintedCard, 'oracleText'>): boolean {
   return /\bchoose a background\b/i.test(card.oracleText ?? '');
 }
+
+/**
+ * Who illustrated each art crop shown in the app, by the crop's image address. Cards are read in
+ * many places and their art is passed around as a bare address, so whatever reads a card notes
+ * its artist here and anything that draws the art can add Scryfall's required credit.
+ */
+const artists = new Map<string, string>();
+
+export function rememberArtist(artCrop: string | undefined, artist: string | undefined): void {
+  if (artCrop && artist) artists.set(artCrop, artist);
+}
+
+export function artistForArt(artCrop: string | undefined): string | undefined {
+  return artCrop ? artists.get(artCrop) : undefined;
+}

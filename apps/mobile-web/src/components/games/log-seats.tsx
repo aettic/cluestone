@@ -1,4 +1,5 @@
 import { type GameEnding, turnOrder } from '@cluestone/domain';
+import { ArtCredit } from '@/components/card-text';
 import { Image } from 'expo-image';
 import { Check, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -58,6 +59,7 @@ export function LogSeats({
                   {info.art && (
                     <>
                       <Image source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                      <ArtCredit uri={info.art} compact corner="bottom-right" plain />
                       <View style={styles.shade} />
                     </>
                   )}
