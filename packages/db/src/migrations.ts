@@ -435,6 +435,37 @@ CREATE TABLE sync_state (
 );
 `,
   },
+  {
+    version: 8,
+    name: 'Seat colors and numbers may overlap while syncing',
+    withoutForeignKeys: true,
+    // Rows from the account are stored one at a time, and SQLite can't defer a UNIQUE check to the
+    // end of the transaction the way the server does. Two seats swapping colors (or numbers) in one
+    // sync therefore failed halfway ("UNIQUE constraint failed: game_seat.game_id, game_seat.color")
+    // and the download stayed stuck. The server still enforces both rules, deferred, and the app
+    // keeps them when it writes (setGameSeat), so the device only drops the immediate check.
+    sql: `
+${rebuild(
+  'game_seat',
+  ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'],
+  `id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE ${deferred},
+  seat INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 5),
+  profile_id TEXT NOT NULL REFERENCES profile (id) ${deferred},
+  deck_revision_id TEXT REFERENCES deck_revision (id) ${deferred},
+  opponent_deck_id TEXT REFERENCES opponent_deck (id) ${deferred},
+  color TEXT NOT NULL CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'purple')),
+  partner INTEGER NOT NULL DEFAULT 0,
+  journal TEXT,
+  CHECK (deck_revision_id IS NULL OR opponent_deck_id IS NULL)`,
+  [
+    'CREATE INDEX game_seat_game ON game_seat (game_id, seat);',
+    'CREATE INDEX game_seat_profile ON game_seat (profile_id);',
+    'CREATE INDEX game_seat_revision ON game_seat (deck_revision_id);',
+  ],
+)}
+`,
+  },
 ];
 
 /** The schema version this code expects. */

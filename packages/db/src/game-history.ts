@@ -143,23 +143,27 @@ export async function setGameSeat(
     if (!current) throw new Error('That deck has no list to link.');
     revisionId = current.id;
   }
-  await db.runAsync(
-    `INSERT INTO game_seat (id, game_id, seat, profile_id, deck_revision_id, opponent_deck_id, color, partner, journal)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
-     ON CONFLICT (game_id, seat) DO UPDATE SET
-       profile_id = excluded.profile_id,
-       deck_revision_id = excluded.deck_revision_id,
-       opponent_deck_id = excluded.opponent_deck_id`,
-    [
-      newId(),
-      gameId,
-      seat,
+  const existing = await db.getFirstAsync<{ id: string }>('SELECT id FROM game_seat WHERE game_id = ? AND seat = ?', [gameId, seat]);
+  if (existing) {
+    // An existing seat keeps its color and Partner toggle.
+    await db.runAsync('UPDATE game_seat SET profile_id = ?, deck_revision_id = ?, opponent_deck_id = ? WHERE id = ?', [
       player.profileId,
       revisionId,
       opponentDeckId,
-      options.color ?? defaultSeatColors[seat] ?? 'red',
-      options.partner ? 1 : 0,
-    ],
+      existing.id,
+    ]);
+    return;
+  }
+  // The device doesn't enforce one color per game (the account does, at the end of each sync), so
+  // pick one no other seat has: the one asked for, else the seat's usual one, else the first free.
+  const taken = new Set(
+    (await db.getAllAsync<{ color: string }>('SELECT color FROM game_seat WHERE game_id = ?', [gameId])).map((row) => row.color),
+  );
+  const color = [options.color, defaultSeatColors[seat], ...defaultSeatColors].find((candidate) => candidate && !taken.has(candidate)) ?? 'red';
+  await db.runAsync(
+    `INSERT INTO game_seat (id, game_id, seat, profile_id, deck_revision_id, opponent_deck_id, color, partner, journal)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+    [newId(), gameId, seat, player.profileId, revisionId, opponentDeckId, color, options.partner ? 1 : 0],
   );
 }
 
