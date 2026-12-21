@@ -1,3 +1,4 @@
+import { deviceCornerRadius } from '@/components/device-corner-radius';
 import * as Device from 'expo-device';
 import { Platform, useWindowDimensions } from 'react-native';
 import type { Edge } from 'react-native-safe-area-context';
@@ -40,12 +41,10 @@ export function pageEdges(bottom = false): Edge[] {
 }
 
 /**
- * On an iPhone the display's corners are rounded far more than a seat's or a panel's. iOS
- * doesn't tell apps the display's radius; this one is measured by eye from iPhone Duo, and
- * close to other recent iPhones'. Something that sits in a corner, a gap in from the edge,
- * rounds by this less the gap so the two curves run side by side.
+ * The display's corner radius (see device-corner-radius.ts). Something that sits in a corner, a gap in
+ * from the edge, rounds by this less the gap so the two curves run side by side.
  */
-export const screenCornerRadius = 52;
+export const screenCornerRadius = deviceCornerRadius;
 
 /**
  * Whether the window is too short for the side bar to hold the page's buttons and the five-tab
