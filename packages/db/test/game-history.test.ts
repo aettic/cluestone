@@ -59,6 +59,16 @@ describe('seats', () => {
     expect(seat?.player_name).toBe('You');
   });
 
+  it('never gives two seats of a game the same color', async () => {
+    await saveTrackerGame(db, 'g1', newGame({ seatCount: 3 }), ids.newId);
+    await setGameSeat(db, 'g1', 0, { profileId: me }, ids.newId, { color: 'blue' });
+    await setGameSeat(db, 'g1', 1, { profileId: friend }, ids.newId, { color: 'blue' });
+    await setGameSeat(db, 'g1', 2, { profileId: friend }, ids.newId);
+    const colors = (await listGameSeats(db, 'g1')).map((seat) => seat.color);
+    expect(new Set(colors).size).toBe(3);
+    expect(colors[0]).toBe('blue');
+  });
+
   it('keeps the journal when the player changes and clears a seat', async () => {
     await saveTrackerGame(db, 'g1', newGame({ seatCount: 3 }), ids.newId);
     const opponent = await createOpponentDeck(db, friend, { name: 'Elves', commander: null, bracketLevel: null }, ids);

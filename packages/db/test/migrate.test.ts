@@ -127,13 +127,14 @@ describe('schema rules', () => {
     }
   });
 
-  it('keeps seat colors unique and a winner only on completed games', async () => {
+  it('accepts overlapping seat colors (the account checks them) and keeps a winner only on completed games', async () => {
     const profile = await ensureSelfProfile(db, newId);
     await db.runAsync("INSERT INTO game (id, played_on, created_at, updated_at) VALUES ('g', '2026-12-13', ?, ?)", [now, now]);
     const seat = (seat: number, color: string) =>
       db.runAsync('INSERT INTO game_seat (id, game_id, seat, profile_id, color) VALUES (?, ?, ?, ?, ?)', [newId(), 'g', seat, profile.id, color]);
     await seat(0, 'red');
-    await expect(seat(1, 'red')).rejects.toThrow(/UNIQUE/);
+    // The device lets colors overlap for a moment while a sync is stored; the account enforces uniqueness.
+    await seat(1, 'red');
     await expect(seat(1, 'pink')).rejects.toThrow(/CHECK/);
     await expect(db.runAsync("UPDATE game SET winner_seat = 0 WHERE id = 'g'", [])).rejects.toThrow(/CHECK/);
     await db.runAsync("UPDATE game SET status = 'completed', winner_seat = 0 WHERE id = 'g'", []);
