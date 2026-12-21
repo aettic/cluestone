@@ -185,7 +185,10 @@ export function GameMenu({
               const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
               const off = !randomMode && disabled[action as GameMenuAction] === true;
-              const box = size * 0.26;
+              const box = size * (randomMode ? 0.3 : 0.26);
+              const baseIcon = Math.max(20, Math.min(40, size * 0.075));
+              // The dice and coin read best big: about 3x, as far as the wedge has room for.
+              const iconSize = randomMode ? Math.min(baseIcon * 3, box * 0.68) : baseIcon;
               return (
                 <Pressable
                   key={action}
@@ -206,7 +209,7 @@ export function GameMenu({
                     },
                     lit === index && !off && { backgroundColor: colors.surfaceRaised },
                   ]}>
-                  <Icon size={Math.max(20, Math.min(40, size * 0.075))} color={off ? colors.textMuted : colors.text} />
+                  <Icon size={iconSize} color={off ? colors.textMuted : colors.text} />
                   <Text
                     style={[
                       styles.label,
