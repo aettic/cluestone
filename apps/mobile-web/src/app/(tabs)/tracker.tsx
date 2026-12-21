@@ -55,7 +55,7 @@ import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { type Point, TurnButton } from '@/components/turn-button';
-import { radius, seatColorValues, spacing } from '@/theme/colors';
+import { radius, seatColorValues, seatDrawerColor, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 function describeEnding(game: TrackerGame, names: readonly string[]): string {
@@ -358,7 +358,7 @@ function Tracker({
                     swipes && index === 0 && styles.upsideDown,
                     swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
-                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} color={seatColorValues[game.colors[seat]!]} onClose={() => setDamageFor(undefined)} />}
+                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
@@ -498,7 +498,7 @@ function Tracker({
                       }
                     />
                   )}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2, color: seatColorValues[game.colors[seat]!] })}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
                 </View>
               );
               return swipes ? (
