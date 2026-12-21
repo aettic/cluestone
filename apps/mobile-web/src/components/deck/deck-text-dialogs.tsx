@@ -12,15 +12,15 @@ import {
 } from '@cluestone/domain';
 import { resolveDeckList } from '@cluestone/scryfall';
 import * as Clipboard from 'expo-clipboard';
-import { CheckSquare, Download, Square } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronDown, ChevronUp, Download } from 'lucide-react-native';
+import { type ReactNode, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, Share, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { StatusIcon, uncategorizedId, uncategorizedStatus, useStatusChoices } from '@/components/deck/filter-choices';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import type { ListEntry } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
-import { radius, spacing } from '@/theme/colors';
+import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { describeError } from '@/components/error-details';
 
@@ -198,7 +198,7 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
   const [fields, setFields] = useState<Set<ExportField>>(() => new Set(['quantity', 'set', 'number', 'finish']));
   const [sort, setSort] = useState<ExportSort>('section');
   const [headers, setHeaders] = useState(true);
-  const [maybeboard, setMaybeboard] = useState(true);
+  const [maybeboard, setMaybeboard] = useState(false);
   /** Only cards with any of these statuses; none chosen means every card. */
   const [onlyStatuses, setOnlyStatuses] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
@@ -254,12 +254,23 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
           <DialogButton key={field.key} fit label={field.label} selected={fields.has(field.key)} onPress={() => toggle(field.key)} />
         ))}
       </DialogActions>
-      <DialogText muted>Sort by</DialogText>
-      <DialogActions>
-        {exportSorts.map((option) => (
-          <DialogButton key={option.key} fit label={option.label} selected={sort === option.key} onPress={() => setSort(option.key)} />
-        ))}
-      </DialogActions>
+      <Drop label="Sort by" value={exportSorts.find((option) => option.key === sort)?.label ?? ''}>
+        {(close) =>
+          exportSorts.map((option) => (
+            <Pressable
+              key={option.key}
+              accessibilityRole="button"
+              accessibilityState={{ selected: sort === option.key }}
+              onPress={() => {
+                setSort(option.key);
+                close();
+              }}
+              style={[styles.option, sort === option.key && { backgroundColor: colors.surfaceRaised }]}>
+              <Text style={[styles.checkText, { color: colors.text }]}>{option.label}</Text>
+            </Pressable>
+          ))
+        }
+      </Drop>
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <DialogText>Headings</DialogText>
@@ -272,28 +283,32 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
         </View>
         <Switch accessibilityLabel="Include the maybeboard" value={maybeboard} onValueChange={setMaybeboard} {...switchProps} />
       </View>
-      <DialogText muted>Only cards with these statuses (none checked: every card)</DialogText>
-      <View style={styles.checks}>
-        {statusOptions.map((status) => {
-          const checked = onlyStatuses.includes(status.id);
-          const Box = checked ? CheckSquare : Square;
-          return (
-            <Pressable
-              key={status.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked }}
-              accessibilityLabel={status.label}
-              onPress={() => toggleStatus(status.id)}
-              style={styles.check}>
-              <Box size={20} color={checked ? colors.tint : colors.textMuted} />
-              <View style={[styles.statusSquare, { backgroundColor: status.color }]}>
-                <StatusIcon icon={status.icon} size={13} color={status.ink} />
-              </View>
-              <Text style={[styles.checkText, { color: colors.text }]}>{status.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Drop label="Card statuses" value={onlyStatuses.length === 0 ? 'All cards' : `${onlyStatuses.length} chosen`}>
+        {() => (
+          <>
+            <DialogText muted>Only cards with a colored status are exported. None colored: every card.</DialogText>
+            {statusOptions.map((status) => {
+              const on = onlyStatuses.includes(status.id);
+              return (
+                <Pressable
+                  key={status.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={status.label}
+                  onPress={() => toggleStatus(status.id)}
+                  style={[styles.banner, { backgroundColor: on ? withAlpha(status.color, 0.4) : colors.surfaceRaised }]}>
+                  <View style={[styles.statusSwatch, { backgroundColor: on ? status.color : colors.border }]}>
+                    <StatusIcon icon={status.icon} size={18} color={on ? status.ink : colors.textMuted} />
+                  </View>
+                  <Text numberOfLines={1} style={[styles.bannerLabel, { color: on ? colors.text : colors.textMuted }]}>
+                    {status.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </>
+        )}
+      </Drop>
       <TextInput
         accessibilityLabel="Exported deck list"
         value={text}
@@ -324,7 +339,38 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
   );
 }
 
+/** A closed-by-default drop-down: its heading shows the current value, and opening it lists the choices in place. */
+function Drop({ label, value, children }: { label: string; value: string; children: (close: () => void) => ReactNode }) {
+  const colors = usePalette();
+  const [open, setOpen] = useState(false);
+  const Chevron = open ? ChevronUp : ChevronDown;
+  return (
+    <View style={styles.drop}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value}`}
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={[styles.dropHead, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+        <Text style={[styles.checkText, { color: colors.textMuted }]}>{label}</Text>
+        <Text numberOfLines={1} style={[styles.dropValue, { color: colors.text }]}>
+          {value}
+        </Text>
+        <Chevron size={18} color={colors.textMuted} />
+      </Pressable>
+      {open && children(() => setOpen(false))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  drop: { gap: spacing.sm },
+  dropHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
+  dropValue: { flex: 1, fontSize: 15, fontWeight: '600', textAlign: 'right' },
+  option: { paddingVertical: 10, paddingHorizontal: spacing.sm, borderRadius: radius.sm },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radius.sm },
+  statusSwatch: { width: 32, height: 32, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
+  bannerLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
   textBox: {
     minHeight: 180,
     maxHeight: 320,
@@ -339,8 +385,5 @@ const styles = StyleSheet.create({
   issueText: { fontSize: 14 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   switchText: { flex: 1, gap: spacing.xs },
-  checks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: spacing.sm },
-  check: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
-  statusSquare: { width: 20, height: 20, borderRadius: 4, alignItems: 'center', justifyContent: 'center' },
   checkText: { fontSize: 15 },
 });

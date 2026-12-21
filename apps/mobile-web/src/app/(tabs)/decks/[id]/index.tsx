@@ -30,7 +30,8 @@ import {
   Wrench,
 } from 'lucide-react-native';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, type StyleProp, StyleSheet, Text, View, type ViewStyle, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { type MenuItem, type MenuPoint, useMenu } from '@/components/context-menu';
 
@@ -543,7 +544,8 @@ export default function DeckScreen() {
           }}
           style={styles.fill}
           {...keyboardScroll}
-          contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
+          contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
+          contentContainerStyle={[styles.scroll, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>
             <View style={styles.header}>
               {!isNativeChrome && (
@@ -658,7 +660,10 @@ export default function DeckScreen() {
         {deck && wide && (
           // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
           <View style={[styles.aside, { width: sidebarWidth, borderColor: colors.border }]}>
-          <ScrollView style={styles.fill} contentContainerStyle={[styles.asideContent, { paddingTop: inset + spacing.sm }]}>
+          <ScrollView
+            style={styles.fill}
+            contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
+            contentContainerStyle={[styles.asideContent, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm }]}>
             <CommanderPane commanders={commanders} primaryId={primaryId} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
@@ -677,7 +682,7 @@ export default function DeckScreen() {
       </View>
       {preview}
       {deck && choosing && (
-        <View pointerEvents="box-none" style={[styles.selectionBar, wide && { right: sidebarWidth }]}>
+        <SelectionBarArea style={[styles.selectionBar, wide && { right: sidebarWidth }]}>
           <SelectionBar
             count={selection.length}
             allInMaybeboard={allInMaybeboard}
@@ -693,7 +698,7 @@ export default function DeckScreen() {
             }
             onDone={stopSelecting}
           />
-        </View>
+        </SelectionBarArea>
       )}
       {editing === 'statuses' && (
         <BulkStatusesDialog
@@ -906,6 +911,19 @@ function Tooltip({ label, children }: { label: string; children: ReactNode }) {
         </View>
       )}
     </Pressable>
+  );
+}
+
+/**
+ * Holds the Select cards bar above the page. On iPhone Duo the side strip sits over the page's
+ * right edge, so the bar keeps clear of the strip's inset instead of sliding under it.
+ */
+function SelectionBarArea({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
+  const { left, right } = useSafeAreaInsets();
+  return (
+    <View pointerEvents="box-none" style={[style, isNativeChrome && { paddingLeft: spacing.md + left, paddingRight: spacing.md + right }]}>
+      {children}
+    </View>
   );
 }
 

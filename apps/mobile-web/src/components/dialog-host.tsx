@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import type { NativeStackHeaderItem } from 'expo-router/native-stack';
 import type { SFSymbol } from 'sf-symbols-typescript';
-import { type ReactNode, createContext, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, createContext, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { BannerScroll, keyboardScroll } from '@/components/dialog';
@@ -34,8 +34,41 @@ export function setDialogEntry(id: string, entry: DialogEntry) {
   emit();
 }
 
+/**
+ * Screens that are open, by the dialog id they were pushed with, and the dialog each now shows.
+ * A dialog that swaps itself for another (Edit card becoming its printing picker) removes one
+ * entry and adds another in the same commit. Pushing a second screen while the first one is
+ * going back leaves the stack broken (a grey screen), so the new dialog adopts the old one's
+ * screen instead.
+ */
+const openScreens = new Map<string, string>();
+const retired = new Set<string>();
+
 export function removeDialogEntry(id: string) {
-  if (entries.delete(id)) emit();
+  if (entries.delete(id)) {
+    for (const [screen, shown] of openScreens) if (shown === id) retired.add(screen);
+    emit();
+  }
+}
+
+/** Shows `id` on a screen whose dialog was just removed. False when there is none (push a new screen). */
+export function adoptDialogScreen(id: string): boolean {
+  const screen = retired.values().next().value;
+  if (screen === undefined) return false;
+  retired.delete(screen);
+  openScreens.set(screen, id);
+  emit();
+  return true;
+}
+
+function useScreenDialogId(screen: string | undefined): string | undefined {
+  return useSyncExternalStore(
+    (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    () => (screen ? openScreens.get(screen) : undefined),
+  );
 }
 
 function useDialogEntry(id: string | undefined): DialogEntry | undefined {
@@ -90,8 +123,19 @@ export function stripSymbol(item: Pick<StripItem, 'label' | 'kind' | 'save'>): S
 
 /** The route's screen: the dialog's content, with its buttons in the navigation bar. */
 export function DialogScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id: screenId } = useLocalSearchParams<{ id: string }>();
+  // A screen may have been handed on to another dialog (see adoptDialogScreen).
+  const shownId = useScreenDialogId(screenId);
+  const id = shownId ?? screenId;
   const entry = useDialogEntry(id);
+  useLayoutEffect(() => {
+    if (!screenId) return;
+    openScreens.set(screenId, screenId);
+    return () => {
+      openScreens.delete(screenId);
+      retired.delete(screenId);
+    };
+  }, [screenId]);
   const navigation = useNavigation();
   const colors = usePalette();
   const [strips, setStrips] = useState<Record<string, StripItem[]>>({});
@@ -108,15 +152,27 @@ export function DialogScreen() {
   const context = useMemo(() => ({ setStrip }), [setStrip]);
 
   // The dialog closed itself (or the app restarted with this screen open): leave.
+  // Wait a beat first: a dialog swapping itself for another hands this screen on.
   useEffect(() => {
-    if (!entry && navigation.canGoBack()) navigation.goBack();
-  }, [entry, navigation]);
+    if (entry) return;
+    const timer = setTimeout(() => {
+      if (screenId && retired.has(screenId) && navigation.canGoBack()) {
+        retired.delete(screenId);
+        navigation.goBack();
+      }
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [entry, navigation, screenId]);
   // Closed by the system instead: tell the dialog's owner.
+  const shownRef = useRef(id);
+  useLayoutEffect(() => {
+    shownRef.current = id;
+  }, [id]);
   useEffect(
     () => () => {
-      if (id) entries.get(id)?.onClose();
+      if (shownRef.current) entries.get(shownRef.current)?.onClose();
     },
-    [id],
+    [],
   );
 
   const items = useMemo(() => Object.values(strips).flat(), [strips]);
