@@ -1,5 +1,4 @@
 import { type PrintedCard, deckColorCounts, topDeckTags } from '@cluestone/domain';
-import { ArtCredit, ArtImage } from '@/components/card-text';
 import {
   type DeckStatus,
   type DeckSummary,
@@ -15,6 +14,7 @@ import {
 } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
+import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
@@ -626,33 +626,9 @@ function Disclosure({ label, open, onToggle, children }: { label: string; open: 
   );
 }
 
-/**
- * The New deck tile: a dashed outline that, on hover, brightens and turns
- * solid. A border can't animate from dashed to solid, so a solid outline on
- * top fades in over the dashed one.
- */
+/** The New deck tile, square like a deck's tile. */
 function NewDeckTile({ label, onPress }: { label: string; onPress: () => void }) {
-  const colors = usePalette();
-  const [hovered, setHovered] = useState(false);
-  const ink = hovered ? colors.text : colors.textMuted;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={onPress}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      style={({ pressed }) => [
-        styles.newTile,
-        styles.fade,
-        { borderColor: colors.border, backgroundColor: hovered ? mixColors(colors.background, colors.surface, 0.5) : 'transparent' },
-        pressed && styles.pressed,
-      ]}>
-      <View pointerEvents="none" style={[styles.newTileSolid, styles.fade, { borderColor: colors.textMuted, opacity: hovered ? 1 : 0 }]} />
-      <Plus size={40} color={ink} />
-      <Text style={[styles.newTileText, styles.fade, { color: ink }]}>New deck</Text>
-    </Pressable>
-  );
+  return <NewTile label={label} text="New deck" onPress={onPress} style={styles.newTile} />;
 }
 
 function DeckTile({
@@ -705,7 +681,6 @@ function DeckTile({
             <Layers size={32} color={colors.textMuted} />
           </View>
         )}
-        <ArtCredit uri={art} compact />
       </View>
       <View style={styles.details} pointerEvents="box-none">
         <View pointerEvents="none" style={styles.detailsTop}>
@@ -844,7 +819,7 @@ function NewDeckDialog({
       <DialogText muted>Commander (optional)</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <ArtImage uri={commander.artCrop} style={styles.thumb} />}
+          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Remove the commander" onPress={() => setCommander(undefined)} hitSlop={8}>
             <X size={18} color={colors.textMuted} />
@@ -884,7 +859,7 @@ function NewDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <ArtImage uri={card.artCrop} style={styles.thumb} />}
+          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}
@@ -1027,18 +1002,7 @@ const styles = StyleSheet.create({
   tallyText: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] },
   lossIcon: { marginLeft: 8 },
   games: { fontSize: 14 },
-  newTile: {
-    aspectRatio: 1,
-    borderRadius: radius.lg,
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  newTileText: { fontSize: 18, fontWeight: '700' },
-  // Sits exactly over the dashed border.
-  newTileSolid: { position: 'absolute', top: -2, left: -2, right: -2, bottom: -2, borderRadius: radius.lg, borderWidth: 2 },
+  newTile: { aspectRatio: 1 },
   fade: Platform.select({
     web: {
       transitionProperty: 'opacity, background-color, color',

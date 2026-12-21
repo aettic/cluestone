@@ -97,7 +97,7 @@ export function DeckSettingsDialog({
     }
   };
   return (
-    <Dialog title="Deck settings" onClose={done} maxWidth={640} banner={<ArtBanner uri={bannerArt} onPress={() => setChoosingArt(true)} />}>
+    <Dialog title="Deck settings" onClose={done} maxWidth={640} banner={<ArtBanner uri={bannerArt} credit onPress={() => setChoosingArt(true)} />}>
       <TextField
         label="Name"
         value={name}
@@ -134,25 +134,31 @@ export function DeckSettingsDialog({
         Deck artwork
       </Text>
       <View style={styles.artRow}>
-        {bannerArt ? (
-          <ArtImage uri={bannerArt} style={styles.artThumb} />
-        ) : (
-          <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
-        )}
+        <View style={styles.artThumbColumn}>
+          {bannerArt ? (
+            <ArtImage uri={bannerArt} style={styles.artThumb} />
+          ) : (
+            <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
+          )}
+          <DialogButton fit label="Browse art" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
+        </View>
         <View style={styles.artInfo}>
           <Text numberOfLines={1} style={[styles.artName, { color: colors.text }]}>
             {artCard?.name ?? 'No artwork yet'}
           </Text>
           <ArtistCredit artist={artCard?.artist} />
         </View>
-        <DialogButton fit label="Browse art" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
       </View>
-      <DialogText muted>Status</DialogText>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        Status
+      </Text>
       <DeckStatusMenu status={deck.status} onChange={(status) => onChange({ status })} />
-      <BracketPicker value={deck.bracket_level} onChange={(bracketLevel) => onChange({ bracketLevel })} />
+      <BracketPicker value={deck.bracket_level} onChange={(bracketLevel) => onChange({ bracketLevel })} heading />
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
-          <DialogText>Theorycrafted</DialogText>
+          <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+            Theorycrafted
+          </Text>
           <DialogText muted>A deck you’ve designed but not built with physical cards.</DialogText>
         </View>
         <Switch
@@ -346,7 +352,8 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
-  artRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, zIndex: 5 },
+  artRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, zIndex: 5 },
+  artThumbColumn: { gap: spacing.sm, alignItems: 'flex-start' },
   artThumb: { width: 112, height: 66, borderRadius: radius.sm },
   artInfo: { flex: 1, minWidth: 0, gap: 4 },
   artName: { fontSize: 16, fontWeight: '600' },
@@ -393,7 +400,7 @@ const styles = StyleSheet.create({
 
 /** The deck's art across the top of Deck settings. Hovering dims it and offers to change it. */
 /** A dialog's banner: the deck's art, tapped to choose other art. */
-export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void }) {
+export function ArtBanner({ uri, onPress, credit }: { uri?: string; onPress: () => void; /** Show the artist's pen nib on the art (Deck settings only). */ credit?: boolean }) {
   const colors = usePalette();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Choose artwork" onPress={onPress} style={styles.bannerPress}>
@@ -404,7 +411,7 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
             {uri ? (
               <>
                 <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
-                <ArtCredit uri={uri} corner="bottom-right" plain />
+                {credit && <ArtCredit uri={uri} corner="bottom-right" plain />}
               </>
             ) : (
               <View style={[styles.bannerImage, { backgroundColor: colors.surfaceRaised }]} />
@@ -423,10 +430,18 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
 const statusIcons = { ready: CircleCheckBig, wip: Hammer, archived: Archive } as const;
 
 /** The deck's bracket, 1 to 5, or Not set. */
-export function BracketPicker({ value, onChange }: { value: number | null; onChange: (level: number | null) => void }) {
+export function BracketPicker({ value, onChange, heading }: { value: number | null; onChange: (level: number | null) => void; /** Deck settings' section heading, instead of New deck's muted label. */ heading?: boolean }) {
+  const colors = usePalette();
   return (
     <>
-      <DialogText muted>Bracket: how powerful the deck is, from 1 (exhibition) to 5 (cEDH).</DialogText>
+      {heading ? (
+        <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+          Bracket
+        </Text>
+      ) : (
+        <DialogText muted>Bracket</DialogText>
+      )}
+      <DialogText muted>How powerful the deck is, from 1 (Exhibition) to 5 (Unlimited)</DialogText>
       <DialogActions>
         {[1, 2, 3, 4, 5].map((level) => (
           <DialogButton key={level} label={String(level)} selected={value === level} onPress={() => onChange(level)} />

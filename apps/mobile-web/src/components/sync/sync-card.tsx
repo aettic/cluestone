@@ -446,7 +446,7 @@ function SignedIn({
       ) : null}
       {problem ? <Body muted>{problem}</Body> : null}
 
-      <DialogActions>
+      <DialogActions equalHeight>
         {sync.phase === 'error' ? <DialogButton label="Try again" kind="primary" onPress={sync.retry} /> : null}
         {sync.phase === 'on' ? (
           <DialogButton
