@@ -37,6 +37,7 @@ import {
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
 import { useLifeFont } from '@/components/life-font';
+import { deviceCornerRadius } from '@/components/device-corner-radius';
 import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
 import { DialogActions, DialogButton } from '@/components/dialog';
@@ -342,6 +343,22 @@ function Tracker({
                 ...(place === 0 && strip !== 'left' && { borderBottomLeftRadius: screenCornerSeatRadius }),
                 ...(place === row.length - 1 && strip !== 'right' && { borderBottomRightRadius: screenCornerSeatRadius }),
               };
+              // Edge to edge, a seat in a corner of the display takes the display's own corner radius.
+              // The top row is turned around, so its corners are the opposite ones in the seat's own view.
+              const atTop = index === 0;
+              const atBottom = index === rows.length - 1;
+              const atLeft = place === 0 && strip !== 'left';
+              const atRight = place === row.length - 1 && strip !== 'right';
+              const turned = atTop;
+              const round = (on: boolean) => (swipes && on ? deviceCornerRadius : undefined);
+              const displayCorners = swipes
+                ? {
+                    borderTopLeftRadius: round(turned ? atBottom && atRight : atTop && atLeft),
+                    borderTopRightRadius: round(turned ? atBottom && atLeft : atTop && atRight),
+                    borderBottomLeftRadius: round(turned ? atTop && atRight : atBottom && atLeft),
+                    borderBottomRightRadius: round(turned ? atTop && atLeft : atBottom && atRight),
+                  }
+                : undefined;
               const damage = editing[seat];
               // A partner's damage can't be edited once that seat's Partner toggle is off.
               const open = damage && (damage.slot === 0 || game.partner[damage.source]) ? damage : undefined;
@@ -353,6 +370,7 @@ function Tracker({
                     styles.seat,
                     { backgroundColor: seatColorValues[game.colors[seat]!] },
                     corners,
+                    displayCorners,
                     isSeatOut(game, seat) && styles.out,
                                         // The seats across the table face their players: the top row is upside down.
                     swipes && index === 0 && styles.upsideDown,
@@ -368,7 +386,7 @@ function Tracker({
                           <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
                         </View>
                       )}
-                      <SeatShade active={game.activeSeat === seat} playing={playing} />
+                      <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -429,7 +447,7 @@ function Tracker({
                       <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
                     </View>
                   )}
-                  <SeatShade active={game.activeSeat === seat} playing={playing} />
+                  <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
