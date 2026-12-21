@@ -33,11 +33,9 @@ import {
   CommanderDamageReceived,
   CommanderDamageRow,
   type DamageSource,
-  InnerGlow,
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
-import { FlameEdge } from '@/components/flame-edge';
 import { useLifeFont } from '@/components/life-font';
 import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
@@ -57,7 +55,7 @@ import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { type Point, TurnButton } from '@/components/turn-button';
-import { radius, seatColorValues, spacing, withAlpha } from '@/theme/colors';
+import { radius, seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 function describeEnding(game: TrackerGame, names: readonly string[]): string {
@@ -259,7 +257,7 @@ function Tracker({
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // The player and deck picker for a seat: a dialog, or (iPhone and iPad) a drawer.
-  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean }) => (
+  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number }) => (
         <SeatPlayerDialog
           drawer={drawer}
           title={`Seat ${p.seat + 1}`}
@@ -356,8 +354,7 @@ function Tracker({
                     { backgroundColor: seatColorValues[game.colors[seat]!] },
                     corners,
                     isSeatOut(game, seat) && styles.out,
-                    // On iPhone and iPad a soft inner glow marks the seat's color (and whose turn it is) instead of a border.
-                    // The seats across the table face their players: the top row is upside down.
+                                        // The seats across the table face their players: the top row is upside down.
                     swipes && index === 0 && styles.upsideDown,
                     swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
@@ -366,28 +363,12 @@ function Tracker({
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
                       {seatArt.get(seat) && (
-                    // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
-                    <View style={styles.art}>
-                      <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-                      {!(playing && game.activeSeat === seat) && (
-                        // The active seat shows its art untouched; only the glow marks it.
-                        <>
-                          <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
-                          <View style={[StyleSheet.absoluteFill, styles.shade]} />
-                        </>
+                        // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
+                        <View style={styles.art}>
+                          <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+                        </View>
                       )}
-                    </View>
-                  )}
-                  <SeatShade active={game.activeSeat === seat} playing={playing} />
-                  {swipes && playing && game.activeSeat === seat ? (
-                    // The active seat's edges flicker like flame in the seat's own color.
-                    <FlameEdge color={seatColorValues[game.colors[seat]!]} />
-                  ) : (
-                    <InnerGlow
-                      color={playing && game.activeSeat === seat ? colors.accent : seatColorValues[game.colors[seat]!]}
-                      strength={playing && game.activeSeat === seat ? 0.5 : 0.35}
-                    />
-                  )}
+                      <SeatShade active={game.activeSeat === seat} playing={playing} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -444,13 +425,11 @@ function Tracker({
                   ) : (
                     <>
                   {seatArt.get(seat) && (
-                    // The deck's art fills the seat, under a wash of the seat's color so life stays readable.
                     <View style={styles.art}>
                       <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-                      <View style={[StyleSheet.absoluteFill, { backgroundColor: withAlpha(seatColorValues[game.colors[seat]!], 0.18) }]} />
-                      <View style={[StyleSheet.absoluteFill, styles.shade]} />
                     </View>
                   )}
+                  <SeatShade active={game.activeSeat === seat} playing={playing} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -519,7 +498,7 @@ function Tracker({
                       }
                     />
                   )}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true })}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2 })}
                 </View>
               );
               return swipes ? (
@@ -653,7 +632,6 @@ const styles = StyleSheet.create({
   edgeToEdge: { padding: 0 },
   upsideDown: { transform: [{ rotate: '180deg' }] },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
-  shade: { backgroundColor: 'rgba(0,0,0,0.25)' },
   loading: { alignItems: 'center', justifyContent: 'center' },
   // The board stays visible while paused, but taps do nothing.
   locked: { opacity: 0.6 },

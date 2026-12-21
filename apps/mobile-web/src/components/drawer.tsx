@@ -17,6 +17,7 @@ export function Drawer({
   children,
   from = 'bottom',
   inline,
+  topInset = 0,
 }: {
   title: string;
   onClose: () => void;
@@ -25,6 +26,8 @@ export function Drawer({
   from?: 'top' | 'bottom';
   /** Fills only its parent (a seat) instead of anchoring to the screen's bottom with a handle. */
   inline?: boolean;
+  /** Inline only: room kept clear at the top (the center button's reach into the seat). */
+  topInset?: number;
 }) {
   const colors = usePalette();
   const top = from === 'top';
@@ -41,7 +44,7 @@ export function Drawer({
         aria-label={title}
         style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
-        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent]} {...keyboardScroll}>
+        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent, inline && { paddingTop: spacing.md + topInset }]} {...keyboardScroll}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
             {title}
           </Text>
@@ -55,7 +58,7 @@ export function Drawer({
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 20 },
   rootTop: { justifyContent: 'flex-start' },
-  inlineSheet: { maxHeight: '100%', flexShrink: 1, borderRadius: radius.lg - 3, paddingTop: 0 },
+  inlineSheet: { height: '100%', maxHeight: '100%', borderRadius: radius.lg - 3, paddingTop: 0 },
   inlineContent: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.md },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {

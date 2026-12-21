@@ -34,3 +34,8 @@ The policy does not explicitly cover software, so no reading of it is certain. M
 ## Scryfall
 
 Checked by Taylor on 2026-12-13: Scryfall's API may be used by free apps that add their own service rather than recreating Scryfall. Cluestone qualifies. The app must still follow their rate limits and image-use guidelines (see `database/api_calls.md`).
+
+## Fonts
+
+* **Bebas Neue** (Dharma Type, © 2010) sets the life counter and commander damage numbers in the life tracker. It is licensed under the SIL Open Font License 1.1. The license and the font's readme are kept next to the font file in `apps/mobile-web/assets/fonts/BebasNeue/` and must stay with it.
+* **Galata Sans** has its license beside it in `apps/mobile-web/assets/fonts/`.
