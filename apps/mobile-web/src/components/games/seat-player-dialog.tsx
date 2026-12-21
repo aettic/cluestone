@@ -38,7 +38,7 @@ export function SeatPlayerDialog({
   onChoose: (player: SeatPlayer | null) => void;
   onClose: () => void;
   /** A drawer instead of a centered dialog: from which edge it slides in, and whether it fills only its parent (a seat). */
-  drawer?: { from: 'top' | 'bottom'; inline?: boolean };
+  drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number };
 }) {
   const db = useDatabase();
   const colors = usePalette();
@@ -172,7 +172,7 @@ export function SeatPlayerDialog({
     </>
   );
   return drawer ? (
-    <Drawer title={heading} onClose={onClose} from={drawer.from} inline={drawer.inline}>
+    <Drawer title={heading} onClose={onClose} from={drawer.from} inline={drawer.inline} topInset={drawer.topInset}>
       {body}
     </Drawer>
   ) : (
