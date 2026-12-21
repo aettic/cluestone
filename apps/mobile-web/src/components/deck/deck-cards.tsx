@@ -2,7 +2,7 @@ import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } f
 import { Image } from 'expo-image';
 import { AlertTriangle, Check, Pencil } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Animated, Easing, type GestureResponderEvent, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, type GestureResponderEvent, PixelRatio, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { type Hovered, hoveredRect } from '@/components/deck/card-preview';
 import { type CardTurn, CardWithButtons } from '@/components/deck/card-flip';
@@ -367,7 +367,12 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
   // requests), try the small one, then ask again once after a pause; the name shows meanwhile.
   const [failures, setFailures] = useState(0);
   const [retried, setRetried] = useState(false);
-  const sources = [faces[face]?.normal, faces[face]?.small].filter((url): url is string => !!url);
+  // Small card photos (146 px wide) are plenty for thumbnails, and decoding a 488 px photo for every card in a
+  // 100-card deck is what makes scrolling choppy on phones; use the full-size one only when it would show.
+  const small = width * PixelRatio.get() <= 180;
+  const sources = (small ? [faces[face]?.small, faces[face]?.normal] : [faces[face]?.normal, faces[face]?.small]).filter(
+    (url): url is string => !!url,
+  );
   const image = failures < sources.length ? sources[failures] : undefined;
   const gaveUp = sources.length > 0 && failures >= sources.length;
   useEffect(() => {
@@ -397,7 +402,7 @@ export function CardImage({ entry, width, turn }: { entry: ListEntry; width: num
         onError={() => setFailures((count) => count + 1)}
         style={[size, styles.passThrough]}
         contentFit="cover"
-        cachePolicy="disk"
+        cachePolicy="memory-disk"
         accessibilityIgnoresInvertColors
       />
       <FoilShine finish={entry.finish} radius={size.borderRadius} />

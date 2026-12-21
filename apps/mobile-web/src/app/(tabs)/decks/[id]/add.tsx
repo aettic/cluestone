@@ -224,7 +224,7 @@ function ResultRow({
   return (
     <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {image ? (
-        <Image source={{ uri: image }} style={styles.thumb} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        <Image source={{ uri: image }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
       )}

@@ -110,7 +110,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
                       pressed && styles.pressed,
                     ]}>
                     {art ? (
-                      <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" />
+                      <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" />
                     ) : (
                       <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
                         <Layers size={28} color={colors.textMuted} />

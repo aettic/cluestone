@@ -698,7 +698,7 @@ function DeckTile({
       <View pointerEvents="box-none">
         {art ? (
           <View pointerEvents="none">
-            <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+            <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           </View>
         ) : (
           <View pointerEvents="none" style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
@@ -891,7 +891,7 @@ function NewDeckDialog({
       <DialogText muted>Deck artwork (optional)</DialogText>
       <View style={styles.chosen}>
         {art ? (
-          <Image source={{ uri: art }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
+          <Image source={{ uri: art }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
         ) : (
           <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
         )}

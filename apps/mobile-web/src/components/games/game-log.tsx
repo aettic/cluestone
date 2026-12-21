@@ -166,7 +166,7 @@ function SeatTile({
       ]}>
       {art && (
         <>
-          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           <ArtCredit uri={art} corner="bottom-right" plain />
           {/* Darkened so the white text reads over any art, with the seat's color along the bottom. */}
           <View style={[StyleSheet.absoluteFill, styles.shade]} />

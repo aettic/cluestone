@@ -38,7 +38,7 @@ function ArtTile({
       style={({ pressed }) => [styles.tile, { borderColor: selected ? colors.tint : colors.border }, pressed && styles.pressed]}>
       {card.artCrop ? (
         <View style={styles.art}>
-          <Image source={{ uri: card.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <Image source={{ uri: card.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           <ArtCredit uri={card.artCrop} corner="bottom-right" plain />
         </View>
       ) : (

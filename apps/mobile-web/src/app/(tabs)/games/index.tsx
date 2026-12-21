@@ -94,7 +94,7 @@ export default function GamesScreen() {
                 onLayout={(event) => setRows((current) => ({ ...current, top: event.nativeEvent.layout.y }))}
                 style={({ pressed }) => [styles.topDeck, stacked && styles.topDeckCentered, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
                 {top.cover && data?.art.get(top.cover) ? (
-                  <Image source={{ uri: data.art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="disk" />
+                  <Image source={{ uri: data.art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
                 ) : (
                   <View style={[styles.topArt, styles.noArt]}>
                     <Layers size={28} color={colors.textMuted} />

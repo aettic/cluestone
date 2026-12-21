@@ -88,7 +88,7 @@ export function CardPreview({ hovered }: { hovered: Hovered }) {
   top = clamp(top, window.height - margin - height);
   const view = (
     <View pointerEvents="none" style={[styles.preview, { left, top, width, height, borderRadius: width * 0.055, overflow: 'hidden' }] as never}>
-      <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+      <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
     </View>
   );
   // Drawn at the top of the page, so a preview from inside a dialog isn't

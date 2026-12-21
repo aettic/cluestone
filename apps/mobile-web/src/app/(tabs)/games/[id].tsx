@@ -239,7 +239,7 @@ function SeatNotesDialog({
       {peeking && (
         <Dialog title={peeking.name} onClose={() => setPeeking(undefined)} maxWidth={380}>
           {peeking.image ? (
-            <Image source={{ uri: peeking.image }} style={styles.peek} contentFit="contain" cachePolicy="disk" accessibilityLabel={`${peeking.name} card image`} />
+            <Image source={{ uri: peeking.image }} style={styles.peek} contentFit="contain" cachePolicy="memory-disk" accessibilityLabel={`${peeking.name} card image`} />
           ) : (
             <DialogText>{peeking.name}</DialogText>
           )}

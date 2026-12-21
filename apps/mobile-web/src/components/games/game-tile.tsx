@@ -55,7 +55,7 @@ export function GameTile({
       ]}>
       {image ? (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
-          <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+          <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
           {!brief && <ArtCredit uri={image} compact plain />}
         </View>
       ) : (
