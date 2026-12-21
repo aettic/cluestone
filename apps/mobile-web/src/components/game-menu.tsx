@@ -199,7 +199,8 @@ export function GameMenu({
               const box = size * 0.26;
               const baseIcon = Math.max(20, Math.min(40, size * 0.075));
               // Big icons, about 3x, as far as the slice has room for.
-              const iconSize = Math.min(baseIcon * 3, size * 0.15);
+              // The dice drawings have more empty margin than the line icons, so they get a little more size.
+              const iconSize = Math.min(baseIcon * 3, size * (randomMode ? 0.165 : 0.14));
               return (
                 <Pressable
                   key={action}
