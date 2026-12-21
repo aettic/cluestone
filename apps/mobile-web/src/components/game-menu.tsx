@@ -252,16 +252,19 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   const [turn] = useState(() => new Animated.Value(0));
   const [done, setDone] = useState(false);
   const isCoin = roll.option.action === 'coin';
-  useEffect(() => {
-    Animated.timing(turn, { toValue: 1, duration: 900, useNativeDriver: false }).start(({ finished }) => finished && setDone(true));
-  }, [turn]);
   const heads = roll.value === 1;
-  const Icon = isCoin ? (heads ? CoinHeadsIcon : CoinTailsIcon) : roll.option.Icon;
+  // The coin flips back and forth whatever it lands on: heads up at the start, an
+  // even number of half turns ends on heads and an odd number on tails.
+  const halfTurns = heads ? 8 : 9;
+  useEffect(() => {
+    Animated.timing(turn, { toValue: 1, duration: isCoin ? 2800 : 900, useNativeDriver: false }).start(
+      ({ finished }) => finished && setDone(true),
+    );
+  }, [turn, isCoin]);
   const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
-  const spin = isCoin
-    ? { rotateY: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '1260deg'] }) }
-    : { rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '720deg'] }) };
   const iconSize = size * 0.8;
+  const shadow = { textShadowColor: colors.background, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 };
+  const Icon = roll.option.Icon;
   return (
     <Pressable
       accessibilityRole="button"
@@ -272,20 +275,45 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
         styles.result,
         { width: size, height: size, borderRadius: size / 2, left: '50%', top: '50%', marginLeft: -size / 2, marginTop: -size / 2, backgroundColor: colors.background, borderColor: colors.border },
       ]}>
-      <Animated.View style={[styles.resultIcon, { transform: [{ perspective: 600 }, spin] }]}>
-        <Icon size={iconSize} color={colors.text} />
-      </Animated.View>
+      {isCoin ? (
+        <>
+          <Animated.View
+            style={[
+              styles.resultIcon,
+              styles.coinFace,
+              { transform: [{ perspective: 600 }, { rotateY: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${halfTurns * 180}deg`] }) }] },
+            ]}>
+            <CoinHeadsIcon size={iconSize} color={colors.text} />
+          </Animated.View>
+          <Animated.View
+            style={[
+              styles.resultIcon,
+              styles.coinFace,
+              { transform: [{ perspective: 600 }, { rotateY: turn.interpolate({ inputRange: [0, 1], outputRange: ['180deg', `${halfTurns * 180 + 180}deg`] }) }] },
+            ]}>
+            <CoinTailsIcon size={iconSize} color={colors.text} />
+          </Animated.View>
+        </>
+      ) : (
+        <Animated.View
+          style={[
+            styles.resultIcon,
+            { transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '720deg'] }) }] },
+          ]}>
+          <Icon size={iconSize} color={colors.text} />
+        </Animated.View>
+      )}
       {done && !isCoin && (
         <Text
           accessibilityLiveRegion="polite"
           adjustsFontSizeToFit
           numberOfLines={1}
-          style={[styles.resultText, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
+          style={[styles.resultText, shadow, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
           {text}
         </Text>
       )}
       {done && isCoin && (
-        <Text accessibilityLiveRegion="polite" style={[styles.coinText, { color: colors.text, fontSize: size * 0.1 }]}>
+        <Text accessibilityLiveRegion="polite" style={[styles.coinText, shadow, { color: colors.text, fontSize: size * 0.1 }]}>
           {text}
         </Text>
       )}
@@ -296,6 +324,7 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
 const styles = StyleSheet.create({
   result: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
   resultIcon: { alignItems: 'center', justifyContent: 'center' },
+  coinFace: { position: 'absolute', backfaceVisibility: 'hidden' },
   resultText: { position: 'absolute', fontWeight: '700', textAlign: 'center' },
   coinText: { position: 'absolute', bottom: '6%', fontWeight: '700', textAlign: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', cursor: 'auto' },
