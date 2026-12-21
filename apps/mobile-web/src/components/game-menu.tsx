@@ -325,7 +325,7 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
       )}
       {done && !isCoin && (
         <>
-          <Glow color={colors.background} size={iconSize * 1.1} y={size / 2} />
+          <Glow color={colors.background} size={iconSize * (text.length > 2 ? 0.26 : 0.34) * 1.5} y={size / 2} />
           <Text
             accessibilityLiveRegion="polite"
             adjustsFontSizeToFit
@@ -337,7 +337,7 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
       )}
       {done && isCoin && (
         <>
-          <Glow color={colors.background} size={size * 0.6} y={size * 0.89} />
+          <Glow color={colors.background} size={size * 0.1 * 2.4} y={size * 0.89} />
           <Text accessibilityLiveRegion="polite" style={[styles.coinText, { color: colors.text, fontSize: size * 0.1 }]}>
             {text}
           </Text>
