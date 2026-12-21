@@ -71,3 +71,8 @@ export function mixColors(from: string, to: string, amount: number): string {
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
 export const radius = { sm: 8, md: 14, lg: 20 } as const;
 export const maxContentWidth = 900;
+
+/** A seat's color as the background of its drawers: dark enough for white text, grey tiles and the teal buttons. */
+export function seatDrawerColor(hex: string): string {
+  return mixColors(hex, '#1c1c22', 0.72);
+}
