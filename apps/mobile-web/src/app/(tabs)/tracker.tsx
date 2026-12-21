@@ -46,7 +46,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, PlayersDialog, RandomDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, PlayersDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -568,7 +568,6 @@ function Tracker({
           onClose={() => setMenuAt(undefined)}
         />
       )}
-      {dialog === 'random' && <RandomDialog game={game} onClose={close} />}
       {dialog === 'settings' && <SettingsDialog settings={settings} onChange={setSettings} onClose={close} />}
       {dialog === 'players' && (
         <PlayersDialog
