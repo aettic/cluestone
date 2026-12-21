@@ -1,8 +1,10 @@
-import { Dices, Flag, type LucideIcon, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
 import type { Point } from '@/components/turn-button';
+import { rollDie } from '@cluestone/domain';
 import { usePalette } from '@/theme/use-palette';
 
 /** The center button's options, clockwise from the top. Same order as the plugin. */
@@ -15,7 +17,29 @@ export const gameMenuOptions = [
   { action: 'reset', label: 'Reset', Icon: RotateCcw },
   { action: 'end', label: 'End game', Icon: Flag },
   { action: 'pause', label: 'Pause', Icon: Pause },
-] as const satisfies readonly { action: string; label: string; Icon: LucideIcon }[];
+] as const satisfies readonly { action: string; label: string; Icon: IconComponent }[];
+
+type IconComponent = ComponentType<{ size: number; color: string }>;
+
+/** What the Random option's menu offers, in the same eight slices. A die rolls 1 to `sides`. */
+const randomOptions = [
+  { action: 'coin', label: 'Coin', Icon: CoinHeadsIcon, sides: 2 },
+  { action: 'd4', label: 'd4', Icon: D4Icon, sides: 4 },
+  { action: 'd6', label: 'd6', Icon: D6Icon, sides: 6 },
+  { action: 'd8', label: 'd8', Icon: D8Icon, sides: 8 },
+  { action: 'd10', label: 'd10', Icon: D10Icon, sides: 10 },
+  { action: 'd12', label: 'd12', Icon: D12Icon, sides: 12 },
+  { action: 'd20', label: 'd20', Icon: D20Icon, sides: 20 },
+  // There's no d100 drawing: the d10's does the job, and the label says which die.
+  { action: 'd100', label: 'd100', Icon: D10Icon, sides: 100 },
+] as const;
+
+interface Roll {
+  /** Changes with every roll, so the animation restarts even for the same die. */
+  id: number;
+  option: (typeof randomOptions)[number];
+  value: number;
+}
 
 /** Added last, while the tracker is full screen on iPhone Duo: the way back to the rail. */
 const exitFullScreenOption = { action: 'exitFullScreen', label: 'Exit full screen', Icon: Minimize } as const;
@@ -80,9 +104,14 @@ export function GameMenu({
   const disc = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
   const [lit, setLit] = useState<number>();
-  const options: readonly { action: GameMenuAction; label: string; Icon: LucideIcon }[] = fullScreen
-    ? [...gameMenuOptions, exitFullScreenOption]
-    : gameMenuOptions;
+  // The Random option swaps the wedges for dice; a roll then shows in the center.
+  const [randomMode, setRandomMode] = useState(false);
+  const [roll, setRoll] = useState<Roll>();
+  const options: readonly { action: string; label: string; Icon: IconComponent }[] = randomMode
+    ? randomOptions
+    : fullScreen
+      ? [...gameMenuOptions, exitFullScreenOption]
+      : gameMenuOptions;
   const sectorAngle = 360 / options.length;
 
   const locate = (event: GestureResponderEvent) =>
@@ -93,10 +122,20 @@ export function GameMenu({
       centerSize / 2,
       options.length,
     );
+  const leaveRandom = () => {
+    setRoll(undefined);
+    setRandomMode(false);
+  };
   const choose = (index: number | undefined) => {
-    if (index === undefined) return onClose();
-    const { action } = options[index]!;
+    if (index === undefined) return randomMode ? leaveRandom() : onClose();
+    if (randomMode) {
+      const option = randomOptions[index]!;
+      setRoll({ id: (roll?.id ?? 0) + 1, option, value: rollDie(option.sides) });
+      return;
+    }
+    const { action } = options[index]! as { action: GameMenuAction };
     if (disabled[action]) return;
+    if (action === 'random') return setRandomMode(true);
     onChoose(action);
   };
 
@@ -145,7 +184,7 @@ export function GameMenu({
             {options.map((option, index) => {
               const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
-              const off = disabled[action] === true;
+              const off = !randomMode && disabled[action as GameMenuAction] === true;
               const box = size * 0.26;
               return (
                 <Pressable
@@ -180,8 +219,8 @@ export function GameMenu({
             })}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Close game options"
-              onPress={onClose}
+              accessibilityLabel={randomMode ? 'Back to game options' : 'Close game options'}
+              onPress={randomMode ? leaveRandom : onClose}
               style={({ pressed }) => [
                 styles.close,
                 {
@@ -196,6 +235,7 @@ export function GameMenu({
               ]}>
               <X size={centerSize * 0.42} strokeWidth={2.25} color={colors.text} />
             </Pressable>
+            {roll && <RollResult key={roll.id} roll={roll} size={size * 0.42} onDismiss={() => setRoll(undefined)} />}
           </Pressable>
         </Animated.View>
       </Pressable>
@@ -203,7 +243,61 @@ export function GameMenu({
   );
 }
 
+/**
+ * A roll in the middle of the menu: the die or coin spins (the coin flips),
+ * then the number, or Heads/Tails, shows over it. Tapping it clears it.
+ */
+function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDismiss: () => void }) {
+  const colors = usePalette();
+  const [turn] = useState(() => new Animated.Value(0));
+  const [done, setDone] = useState(false);
+  const isCoin = roll.option.action === 'coin';
+  useEffect(() => {
+    Animated.timing(turn, { toValue: 1, duration: 900, useNativeDriver: false }).start(({ finished }) => finished && setDone(true));
+  }, [turn]);
+  const heads = roll.value === 1;
+  const Icon = isCoin ? (heads ? CoinHeadsIcon : CoinTailsIcon) : roll.option.Icon;
+  const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
+  const spin = isCoin
+    ? { rotateY: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '1260deg'] }) }
+    : { rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '720deg'] }) };
+  const iconSize = size * 0.8;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={done ? `${roll.option.label}: ${text}. Roll again` : `Rolling ${roll.option.label}`}
+      testID="random-result"
+      onPress={onDismiss}
+      style={[
+        styles.result,
+        { width: size, height: size, borderRadius: size / 2, left: '50%', top: '50%', marginLeft: -size / 2, marginTop: -size / 2, backgroundColor: colors.background, borderColor: colors.border },
+      ]}>
+      <Animated.View style={[styles.resultIcon, { transform: [{ perspective: 600 }, spin] }]}>
+        <Icon size={iconSize} color={colors.text} />
+      </Animated.View>
+      {done && !isCoin && (
+        <Text
+          accessibilityLiveRegion="polite"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          style={[styles.resultText, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
+          {text}
+        </Text>
+      )}
+      {done && isCoin && (
+        <Text accessibilityLiveRegion="polite" style={[styles.coinText, { color: colors.text, fontSize: size * 0.1 }]}>
+          {text}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  result: { position: 'absolute', alignItems: 'center', justifyContent: 'center', borderWidth: StyleSheet.hairlineWidth },
+  resultIcon: { alignItems: 'center', justifyContent: 'center' },
+  resultText: { position: 'absolute', fontWeight: '700', textAlign: 'center' },
+  coinText: { position: 'absolute', bottom: '6%', fontWeight: '700', textAlign: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', cursor: 'auto' },
   anchor: { position: 'absolute' },
   disc: { position: 'relative', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, userSelect: 'none' },

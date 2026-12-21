@@ -2,9 +2,6 @@ import {
   type GameEnding,
   type SeatCount,
   type TrackerGame,
-  isSeatOut,
-  randomIndex,
-  rollDie,
   seatCounts,
   snapshotAt,
   turnOrder,
@@ -34,39 +31,6 @@ function SeatDot({ game, seat }: { game: TrackerGame; seat: number }) {
 }
 
 // ---------------------------------------------------------------------------
-
-/** Dice, a coin and a random player. */
-export function RandomDialog({ game, onClose }: { game: TrackerGame; onClose: () => void }) {
-  const [result, setResult] = useState<string>();
-  const order = turnOrder(game.seatCount).filter((seat) => !isSeatOut(game, seat));
-  const players = order.length > 0 ? order : turnOrder(game.seatCount);
-  return (
-    <Dialog title="Random" onClose={onClose}>
-      <DialogActions>
-        <DialogButton label="d6" accessibilityLabel="Roll a six-sided die" onPress={() => setResult(`d6: ${rollDie(6)}`)} />
-        <DialogButton label="d20" accessibilityLabel="Roll a twenty-sided die" onPress={() => setResult(`d20: ${rollDie(20)}`)} />
-        <DialogButton label="Coin" accessibilityLabel="Flip a coin" onPress={() => setResult(rollDie(2) === 1 ? 'Heads' : 'Tails')} />
-      </DialogActions>
-      {/* Buttons are sized for a row; on their own in the column they collapse. */}
-      <DialogActions>
-        <DialogButton label="Random player" onPress={() => setResult(`Seat ${players[randomIndex(players.length)]! + 1}`)} />
-      </DialogActions>
-      <Result text={result} />
-      <DialogActions>
-        <DialogButton label="Done" kind="primary" onPress={onClose} />
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-function Result({ text }: { text?: string }) {
-  const colors = usePalette();
-  return (
-    <Text accessibilityLiveRegion="polite" aria-live="polite" testID="random-result" style={[styles.result, { color: colors.text }]}>
-      {text ?? ' '}
-    </Text>
-  );
-}
 
 // ---------------------------------------------------------------------------
 
