@@ -192,6 +192,9 @@ export function GameMenu({
               const iconSize = randomMode ? Math.min(baseIcon * 3, box * 0.8) : baseIcon;
               const labelWidth = size * 0.22;
               const labelRadius = size * 0.425;
+              // Lying along the rim, but never upside down on the lower half.
+              const degrees = index * sectorAngle;
+              const labelTurn = degrees > 90 && degrees < 270 ? degrees + 180 : degrees;
               return (
                 <Fragment key={action}>
                 <Pressable
@@ -225,6 +228,7 @@ export function GameMenu({
                       width: labelWidth,
                       left: size / 2 + labelRadius * Math.sin(radians) - labelWidth / 2,
                       top: size / 2 - labelRadius * Math.cos(radians) - size * 0.02,
+                      transform: [{ rotate: `${labelTurn}deg` }],
                       color: off ? colors.textMuted : colors.text,
                       fontSize: Math.max(11, Math.min(15, size * 0.03)),
                     },
