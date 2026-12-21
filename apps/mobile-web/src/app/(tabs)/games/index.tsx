@@ -1,7 +1,7 @@
 import { type GameSummary, deleteGame, listGames, updateGame } from '@cluestone/db';
 import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { ResultDialog } from '@/components/games/result-dialog';
+import { SelectField } from '@/components/select-field';
 import { SwipeRow } from '@/components/games/swipe-row';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isNativeChrome } from '@/components/use-small-screen';
@@ -27,6 +28,10 @@ import { usePalette } from '@/theme/use-palette';
 export default function GamesScreen() {
   const db = useDatabase();
   const router = useRouter();
+  // From a deck's All games button: only that deck's games.
+  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>();
+  const [deckChoice, setDeckChoice] = useState<string>();
+  const deckFilter = deckChoice ?? deckParam ?? '';
   const colors = usePalette();
   const { data, error, reload } = useQuery(async () => {
     const games = await listGames(db);
@@ -43,7 +48,15 @@ export default function GamesScreen() {
       },
       (reason: unknown) => setProblem(reason instanceof Error ? reason.message : String(reason)),
     );
-  const played = data?.games.filter((game) => yourSeat(game) && game.status !== 'abandoned') ?? [];
+  // The decks you've played, for the filter, by name.
+  const decks = new Map<string, string>();
+  for (const game of data?.games ?? []) {
+    const seat = yourSeat(game);
+    if (seat?.deck_id) decks.set(seat.deck_id, seat.deck_name ?? 'Deck');
+  }
+  if (deckFilter && !decks.has(deckFilter)) decks.set(deckFilter, 'This deck');
+  const shown = deckFilter ? (data?.games.filter((game) => yourSeat(game)?.deck_id === deckFilter) ?? []) : (data?.games ?? []);
+  const played = shown.filter((game) => yourSeat(game) && game.status !== 'abandoned');
   const record = gameRecord(played.map(yourOutcome));
   const top = topDeck(played);
   // On iPhone Duo Log game is the prominent button in the side bar, with the icon Notes uses to write a note.
@@ -67,6 +80,17 @@ export default function GamesScreen() {
           </Body>
         </Card>
       )}
+      {decks.size > 1 || deckFilter ? (
+        <View style={styles.filter}>
+          <SelectField
+            label="Deck"
+            value={deckFilter}
+            options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
+            onChange={setDeckChoice}
+          />
+        </View>
+      ) : null}
+      {data && deckFilter && shown.length === 0 && <Body muted>No games with this deck yet.</Body>}
       {record.played > 0 && (
         <Card>
           <View style={styles.summary}>
@@ -108,7 +132,7 @@ export default function GamesScreen() {
         </Card>
       )}
       <View style={styles.list}>
-        {data?.games.map((game) => (
+        {data && shown.map((game) => (
           <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${game.id}`) : setSwiped({ game, action: 'result' }))} onDelete={() => setSwiped({ game, action: 'delete' })}>
             <GameTile game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
           </SwipeRow>
@@ -190,9 +214,11 @@ function topDeck(games: readonly GameSummary[]) {
 }
 
 const styles = StyleSheet.create({
-  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  // The record keeps its size and the Top deck box gives way, so they share one line until there's really no room.
-  recordSide: { gap: spacing.sm, flexGrow: 1, flexShrink: 0 },
+  filter: { zIndex: 10 },
+  // Wrapping does the aligning, with no measuring: the Top deck box grows to fill what's left of its line, so on one line the record sits at the
+  // left and Top deck fills out to the right; once Top deck drops to a line of its own, the record is alone on its line and centers.
+  summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
+  recordSide: { gap: spacing.sm, flexGrow: 0, flexShrink: 0, alignItems: 'center' },
   record: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
   stat: { alignItems: 'center', minWidth: 56 },
   statIcon: { height: 26, justifyContent: 'center' },
@@ -202,7 +228,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    flexGrow: 0,
+    flexGrow: 1,
     flexShrink: 1,
     flexBasis: 300,
     minWidth: 220,

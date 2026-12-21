@@ -75,8 +75,10 @@ test('holding the center button opens the game menu', async ({ page }) => {
   // The seat grid steps through the tracked turns; tapping your seat opens its notes,
   // which show as text (with any card names linked) and tapping them edits.
   await expect(page.getByText(/^End of game/)).toBeVisible();
-  await page.getByRole('button', { name: /^You.*Open notes$/ }).click();
+  // Every seat's notes also sit at the bottom of the game.
   await expect(page.getByRole('button', { name: 'Edit notes' })).toHaveText('Seat 3 drew every card.');
+  await page.getByRole('button', { name: /^You.*Open notes$/ }).click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Edit notes' })).toHaveText('Seat 3 drew every card.');
 });
 
 test('logs a game played without the tracker', async ({ page }) => {

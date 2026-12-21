@@ -111,7 +111,7 @@ export default function LogGameScreen() {
         </Card>
       </View>
       <Card>
-        <Text style={[styles.hint, { color: colors.textMuted }]}>Tap a seat to choose who played it. Check the winner.</Text>
+        <Text style={[styles.hint, { color: colors.textMuted }]}>Tap a seat to choose who played it. Check the box to indicate the winner.</Text>
         <LogSeats seats={seatInfo} ending={ending} onChoose={setPicking} onEnding={setEnding} />
         <View style={styles.otherEndings}>
           <Chip label="Draw" selected={ending?.kind === 'draw'} onPress={() => setEnding(ending?.kind === 'draw' ? undefined : { kind: 'draw' })} />

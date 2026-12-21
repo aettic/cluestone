@@ -40,7 +40,7 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
   const actions = (
     <View style={styles.actions}>
       <Chip label="Log game" icon={NotebookPen} onPress={onLogGame} />
-      {played && <Chip label="All games" icon={ChessKnight} onPress={() => router.push('/games')} />}
+      {played && <Chip label="All games" icon={ChessKnight} onPress={() => router.push(`/games?deck=${deckId}`)} />}
     </View>
   );
 

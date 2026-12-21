@@ -1,5 +1,4 @@
 import type { GameDetail, GameSeatDetail } from '@cluestone/db';
-import { ArtCredit } from '@/components/card-text';
 import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, turnOrder } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { ChevronLeft, ChevronRight, Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-native';
@@ -165,13 +164,13 @@ function SeatTile({
         pressed && styles.pressed,
       ]}>
       {art && (
-        <>
+        // Clipped to the border's inner corners: on iPhone the seat's own clip ignores its border, so the art would poke past the rounded border.
+        <View style={styles.artClip} pointerEvents="none">
           <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
-          <ArtCredit uri={art} corner="bottom-right" plain />
           {/* Darkened so the white text reads over any art, with the seat's color along the bottom. */}
           <View style={[StyleSheet.absoluteFill, styles.shade]} />
           <View style={[styles.colorEdge, { backgroundColor: color }]} />
-        </>
+        </View>
       )}
       <View style={[styles.seatContent, out && styles.out]}>
         <View style={styles.nameRow}>
@@ -230,6 +229,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     overflow: 'hidden',
   },
+  artClip: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: radius.md - 3, overflow: 'hidden' },
   shade: { backgroundColor: 'rgba(0,0,0,0.5)' },
   colorEdge: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 5 },
   seatContent: { flex: 1, padding: spacing.sm, alignItems: 'center', justifyContent: 'center', gap: 2 },

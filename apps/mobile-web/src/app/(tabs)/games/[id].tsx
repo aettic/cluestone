@@ -5,8 +5,8 @@ import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
-import { ClipboardPen, Trash2 } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
+import { ClipboardPen, NotebookPen, Trash2 } from 'lucide-react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -16,6 +16,7 @@ import { GameBanner, SeatGrid } from '@/components/games/game-log';
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Screen } from '@/components/screen';
+import { usePalette } from '@/theme/use-palette';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isNativeChrome } from '@/components/use-small-screen';
 import { describeLength, formatPlayedOn, loadSeatArt, seatTitle } from '@/data/games';
@@ -103,18 +104,17 @@ export default function GameScreen() {
       <SeatGrid game={game} art={seatArt ?? new Map()} onOpenSeat={(seat) => setEditing({ kind: 'notes', seat })} />
       <PlayedOn date={game.played_on} onSave={(date) => change(() => updateGame(db, game.id, { playedOn: date }))} />
       <Body muted>{[describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
-      {unfinished ? (
-        <Body muted>This game is still going in the tracker.</Body>
-      ) : isNativeChrome ? null : (
-        <DialogActions>
-          <DialogButton label="Change result" onPress={() => setEditing({ kind: 'result' })} />
-        </DialogActions>
-      )}
-
+      {seatNumbers.map((seat) => {
+        const detail = bySeat.get(seat);
+        return detail ? <SeatNotes key={seat} seat={seat} detail={detail} onJournal={(text) => change(() => setSeatJournal(db, game.id, seat, text))} /> : null;
+      })}
+      {unfinished && <Body muted>This game is still going in the tracker.</Body>}
+      {/* On iPhone Duo these are in the side bar; elsewhere they sit side by side, centered. */}
       {!isNativeChrome && (
-        <DialogActions>
-          <DialogButton label="Delete game" kind="warning" onPress={() => setEditing({ kind: 'delete' })} />
-        </DialogActions>
+        <View style={styles.buttons}>
+          {!unfinished && <DialogButton label="Change result" icon={NotebookPen} fit onPress={() => setEditing({ kind: 'result' })} />}
+          <DialogButton label="Delete game" icon={Trash2} kind="warning" fit onPress={() => setEditing({ kind: 'delete' })} />
+        </View>
       )}
 
       {editing?.kind === 'result' && (
@@ -178,6 +178,65 @@ export default function GameScreen() {
   );
 }
 
+/** The cards of the deck a seat played, as its list stood for this game, so notes can link them. */
+function useSeatCards(revisionId: string | null) {
+  const db = useDatabase();
+  const { data } = useQuery(async (): Promise<NoteCard[]> => {
+    if (!revisionId) return [];
+    const entries = await listEntries(db, revisionId);
+    const printings = await getCards(
+      db,
+      entries.map((entry) => entry.printing_id),
+    );
+    return entries.flatMap((entry) => {
+      const card = printings.get(entry.printing_id);
+      return card ? [{ key: entry.id, name: card.name, image: card.images[0]?.normal }] : [];
+    });
+  }, `seat-cards-${revisionId ?? 'none'}`);
+  return data;
+}
+
+/** A card named in a note, shown large. */
+function CardPeek({ card, onClose }: { card?: NoteCard; onClose: () => void }) {
+  if (!card) return null;
+  return (
+    <Dialog title={card.name} onClose={onClose} maxWidth={380}>
+      {card.image ? (
+        <Image source={{ uri: card.image }} style={styles.peek} contentFit="contain" cachePolicy="memory-disk" accessibilityLabel={`${card.name} card image`} />
+      ) : (
+        <DialogText>{card.name}</DialogText>
+      )}
+      <DialogActions>
+        <DialogButton label="Close" onPress={onClose} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** One seat's notes at the bottom of the game, for every seated player (an empty one is a box to add a note); they edit in place, saving as typed. */
+function SeatNotes({ seat, detail, onJournal }: { seat: number; detail: GameSeatDetail; onJournal: (text: string) => void }) {
+  const colors = usePalette();
+  const cards = useSeatCards(detail.deck_revision_id ?? null);
+  const [peeking, setPeeking] = useState<NoteCard>();
+  return (
+    <View style={styles.notes}>
+      <Text style={[styles.notesTitle, { color: colors.text }]}>{seatTitle(detail, seat)}</Text>
+      <LinkedNote
+        value={detail.journal ?? ''}
+        onSave={(text) => {
+          if (text.trim() !== (detail.journal ?? '')) onJournal(text);
+        }}
+        cards={cards ?? []}
+        onOpenCard={(key) => setPeeking(cards?.find((card) => card.key === key))}
+        label={`Notes for ${seatTitle(detail, seat)}`}
+        placeholder={journalPrompt}
+        saveDelay={800}
+      />
+      <CardPeek card={peeking} onClose={() => setPeeking(undefined)} />
+    </View>
+  );
+}
+
 /** A seat's notes, opened by tapping it in the seat grid, with who sat there and their deck. */
 function SeatNotesDialog({
   seat,
@@ -194,21 +253,7 @@ function SeatNotesDialog({
   onJournal: (text: string) => void;
   onClose: () => void;
 }) {
-  const db = useDatabase();
-  // The cards of the deck this seat played, as its list stood for this game, so the notes link them.
-  const revisionId = detail?.deck_revision_id ?? null;
-  const { data: cards } = useQuery(async (): Promise<NoteCard[]> => {
-    if (!revisionId) return [];
-    const entries = await listEntries(db, revisionId);
-    const printings = await getCards(
-      db,
-      entries.map((entry) => entry.printing_id),
-    );
-    return entries.flatMap((entry) => {
-      const card = printings.get(entry.printing_id);
-      return card ? [{ key: entry.id, name: card.name, image: card.images[0]?.normal }] : [];
-    });
-  }, `seat-cards-${revisionId ?? 'none'}`);
+  const cards = useSeatCards(detail?.deck_revision_id ?? null);
   const [peeking, setPeeking] = useState<NoteCard>();
   // The note saves itself as it's typed, when it loses focus, and when the dialog closes.
   const done = onClose;
@@ -236,18 +281,7 @@ function SeatNotesDialog({
         )}
         <DialogButton label="Done" kind="primary" onPress={done} />
       </DialogActions>
-      {peeking && (
-        <Dialog title={peeking.name} onClose={() => setPeeking(undefined)} maxWidth={380}>
-          {peeking.image ? (
-            <Image source={{ uri: peeking.image }} style={styles.peek} contentFit="contain" cachePolicy="memory-disk" accessibilityLabel={`${peeking.name} card image`} />
-          ) : (
-            <DialogText>{peeking.name}</DialogText>
-          )}
-          <DialogActions>
-            <DialogButton label="Close" onPress={() => setPeeking(undefined)} />
-          </DialogActions>
-        </Dialog>
-      )}
+      <CardPeek card={peeking} onClose={() => setPeeking(undefined)} />
     </Dialog>
   );
 }
@@ -267,5 +301,8 @@ function PlayedOn({ date, onSave }: { date: string; onSave: (date: string) => Pr
 }
 
 const styles = StyleSheet.create({
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
+  notes: { gap: 6 },
+  notesTitle: { fontSize: 17, fontWeight: '700' },
   peek: { width: '100%', aspectRatio: 488 / 680 },
 });
