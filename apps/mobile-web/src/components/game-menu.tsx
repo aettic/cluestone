@@ -21,7 +21,7 @@ export const gameMenuOptions = [
   { action: 'pause', label: 'Pause', Icon: Pause },
 ] as const satisfies readonly { action: string; label: string; Icon: IconComponent }[];
 
-type IconComponent = ComponentType<{ size: number; color: string }>;
+type IconComponent = ComponentType<{ size: number; color: string; strokeWidth?: number }>;
 
 /** What the Random option's menu offers, in the same eight slices. A die rolls 1 to `sides`. */
 const randomOptions = [
@@ -200,7 +200,7 @@ export function GameMenu({
               const baseIcon = Math.max(20, Math.min(40, size * 0.075));
               // Big icons, about 3x, as far as the slice has room for.
               // The dice drawings have more empty margin than the line icons, so they get a little more size.
-              const iconSize = Math.min(baseIcon * 3, size * (randomMode ? 0.165 : 0.14));
+              const iconSize = Math.min(baseIcon * 3, size * (randomMode ? 0.165 : 0.105));
               return (
                 <Pressable
                   key={action}
@@ -221,7 +221,7 @@ export function GameMenu({
                       top: size / 2 - size * 0.32 * Math.cos(radians) - box / 2,
                     },
                   ]}>
-                  <Icon size={iconSize} color={off ? colors.textMuted : colors.text} />
+                  <Icon size={iconSize} strokeWidth={1.5} color={off ? colors.textMuted : colors.text} />
                 </Pressable>
               );
             })}
