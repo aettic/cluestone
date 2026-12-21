@@ -1,5 +1,4 @@
 import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
-import { ArtCredit } from '@/components/card-text';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
@@ -241,7 +240,6 @@ function DeckTile({
       {art ? (
         <View style={styles.art}>
           <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-          <ArtCredit uri={art} compact plain />
         </View>
       ) : (
         <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>

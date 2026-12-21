@@ -18,7 +18,7 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
-import { ArtCredit, ArtImage, ArtistCredit } from '@/components/card-text';
+import { ArtistCredit } from '@/components/card-text';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -97,7 +97,7 @@ export function DeckSettingsDialog({
     }
   };
   return (
-    <Dialog title="Deck settings" onClose={done} maxWidth={640} banner={<ArtBanner uri={bannerArt} credit onPress={() => setChoosingArt(true)} />}>
+    <Dialog title="Deck settings" onClose={done} maxWidth={640} banner={<ArtBanner uri={bannerArt} onPress={() => setChoosingArt(true)} />}>
       <TextField
         label="Name"
         value={name}
@@ -136,7 +136,7 @@ export function DeckSettingsDialog({
       <View style={styles.artRow}>
         <View style={styles.artThumbColumn}>
           {bannerArt ? (
-            <ArtImage uri={bannerArt} style={styles.artThumb} />
+            <Image source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           ) : (
             <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
           )}
@@ -400,7 +400,7 @@ const styles = StyleSheet.create({
 
 /** The deck's art across the top of Deck settings. Hovering dims it and offers to change it. */
 /** A dialog's banner: the deck's art, tapped to choose other art. */
-export function ArtBanner({ uri, onPress, credit }: { uri?: string; onPress: () => void; /** Show the artist's pen nib on the art (Deck settings only). */ credit?: boolean }) {
+export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void }) {
   const colors = usePalette();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel="Choose artwork" onPress={onPress} style={styles.bannerPress}>
@@ -409,10 +409,7 @@ export function ArtBanner({ uri, onPress, credit }: { uri?: string; onPress: () 
         return (
           <>
             {uri ? (
-              <>
-                <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
-                {credit && <ArtCredit uri={uri} corner="bottom-right" plain />}
-              </>
+              <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
             ) : (
               <View style={[styles.bannerImage, { backgroundColor: colors.surfaceRaised }]} />
             )}
