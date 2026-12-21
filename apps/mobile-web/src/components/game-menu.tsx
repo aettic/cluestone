@@ -198,8 +198,8 @@ export function GameMenu({
               const off = !randomMode && disabled[action as GameMenuAction] === true;
               const box = size * 0.26;
               const baseIcon = Math.max(20, Math.min(40, size * 0.075));
-              // The dice and coin read best big: about 3x, as far as the slice has room for.
-              const iconSize = randomMode ? Math.min(baseIcon * 3, size * 0.15) : baseIcon;
+              // Big icons, about 3x, as far as the slice has room for.
+              const iconSize = Math.min(baseIcon * 3, size * 0.15);
               return (
                 <Pressable
                   key={action}
@@ -256,6 +256,7 @@ export function GameMenu({
  */
 function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDismiss: () => void }) {
   const colors = usePalette();
+  const lifeFont = useLifeFont();
   const [turn] = useState(() => new Animated.Value(0));
   const [done, setDone] = useState(false);
   const isCoin = roll.option.action === 'coin';
@@ -270,6 +271,8 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   }, [turn, isCoin, halfTurns]);
   const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
   const iconSize = size * 0.8;
+  // Bebas Neue runs small for its size, so it gets a little more.
+  const numberSize = iconSize * (text.length > 2 ? 0.26 : 0.34) * (lifeFont ? 1.25 : 1);
   const Icon = roll.option.Icon;
   return (
     <Pressable
@@ -311,20 +314,20 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
       )}
       {done && !isCoin && (
         <>
-          <Glow color={colors.background} size={iconSize * (text.length > 2 ? 0.26 : 0.34) * 1.5} y={size / 2} />
+          <Glow color={colors.background} size={numberSize * 1.5} y={size / 2} />
           <Text
             accessibilityLiveRegion="polite"
             adjustsFontSizeToFit
             numberOfLines={1}
-            style={[styles.resultText, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
+            style={[styles.resultText, lifeFont, { color: colors.text, fontSize: numberSize }]}>
             {text}
           </Text>
         </>
       )}
       {done && isCoin && (
         <>
-          <Glow color={colors.background} size={size * 0.1 * 2.4} y={size * 0.89} />
-          <Text accessibilityLiveRegion="polite" style={[styles.coinText, { color: colors.text, fontSize: size * 0.1 }]}>
+          <Glow color={colors.background} size={size * 0.12 * 2.4} y={size * 0.89} />
+          <Text accessibilityLiveRegion="polite" style={[styles.coinText, lifeFont, { color: colors.text, fontSize: size * 0.12 }]}>
             {text}
           </Text>
         </>
