@@ -213,19 +213,18 @@ function CardPeek({ card, onClose }: { card?: NoteCard; onClose: () => void }) {
   );
 }
 
-/** One seat's notes at the bottom of the game, for every seat that has them; they edit in place, saving as typed. */
+/** One seat's notes at the bottom of the game, for every seated player (an empty one is a box to add a note); they edit in place, saving as typed. */
 function SeatNotes({ seat, detail, onJournal }: { seat: number; detail: GameSeatDetail; onJournal: (text: string) => void }) {
   const colors = usePalette();
   const cards = useSeatCards(detail.deck_revision_id ?? null);
   const [peeking, setPeeking] = useState<NoteCard>();
-  if (!detail.journal?.trim()) return null;
   return (
     <View style={styles.notes}>
       <Text style={[styles.notesTitle, { color: colors.text }]}>{seatTitle(detail, seat)}</Text>
       <LinkedNote
-        value={detail.journal}
+        value={detail.journal ?? ''}
         onSave={(text) => {
-          if (text.trim() !== detail.journal) onJournal(text);
+          if (text.trim() !== (detail.journal ?? '')) onJournal(text);
         }}
         cards={cards ?? []}
         onOpenCard={(key) => setPeeking(cards?.find((card) => card.key === key))}
