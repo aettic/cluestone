@@ -240,7 +240,7 @@ function DeckTile({
     <Tile label={name} selected={selected} onPress={onPress} style={styles.deckTile}>
       {art ? (
         <View style={styles.art}>
-          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
           <ArtCredit uri={art} compact plain />
         </View>
       ) : (

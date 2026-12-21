@@ -48,7 +48,7 @@ export function RecentGameCard({
       onPress={onPress}
       style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}>
       {image ? (
-        <Image source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+        <Image source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.banner, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
           <ChessKnight size={28} color={colors.textMuted} />

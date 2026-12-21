@@ -403,7 +403,7 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
           <>
             {uri ? (
               <>
-                <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+                <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
                 <ArtCredit uri={uri} corner="bottom-right" plain />
               </>
             ) : (

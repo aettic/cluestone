@@ -150,7 +150,7 @@ export function CardDialog({
                 source={{ uri: image }}
                 style={[StyleSheet.absoluteFill, styles.noSelect]}
                 contentFit="contain"
-                cachePolicy="disk"
+                cachePolicy="memory-disk"
                 accessibilityLabel={`${name} card image${faces.length > 1 ? (face === 0 ? ', front face' : ', back face') : ''}`}
               />
               <FoilShine finish={entry.finish} radius={22} />
@@ -304,7 +304,7 @@ function EditCard({
       <View key={wide ? 'wide' : 'narrow'} style={[styles.layout, wide && styles.layoutWide]}>
         <View style={[styles.imageColumn, wide && styles.editImage]}>
           {image ? (
-            <Image source={{ uri: image }} style={[styles.card, styles.noSelect]} contentFit="contain" cachePolicy="disk" />
+            <Image source={{ uri: image }} style={[styles.card, styles.noSelect]} contentFit="contain" cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
           )}
@@ -507,7 +507,7 @@ function PrintingPicker({
               onHoverOut={() => setHovered(undefined)}
               style={[styles.printing, { borderColor: selected ? colors.tint : 'transparent' }]}>
               {printing.images[0]?.normal ? (
-                <Image source={{ uri: printing.images[0].normal }} style={styles.thumb} contentFit="cover" cachePolicy="disk" />
+                <Image source={{ uri: printing.images[0].normal }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
               ) : (
                 <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
               )}

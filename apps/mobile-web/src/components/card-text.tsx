@@ -218,7 +218,7 @@ export function ArtImage({
   const radiusOfBox = StyleSheet.flatten(style)?.borderRadius;
   return (
     <View style={style}>
-      <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: radiusOfBox }]} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+      <Image source={{ uri }} style={[StyleSheet.absoluteFill, { borderRadius: radiusOfBox }]} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
       <ArtCredit uri={uri} compact={compact} corner={corner} plain={plain} />
     </View>
   );

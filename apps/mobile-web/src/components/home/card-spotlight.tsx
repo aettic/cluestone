@@ -91,7 +91,7 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
               source={{ uri: art }}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
-              cachePolicy="disk"
+              cachePolicy="memory-disk"
               accessibilityIgnoresInvertColors
               onLoad={({ source }) => source.width > 0 && source.height > 0 && setAspect(source.width / source.height)}
             />

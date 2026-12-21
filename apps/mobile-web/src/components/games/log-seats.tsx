@@ -58,7 +58,7 @@ export function LogSeats({
                   style={[styles.face, { backgroundColor: info.color ?? defaultSeatColorValue(seat) }]}>
                   {info.art && (
                     <>
-                      <Image source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" />
+                      <Image source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
                       <ArtCredit uri={info.art} compact corner="bottom-right" plain />
                       <View style={styles.shade} />
                     </>
