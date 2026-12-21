@@ -3,7 +3,7 @@ import { Children, type ReactElement, type ReactNode, isValidElement, useContext
 import { useRouter } from 'expo-router';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { NativeDialogContext, type StripItem, removeDialogEntry, setDialogEntry } from '@/components/dialog-host';
+import { NativeDialogContext, type StripItem, adoptDialogScreen, removeDialogEntry, setDialogEntry } from '@/components/dialog-host';
 import { noHover } from '@/components/hover';
 import { isNativeChrome } from '@/components/use-small-screen';
 import { radius, spacing } from '@/theme/colors';
@@ -123,7 +123,8 @@ function NativeDialog(props: { title: string; onClose: () => void; maxWidth: num
   // The latest content, every render, before the screen asks for it.
   useLayoutEffect(() => setDialogEntry(id, props));
   useEffect(() => {
-    router.push({ pathname: '/dialog' as never, params: { id } } as never);
+    // A dialog replacing another reuses its screen; otherwise open a new one.
+    if (!adoptDialogScreen(id)) router.push({ pathname: '/dialog' as never, params: { id } } as never);
     return () => removeDialogEntry(id);
   }, [id, router]);
   return null;
