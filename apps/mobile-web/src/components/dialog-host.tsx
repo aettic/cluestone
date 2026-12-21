@@ -4,6 +4,7 @@ import type { SFSymbol } from 'sf-symbols-typescript';
 import { type ReactNode, createContext, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BannerScroll, keyboardScroll } from '@/components/dialog';
 import { PageSafeArea } from '@/components/page-safe-area';
 import { pageEdges } from '@/components/use-small-screen';
@@ -89,6 +90,16 @@ export function stripSymbol(item: Pick<StripItem, 'label' | 'kind' | 'save'>): S
 }
 
 /** The route's screen: the dialog's content, with its buttons in the navigation bar. */
+/** A banner dialog's body: the art runs full width, under iPhone Duo's side bar, and the content keeps clear of it. */
+function InsetBannerScroll({ banner, children }: { banner: ReactNode; children: ReactNode }) {
+  const { left, right } = useSafeAreaInsets();
+  return (
+    <BannerScroll banner={banner} inset={{ left, right }}>
+      {children}
+    </BannerScroll>
+  );
+}
+
 export function DialogScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const entry = useDialogEntry(id);
@@ -156,16 +167,16 @@ export function DialogScreen() {
   if (!entry) return null;
   return (
     <NativeDialogContext.Provider value={context}>
-      <PageSafeArea edges={pageEdges(true)} style={[styles.fill, { backgroundColor: colors.surface }]}>
+      <PageSafeArea edges={entry.banner ? pageEdges(true).filter((edge) => edge !== 'left' && edge !== 'right') : pageEdges(true)} style={[styles.fill, { backgroundColor: colors.surface }]}>
         {entry.banner ? (
-          <BannerScroll banner={entry.banner}>
+          <InsetBannerScroll banner={entry.banner}>
             {entry.showTitle && (
               <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
                 {entry.title}
               </Text>
             )}
             {entry.children}
-          </BannerScroll>
+          </InsetBannerScroll>
         ) : (
           <ScrollView
             style={styles.fill}

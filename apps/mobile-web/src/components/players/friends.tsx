@@ -18,12 +18,13 @@ import type { PrintedCard } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
-import { Check, Layers, Plus, Trash, UserPlus } from 'lucide-react-native';
+import { Check, Image as ImageIcon, Layers, Trash, UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
-import { ArtImage } from '@/components/card-text';
+import { ArtistCredit } from '@/components/card-text';
+import { NewTile } from '@/components/new-tile';
 import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { isNativeChrome } from '@/components/use-small-screen';
@@ -129,14 +130,12 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
                   </Pressable>
                 );
               })}
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Add a deck for ${friend.display_name}`}
+            <NewTile
+              label={`Add a deck for ${friend.display_name}`}
+              text="Add deck"
               onPress={() => setEditing({ kind: 'deck', friend })}
-              style={({ pressed }) => [styles.tile, styles.newTile, { width: tileWidth }, { borderColor: colors.border }, pressed && styles.pressed]}>
-              <Plus size={32} color={colors.textMuted} />
-              <Text style={[styles.tileName, { color: colors.textMuted }]}>Add deck</Text>
-            </Pressable>
+              style={{ width: tileWidth, height: 190 }}
+            />
           </View>
         </View>
       ))}
@@ -349,6 +348,7 @@ function OpponentDeckDialog({
     `${deck?.id ?? 'new'} ${canSave} ${name} ${commanderId} ${bracket} ${artwork?.id}`,
   );
 
+  const artCard = artwork ?? commander;
   const banner = <ArtBanner uri={(artwork ?? commander)?.artCrop} onPress={() => setChoosingArt(true)} />;
   const body = (
     <>
@@ -365,8 +365,11 @@ function OpponentDeckDialog({
       <DialogText muted>Commander</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <ArtImage uri={commander.artCrop} style={styles.thumb} />}
-          <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
+          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          <View style={styles.chosenInfo}>
+            <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
+            <ArtistCredit artist={commander.artist} />
+          </View>
         </View>
       )}
       <TextField
@@ -401,10 +404,26 @@ function OpponentDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <ArtImage uri={card.artCrop} style={styles.thumb} />}
+          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}
+
+      <DialogText muted>Deck artwork</DialogText>
+      <View style={styles.chosen}>
+        <View style={styles.artColumn}>
+          {artCard?.artCrop ? (
+            <Image source={{ uri: artCard.artCrop }} style={styles.thumbWide} contentFit="cover" cachePolicy="memory-disk" />
+          ) : (
+            <View style={[styles.thumbWide, { backgroundColor: colors.surfaceRaised }]} />
+          )}
+          <DialogButton fit label="Browse cards" icon={ImageIcon} onPress={() => setChoosingArt(true)} />
+        </View>
+        <View style={styles.chosenInfo}>
+          <Text style={[styles.resultName, { color: colors.text }]}>{artCard?.name ?? 'No artwork yet'}</Text>
+          {artwork && <ArtistCredit artist={artwork.artist} />}
+        </View>
+      </View>
 
       <DialogText muted>Bracket</DialogText>
       <DialogActions>
@@ -456,7 +475,6 @@ const styles = StyleSheet.create({
   friendName: { fontSize: 14, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: tileGap },
   tile: { height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
-  newTile: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, borderStyle: 'dashed', borderWidth: 2 },
   art: { height: 110, alignItems: 'center', justifyContent: 'center' },
   tileInfo: { flex: 1, padding: spacing.sm, justifyContent: 'space-between' },
   tileName: { fontSize: 16, fontWeight: '700' },
@@ -471,7 +489,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   addFriendText: { color: '#fff', fontSize: 16, fontWeight: '700' },
-  chosen: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  chosen: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, zIndex: 5 },
+  chosenInfo: { flex: 1, minWidth: 0, gap: 4 },
+  artColumn: { gap: spacing.sm, alignItems: 'flex-start' },
+  thumbWide: { width: 112, height: 66, borderRadius: 4 },
   result: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 6, borderRadius: radius.sm, borderWidth: StyleSheet.hairlineWidth },
   thumb: { width: 64, height: 46, borderRadius: 4 },
   resultName: { fontSize: 15, fontWeight: '600', flexShrink: 1 },

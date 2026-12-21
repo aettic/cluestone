@@ -126,6 +126,16 @@ export default function SettingsScreen() {
         </Body>
       </Card>
       <Card>
+        <Body muted>Cluestone uses Scryfall images and data, with permission, under Scryfall’s API terms.</Body>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Scryfall API terms"
+          onPress={() => Linking.openURL('https://scryfall.com/docs/api')}
+          style={styles.linkButton}>
+          <Text style={[styles.link, { color: colors.tint }]}>scryfall.com/docs/api</Text>
+        </Pressable>
+      </Card>
+      <Card>
         <Body muted>Icons by Lucide, used under the ISC License.</Body>
         <Pressable
           accessibilityRole="link"

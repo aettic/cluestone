@@ -92,9 +92,10 @@ const bannerAspect = 32 / 19;
 
 /**
  * A dialog body with art across the top that scrolls away with everything else, at half
- * speed (parallax): the art drifts down behind the content, which slides up over it.
+ * speed (parallax): the art drifts down behind the content, which slides up over it. `inset` is
+ * the side margins the content keeps clear of (iPhone Duo's side bar); the art itself runs full width.
  */
-export function BannerScroll({ banner, children }: { banner: ReactNode; children: ReactNode }) {
+export function BannerScroll({ banner, children, inset }: { banner: ReactNode; children: ReactNode; inset?: { left: number; right: number } }) {
   const colors = usePalette();
   const [width, setWidth] = useState(0);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -111,7 +112,9 @@ export function BannerScroll({ banner, children }: { banner: ReactNode; children
       scrollEventThrottle={16}
       {...keyboardScroll}>
       <Animated.View style={[styles.banner, { height, transform: [{ translateY }] }]}>{banner}</Animated.View>
-      <View style={[styles.bannerContent, { backgroundColor: colors.surface }]}>{children}</View>
+      <View style={[styles.bannerContent, { backgroundColor: colors.surface }, inset && { paddingLeft: spacing.lg + inset.left, paddingRight: spacing.lg + inset.right }]}>
+        {children}
+      </View>
     </Animated.ScrollView>
   );
 }
@@ -133,7 +136,7 @@ function NativeDialog(props: { title: string; onClose: () => void; maxWidth: num
  * A row of buttons, laid out evenly. In an iOS dialog's screen its buttons (other than `fit`
  * ones, which belong in the content) move to the navigation bar instead.
  */
-export function DialogActions({ children }: { children: ReactNode }) {
+export function DialogActions({ children, equalHeight }: { children: ReactNode; /** Buttons in a row share the tallest one's height, even when a long label wraps. */ equalHeight?: boolean }) {
   const native = useContext(NativeDialogContext);
   const id = useId();
   const all = Children.toArray(children);
@@ -160,7 +163,7 @@ export function DialogActions({ children }: { children: ReactNode }) {
   }, [native, id, signature]);
   const rest = native ? all.filter((child) => !inBar(child)) : all;
   if (native && rest.length === 0) return null;
-  return <View style={styles.actions}>{rest}</View>;
+  return <View style={[styles.actions, equalHeight && styles.actionsEqual]}>{rest}</View>;
 }
 
 type ButtonProps = Parameters<typeof DialogButton>[0];
@@ -265,6 +268,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '700' },
   text: { fontSize: 16, lineHeight: 22 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  actionsEqual: { alignItems: 'stretch' },
   saveCheck: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   button: {
     flexGrow: 1,
