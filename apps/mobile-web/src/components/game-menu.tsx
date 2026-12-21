@@ -1,5 +1,5 @@
 import { Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
-import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, type ComponentType, Fragment, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
@@ -185,13 +185,15 @@ export function GameMenu({
               const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
               const off = !randomMode && disabled[action as GameMenuAction] === true;
-              const box = size * (randomMode ? 0.3 : 0.26);
+              const box = size * 0.26;
               const baseIcon = Math.max(20, Math.min(40, size * 0.075));
               // The dice and coin read best big: about 3x, as far as the wedge has room for.
-              const iconSize = randomMode ? Math.min(baseIcon * 3, box * 0.68) : baseIcon;
+              const iconSize = randomMode ? Math.min(baseIcon * 3, box * 0.8) : baseIcon;
+              const labelWidth = size * 0.22;
+              const labelRadius = size * 0.425;
               return (
+                <Fragment key={action}>
                 <Pressable
-                  key={action}
                   accessibilityRole="button"
                   accessibilityLabel={label}
                   accessibilityState={{ disabled: off }}
@@ -204,20 +206,31 @@ export function GameMenu({
                       width: box,
                       height: box,
                       borderRadius: box / 2,
-                      left: size / 2 + size * 0.35 * Math.sin(radians) - box / 2,
-                      top: size / 2 - size * 0.35 * Math.cos(radians) - box / 2,
+                      left: size / 2 + size * 0.3 * Math.sin(radians) - box / 2,
+                      top: size / 2 - size * 0.3 * Math.cos(radians) - box / 2,
                     },
                     lit === index && !off && { backgroundColor: colors.surfaceRaised },
                   ]}>
                   <Icon size={iconSize} color={off ? colors.textMuted : colors.text} />
-                  <Text
-                    style={[
-                      styles.label,
-                      { color: off ? colors.textMuted : colors.text, fontSize: Math.max(11, Math.min(15, size * 0.03)) },
-                    ]}>
-                    {label}
-                  </Text>
                 </Pressable>
+                {/* The label sits on the slice's outer edge, not under the icon. */}
+                <Text
+                  numberOfLines={2}
+                  style={[
+                    styles.label,
+                    styles.passThrough,
+                    {
+                      position: 'absolute',
+                      width: labelWidth,
+                      left: size / 2 + labelRadius * Math.sin(radians) - labelWidth / 2,
+                      top: size / 2 - labelRadius * Math.cos(radians) - size * 0.02,
+                      color: off ? colors.textMuted : colors.text,
+                      fontSize: Math.max(11, Math.min(15, size * 0.03)),
+                    },
+                  ]}>
+                  {label}
+                </Text>
+                </Fragment>
               );
             })}
             <Pressable
