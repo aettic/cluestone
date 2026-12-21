@@ -266,7 +266,7 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   }, [turn, isCoin]);
   const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
   const iconSize = size * 0.8;
-  const shadow = { textShadowColor: colors.background, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 };
+  const shadow = { textShadowColor: colors.background, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18 };
   const Icon = roll.option.Icon;
   return (
     <Pressable
@@ -306,15 +306,21 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
           <Icon size={iconSize} color={colors.text} />
         </Animated.View>
       )}
-      {done && !isCoin && (
-        <Text
-          accessibilityLiveRegion="polite"
-          adjustsFontSizeToFit
-          numberOfLines={1}
-          style={[styles.resultText, shadow, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
-          {text}
-        </Text>
-      )}
+      {done &&
+        !isCoin &&
+        // A shadow is faint on its own, so stack copies of the number to make the halo dense.
+        [0, 1, 2].map((layer) => (
+          <Text
+            key={layer}
+            accessibilityLiveRegion={layer === 2 ? 'polite' : 'none'}
+            accessibilityElementsHidden={layer !== 2}
+            importantForAccessibility={layer === 2 ? 'yes' : 'no-hide-descendants'}
+            adjustsFontSizeToFit
+            numberOfLines={1}
+            style={[styles.resultText, shadow, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
+            {text}
+          </Text>
+        ))}
       {done && isCoin && (
         <Text accessibilityLiveRegion="polite" style={[styles.coinText, shadow, { color: colors.text, fontSize: size * 0.1 }]}>
           {text}
