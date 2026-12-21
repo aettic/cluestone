@@ -19,14 +19,17 @@ const iPhoneRadius: Record<string, number> = {
   'iPhone17,1': 62, 'iPhone17,2': 62, // 16 Pro, 16 Pro Max
 };
 
+/** Measured on an iPhone Duo and a 15 Pro, the table's values ran a point or two tight; every iPhone gets this much extra. */
+const iPhoneExtra = 2;
+
 function lookUp(): number {
   if (Platform.OS !== 'ios') return 0;
   const id = Device.modelId ?? '';
-  if ((Device.modelName ?? '').startsWith('iPhone Duo')) return 52; // measured by eye
+  if ((Device.modelName ?? '').startsWith('iPhone Duo')) return 52 + iPhoneExtra; // measured by eye
   const known = iPhoneRadius[id];
-  if (known) return known;
+  if (known) return known + iPhoneExtra;
   // A model newer than this table (or the simulator): its generation's radius, else a typical recent iPhone's.
-  if (id.startsWith('iPhone')) return 55;
+  if (id.startsWith('iPhone')) return 55 + iPhoneExtra;
   // iPads' corners are only slightly rounded.
   return 18;
 }
