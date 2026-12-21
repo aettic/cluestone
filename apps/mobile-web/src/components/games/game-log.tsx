@@ -1,4 +1,5 @@
 import type { GameDetail, GameSeatDetail } from '@cluestone/db';
+import { ArtCredit } from '@/components/card-text';
 import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, turnOrder } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { ChevronLeft, ChevronRight, Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-native';
@@ -44,12 +45,12 @@ export function GameBanner({ game }: { game: Pick<GameDetail, 'status' | 'winner
           ? 'The game was left unfinished'
           : 'Still being played';
   return (
-    <View style={[styles.banner, { backgroundColor: colors.surfaceRaised }]} accessible accessibilityLabel={`${result.label}. ${summary}`}>
-      <View style={[styles.result, { backgroundColor: result.fill }]}>
+    <View style={[styles.banner, { backgroundColor: colors.surfaceRaised }]}>
+      <View accessible accessibilityLabel={`Result: ${result.label}`} style={[styles.result, { backgroundColor: result.fill }]}>
         <ResultIcon size={26} color={result.text} />
         <Text style={[styles.resultText, { color: result.text }]}>{result.label}</Text>
       </View>
-      <View style={styles.winner}>
+      <View style={styles.winner} accessible accessibilityLabel={game.status === 'completed' && winnerName ? `Winner: ${summary}` : summary}>
         {game.status === 'completed' && winnerName && <Trophy size={22} color={winColor} />}
         <Text numberOfLines={2} style={[styles.winnerText, { color: colors.text }]}>
           {summary}
@@ -166,6 +167,7 @@ function SeatTile({
       {art && (
         <>
           <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="disk" accessibilityIgnoresInvertColors />
+          <ArtCredit uri={art} corner="bottom-right" plain />
           {/* Darkened so the white text reads over any art, with the seat's color along the bottom. */}
           <View style={[StyleSheet.absoluteFill, styles.shade]} />
           <View style={[styles.colorEdge, { backgroundColor: color }]} />

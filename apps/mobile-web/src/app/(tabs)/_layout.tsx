@@ -7,14 +7,14 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useDuoPageInset } from '@/components/duo-bar';
 import { Toolbar, tabButtons } from '@/components/toolbar';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isIPhoneDuo, useShortScreen } from '@/components/use-small-screen';
+import { isNativeChrome, useShortScreen } from '@/components/use-small-screen';
 import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
-  return isIPhoneDuo ? <DuoTabs /> : <TopBarTabs />;
+  return isNativeChrome ? <DuoTabs /> : <TopBarTabs />;
 }
 
-/** Everywhere but iPhone Duo: the app's own toolbar along the top. */
+/** Desktop web and Android: the app's own toolbar along the top. */
 function TopBarTabs() {
   return (
     <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
@@ -28,7 +28,7 @@ function TopBarTabs() {
 }
 
 /**
- * iPhone Duo: the five tabs are the native tab bar, which iOS puts at the bottom of its side
+ * iPhone, iPad and iPhone Duo: the five tabs are the native tab bar (iPadOS puts it along the top or in a sidebar), which iOS puts at the bottom of its side
  * bar (or along the bottom, where it uses horizontal bars). The page's actions are native
  * bar buttons at the top (see duo-bar.tsx). The tab bar hides while the tracker is full screen.
  */

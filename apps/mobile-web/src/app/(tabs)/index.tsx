@@ -10,7 +10,7 @@ import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
 import { useToolbarActions } from '@/components/toolbar-actions';
-import { isIPhoneDuo, useSmallScreen } from '@/components/use-small-screen';
+import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -44,7 +44,7 @@ export default function HomeScreen() {
 
   // On iPhone Duo the side bar's Add button opens the system menu with the three quick starts.
   useToolbarActions(
-    isIPhoneDuo
+    isNativeChrome
       ? [
           {
             key: 'add',

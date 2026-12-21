@@ -1,4 +1,4 @@
-import { type Finish, type PrintedCard, readCommanderLegality } from '@cluestone/domain';
+import { type Finish, type PrintedCard, readCommanderLegality, rememberArtist } from '@cluestone/domain';
 
 import type { SqlDatabase } from './migrate';
 import { type CardPrintingRow, type OracleCardRow, readJsonList } from './rows';
@@ -77,7 +77,7 @@ function readImages(value: string | null): PrintedCard['images'] {
 }
 
 function toCard(row: CardRow): PrintedCard {
-  return {
+  const card: PrintedCard = {
     id: row.id,
     oracleId: row.oracle_id,
     name: row.name,
@@ -99,6 +99,8 @@ function toCard(row: CardRow): PrintedCard {
     images: readImages(row.image_uris),
     artCrop: row.art_crop ?? undefined,
   };
+  rememberArtist(card.artCrop, card.artist);
+  return card;
 }
 
 /** The cached cards for these printing ids, by id. Printings not cached yet are left out. */

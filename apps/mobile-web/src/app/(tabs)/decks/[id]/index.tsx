@@ -35,7 +35,7 @@ import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { type MenuItem, type MenuPoint, useMenu } from '@/components/context-menu';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } from '@/components/deck/bulk-edit';
 import { CardDialog } from '@/components/deck/card-dialog';
@@ -43,6 +43,7 @@ import { CardLabels } from '@/components/deck/card-labels';
 import { useCardPreview } from '@/components/deck/card-preview';
 import {
   type CardView,
+  CardProblems,
   DeckCards,
   cardElementPrefix,
   cardViews,
@@ -73,9 +74,11 @@ import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resiz
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
-import { isIPhoneDuo, pageEdges } from '@/components/use-small-screen';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
-import { type ListEntry, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
+import { describeError } from '@/components/error-details';
+import { scryfall } from '@/data/scryfall';
+import { type ListEntry, addTokens, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -293,6 +296,29 @@ export default function DeckScreen() {
     await moveToCategory(db, id, cards, target.id);
     reload();
   };
+  const [identifying, setIdentifying] = useState(false);
+  const [identified, setIdentified] = useState<string>();
+  // Finds the tokens and game aids the deck's cards make (Scryfall's linked parts) and adds one of each that isn't here yet.
+  const identifyTokens = async () => {
+    setIdentifying(true);
+    try {
+      const sources = [...new Set(entries.filter((entry) => entry.section !== 'tokens').map((entry) => entry.printing_id))];
+      const found = await scryfall.relatedTokens(sources);
+      const added = await addTokens(db, id, found);
+      if (added > 0) reload();
+      setIdentified(
+        added > 0
+          ? `Added ${added} ${added === 1 ? 'token' : 'tokens'}.`
+          : found.length > 0
+            ? 'The deck already has every token its cards make.'
+            : 'Scryfall lists no tokens for these cards.',
+      );
+    } catch (reason) {
+      setIdentified(describeError(reason));
+    } finally {
+      setIdentifying(false);
+    }
+  };
   const moving: Moving = {
     onChoose: (entry) => setMoveTargets([entry.id, ...(selectedIds.has(entry.id) ? selection.filter((other) => other.section === 'maybeboard' && other.id !== entry.id).map((other) => other.id) : [])]),
     onDrop: (entryIds, target) => void moveCards(entryIds, target),
@@ -416,7 +442,7 @@ export default function DeckScreen() {
       { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
     ],
   };
-  const actions: ToolbarAction[] = isIPhoneDuo
+  const actions: ToolbarAction[] = isNativeChrome
     ? // On iPhone Duo the side bar has Add card and More; Filter, the views and Select sit above the card list.
       [add, more]
     : [
@@ -453,7 +479,7 @@ export default function DeckScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
   // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
-  useToolbarBack(isIPhoneDuo ? { label: 'Back to decks', onPress: back } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Back to decks', onPress: back } : undefined);
   const logGame = () => router.push(`/games/log?deck=${id}`);
 
   // What the deck's cards and the maybeboard's share.
@@ -483,7 +509,7 @@ export default function DeckScreen() {
   const pageWidth = Math.min(width, 1800) - spacing.md * 2;
   // Beside the stats the commander is a little smaller, so more of the stats fit beside it.
   // Folded on iPhone Duo the commander fills the column (whose own width excludes the side bar).
-  const foldedDuo = isIPhoneDuo && !wide && !beside;
+  const foldedDuo = isNativeChrome && !wide && !beside;
   const commanderWidth = beside
     ? Math.min(250, Math.floor(pageWidth * 0.3))
     : foldedDuo && columnWidth > 0
@@ -507,6 +533,7 @@ export default function DeckScreen() {
   );
 
   return (
+    <CardProblems.Provider value={warnings}>
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
         <ScrollView
@@ -515,10 +542,11 @@ export default function DeckScreen() {
             viewportHeight.current = event.nativeEvent.layout.height;
           }}
           style={styles.fill}
+          {...keyboardScroll}
           contentContainerStyle={[styles.scroll, { paddingTop: inset + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
           <View style={styles.content}>
             <View style={styles.header}>
-              {!isIPhoneDuo && (
+              {!isNativeChrome && (
                 <Pressable accessibilityRole="button" accessibilityLabel="Back to decks" onPress={back} style={styles.iconButton} hitSlop={8}>
                   <ChevronLeft size={26} color={colors.text} />
                 </Pressable>
@@ -584,7 +612,7 @@ export default function DeckScreen() {
                     <View style={styles.besideStats}>{deckStats}</View>
                   </View>
                 )}
-                {isIPhoneDuo && entries.length > 0 && (
+                {isNativeChrome && entries.length > 0 && (
                   <ListControls
                     filtering={filtering}
                     onFilter={() => setEditing('filter')}
@@ -617,11 +645,11 @@ export default function DeckScreen() {
                   </MaybeboardSection>
                 )}
                 {entries.length > 0 && (
-                  <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)}>
+                  <TokensSection count={tokenCount} onAdd={() => router.push(`/decks/${id}/add?kind=tokens`)} onIdentify={() => void identifyTokens()} identifying={identifying}>
                     {tokens.length > 0 && <DeckCards view={view} groups={tokens} {...cardProps} moving={undefined} />}
                   </TokensSection>
                 )}
-                {!wide && !beside && !isIPhoneDuo && deckStats}
+                {!wide && !beside && !isNativeChrome && deckStats}
               </View>
             )}
           </View>
@@ -787,7 +815,7 @@ export default function DeckScreen() {
       {editing === 'more' && (
         <MoreMenu
           views={
-            compact && !isIPhoneDuo
+            compact && !isNativeChrome
               ? cardViews.map((option) => ({
                   label: option.label,
                   selected: view === option.id,
@@ -806,6 +834,14 @@ export default function DeckScreen() {
           }}
           onClose={close}
         />
+      )}
+      {identified !== undefined && (
+        <Dialog title="Identify tokens" onClose={() => setIdentified(undefined)}>
+          <DialogText>{identified}</DialogText>
+          <DialogActions>
+            <DialogButton label="OK" kind="primary" onPress={() => setIdentified(undefined)} />
+          </DialogActions>
+        </Dialog>
       )}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
@@ -845,6 +881,7 @@ export default function DeckScreen() {
         </Dialog>
       )}
     </PageSafeArea>
+    </CardProblems.Provider>
   );
 }
 

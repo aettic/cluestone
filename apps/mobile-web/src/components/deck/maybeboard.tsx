@@ -1,5 +1,5 @@
 import type { MaybeboardCategory } from '@cluestone/db';
-import { ChevronDown, ChevronRight, FolderInput, FolderPlus, Plus } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, FolderInput, FolderPlus, Plus, ScanSearch } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -260,7 +260,20 @@ export function MaybeboardSection({
 }
 
 /** The deck's tokens and game aids: a foldable section under the maybeboard, at the bottom of the page. */
-export function TokensSection({ count, onAdd, children }: { count: number; onAdd: () => void; children: ReactNode }) {
+export function TokensSection({
+  count,
+  onAdd,
+  onIdentify,
+  identifying,
+  children,
+}: {
+  count: number;
+  onAdd: () => void;
+  /** Finds the tokens the deck's cards make and adds the ones not here yet. */
+  onIdentify: () => void;
+  identifying: boolean;
+  children: ReactNode;
+}) {
   const colors = usePalette();
   const [open, setOpen] = useState(true);
   const Chevron = open ? ChevronDown : ChevronRight;
@@ -280,6 +293,7 @@ export function TokensSection({ count, onAdd, children }: { count: number; onAdd
         <>
           <View style={styles.controls}>
             <SmallButton label="Add token" Icon={Plus} onPress={onAdd} />
+            <SmallButton label={identifying ? 'Identifying…' : 'Identify tokens'} Icon={ScanSearch} disabled={identifying} onPress={onIdentify} />
           </View>
           {children}
         </>

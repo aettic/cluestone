@@ -4,7 +4,10 @@
  * card's annotation stores a status by its label, so renaming or deleting one
  * here updates the cards that have it, in every deck.
  */
+import { type BuiltInCardStatus, cardStatusDefaults } from '@cluestone/domain';
+
 import type { SqlDatabase } from './migrate';
+import { readSetting, writeSetting } from './settings';
 
 export interface CustomCardStatus {
   id: string;
@@ -75,4 +78,51 @@ async function replaceStatus(db: SqlDatabase, from: string, next: string | undef
     ];
     await db.runAsync('UPDATE deck_card_annotation SET statuses = ? WHERE id = ?', [JSON.stringify(updated), row.id]);
   }
+}
+
+/**
+ * The six default statuses are plain synced data too: each keeps its own id on cards, and
+ * what you changed about it (name, color, icon) or that you deleted it is saved as a setting.
+ */
+export interface BuiltInStatusChange {
+  label?: string;
+  color?: string;
+  icon?: string;
+  deleted?: boolean;
+}
+
+const builtInKey = (id: string) => `builtin-status:${id}`;
+
+/** The changes saved for each default status, by id. */
+export async function listBuiltInStatusChanges(db: SqlDatabase): Promise<Record<string, BuiltInStatusChange>> {
+  const out: Record<string, BuiltInStatusChange> = {};
+  for (const status of cardStatusDefaults) {
+    const change = await readSetting<BuiltInStatusChange | null>(db, builtInKey(status.id), null);
+    if (change) out[status.id] = change;
+  }
+  return out;
+}
+
+/** Changes a default status's name, color or icon. Cards keep it, since they store its id. */
+export async function saveBuiltInStatus(
+  db: SqlDatabase,
+  profileId: string,
+  id: BuiltInCardStatus,
+  change: { label: string; color: string; icon: string },
+): Promise<void> {
+  const label = change.label.trim();
+  if (!label) throw new Error('Give the status a name.');
+  const changes = await listBuiltInStatusChanges(db);
+  const taken = [
+    ...(await listCustomStatuses(db, profileId)).map((status) => status.label),
+    ...cardStatusDefaults.filter((status) => status.id !== id && !changes[status.id]?.deleted).map((status) => changes[status.id]?.label ?? status.label),
+  ];
+  if (taken.some((other) => other.toLowerCase() === label.toLowerCase())) throw new Error(`There is already a status called ${label}.`);
+  await writeSetting(db, builtInKey(id), { label, color: change.color, icon: change.icon });
+}
+
+/** Deletes a default status and takes it off every card that has it. */
+export async function deleteBuiltInStatus(db: SqlDatabase, id: BuiltInCardStatus): Promise<void> {
+  await writeSetting(db, builtInKey(id), { deleted: true });
+  await replaceStatus(db, id, undefined);
 }

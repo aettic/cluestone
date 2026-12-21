@@ -152,4 +152,24 @@ describe('Scryfall', () => {
     expect(bodies).toHaveLength(2);
     expect(result.cards).toHaveLength(2);
   });
+
+  it('finds each linked token once, preferring the printing from the card\'s own set', async () => {
+    const token = (id: string, set: string): ScryfallCard => ({
+      ...valgavoth, id, oracle_id: 'oracle-treasure', name: 'Treasure', type_line: 'Token Artifact — Treasure', set, image_uris: { normal: 'n.jpg' },
+    });
+    const maker = (id: string, set: string, parts: string[]): ScryfallCard => ({
+      ...valgavoth, id, set, all_parts: [{ id, component: 'combo_piece' }, ...parts.map((part) => ({ id: part, component: 'token' }))],
+    });
+    const urls: string[] = [];
+    const fetch: Fetch = async (url, init) => {
+      urls.push(url);
+      if (url.includes('/cards/search')) return respond(200, { data: [token('t-dsc', 'tdsc')] });
+      const ids = (JSON.parse(init!.body!) as { identifiers: { id: string }[] }).identifiers.map((entry) => entry.id);
+      const all = [maker('a', 'dsc', ['t-other']), maker('b', 'dsc', ['t-other']), token('t-other', 'tmh3')];
+      return respond(200, { data: all.filter((card) => ids.includes(card.id)) });
+    };
+    const found = await new Scryfall(fetch, {}, 0).relatedTokens(['a', 'b']);
+    expect(found.map((card) => card.id)).toEqual(['t-dsc']);
+    expect(urls.filter((url) => url.includes('/cards/search'))).toHaveLength(1);
+  });
 });

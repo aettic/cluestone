@@ -17,7 +17,7 @@ import { ResultDialog } from '@/components/games/result-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { Body, Screen } from '@/components/screen';
 import { useToolbarActions } from '@/components/toolbar-actions';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { describeLength, formatPlayedOn, loadSeatArt, seatTitle } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { describeError } from '@/components/error-details';
@@ -52,7 +52,7 @@ export default function GameScreen() {
   // On iPhone Duo Change result and Delete are buttons in the side bar, under Back.
   const finished = !!game && game.status !== 'in_progress' && game.status !== 'paused';
   useToolbarActions(
-    isIPhoneDuo && game
+    isNativeChrome && game
       ? [
           ...(finished
             ? [{ key: 'result', label: 'Change result', Icon: ClipboardPen, sfSymbol: 'pencil.and.list.clipboard' as const, onPress: () => router.push(`/games/result?id=${id}`) }]
@@ -105,13 +105,13 @@ export default function GameScreen() {
       <Body muted>{[describeLength(game), game.snapshots.length === 0 ? 'Logged by hand' : 'Played with the tracker'].filter(Boolean).join(' · ')}</Body>
       {unfinished ? (
         <Body muted>This game is still going in the tracker.</Body>
-      ) : isIPhoneDuo ? null : (
+      ) : isNativeChrome ? null : (
         <DialogActions>
           <DialogButton label="Change result" onPress={() => setEditing({ kind: 'result' })} />
         </DialogActions>
       )}
 
-      {!isIPhoneDuo && (
+      {!isNativeChrome && (
         <DialogActions>
           <DialogButton label="Delete game" kind="warning" onPress={() => setEditing({ kind: 'delete' })} />
         </DialogActions>

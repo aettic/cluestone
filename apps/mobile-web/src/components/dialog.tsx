@@ -1,9 +1,11 @@
 import { Check, type LucideIcon } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { Children, type ReactElement, type ReactNode, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { NativeDialogContext, type StripItem, removeDialogEntry, setDialogEntry } from '@/components/dialog-host';
 import { noHover } from '@/components/hover';
-import { isIPhoneDuo } from '@/components/use-small-screen';
+import { isNativeChrome } from '@/components/use-small-screen';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -30,6 +32,8 @@ export function Dialog({
   banner?: ReactNode;
 }) {
   const colors = usePalette();
+  // On iOS and iPadOS a dialog is a native screen (see dialog-host.tsx).
+  if (Platform.OS === 'ios') return <NativeDialog title={title} onClose={onClose} maxWidth={maxWidth} showTitle={showTitle} banner={banner}>{children}</NativeDialog>;
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.backdrop}>
@@ -65,7 +69,7 @@ export function Dialog({
                 </Text>
               )}
               {/* Tall dialogs (Players with partners) scroll instead of running off short screens. */}
-              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent}>
+              <ScrollView style={styles.body} contentContainerStyle={styles.bodyContent} {...keyboardScroll}>
                 {children}
               </ScrollView>
             </>
@@ -76,6 +80,13 @@ export function Dialog({
   );
 }
 
+/** Scrolling that keeps a focused text box clear of the iOS keyboard, and lets taps reach buttons while it is up. */
+export const keyboardScroll = {
+  automaticallyAdjustKeyboardInsets: true,
+  keyboardShouldPersistTaps: 'handled',
+  keyboardDismissMode: Platform.OS === 'ios' ? 'interactive' : 'on-drag',
+} as const;
+
 // Banner art keeps the gallery tiles' shape (32:19), so it shows the same crop.
 const bannerAspect = 32 / 19;
 
@@ -83,7 +94,7 @@ const bannerAspect = 32 / 19;
  * A dialog body with art across the top that scrolls away with everything else, at half
  * speed (parallax): the art drifts down behind the content, which slides up over it.
  */
-function BannerScroll({ banner, children }: { banner: ReactNode; children: ReactNode }) {
+export function BannerScroll({ banner, children }: { banner: ReactNode; children: ReactNode }) {
   const colors = usePalette();
   const [width, setWidth] = useState(0);
   const [scrollY] = useState(() => new Animated.Value(0));
@@ -97,17 +108,62 @@ function BannerScroll({ banner, children }: { banner: ReactNode; children: React
       style={styles.body}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: Platform.OS !== 'web' })}
-      scrollEventThrottle={16}>
+      scrollEventThrottle={16}
+      {...keyboardScroll}>
       <Animated.View style={[styles.banner, { height, transform: [{ translateY }] }]}>{banner}</Animated.View>
       <View style={[styles.bannerContent, { backgroundColor: colors.surface }]}>{children}</View>
     </Animated.ScrollView>
   );
 }
 
-/** A row of buttons, laid out evenly. */
-export function DialogActions({ children }: { children: ReactNode }) {
-  return <View style={styles.actions}>{children}</View>;
+/** iOS: registers the dialog's content for its screen, and opens that screen while the dialog is shown. */
+function NativeDialog(props: { title: string; onClose: () => void; maxWidth: number; showTitle: boolean; banner?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  const router = useRouter();
+  // The latest content, every render, before the screen asks for it.
+  useLayoutEffect(() => setDialogEntry(id, props));
+  useEffect(() => {
+    router.push({ pathname: '/dialog' as never, params: { id } } as never);
+    return () => removeDialogEntry(id);
+  }, [id, router]);
+  return null;
 }
+
+/**
+ * A row of buttons, laid out evenly. In an iOS dialog's screen its buttons (other than `fit`
+ * ones, which belong in the content) move to the navigation bar instead.
+ */
+export function DialogActions({ children }: { children: ReactNode }) {
+  const native = useContext(NativeDialogContext);
+  const id = useId();
+  const all = Children.toArray(children);
+  const inBar = (child: ReactNode): child is ReactElement<ButtonProps> =>
+    isValidElement(child) && child.type === DialogButton && !(child.props as ButtonProps).fit && (child.props as ButtonProps).selected === undefined;
+  const barButtons = native ? all.filter(inBar) : [];
+  const latest = useRef(barButtons);
+  useLayoutEffect(() => {
+    latest.current = barButtons;
+  });
+  const signature = barButtons.map((button) => [button.props.label, button.props.kind, button.props.save, button.props.disabled].join('|')).join(',');
+  useEffect(() => {
+    if (!native) return;
+    const items: StripItem[] = latest.current.map((button, index) => ({
+      key: `${id}-${index}`,
+      label: button.props.label,
+      kind: button.props.kind,
+      save: button.props.save,
+      disabled: button.props.disabled,
+      press: () => latest.current[index]?.props.onPress(),
+    }));
+    native.setStrip(id, items);
+    return () => native.setStrip(id, []);
+  }, [native, id, signature]);
+  const rest = native ? all.filter((child) => !inBar(child)) : all;
+  if (native && rest.length === 0) return null;
+  return <View style={styles.actions}>{rest}</View>;
+}
+
+type ButtonProps = Parameters<typeof DialogButton>[0];
 
 export function DialogButton({
   label,
@@ -137,7 +193,7 @@ export function DialogButton({
   save?: boolean;
 }) {
   const colors = usePalette();
-  if (save && isIPhoneDuo) {
+  if (save && isNativeChrome) {
     return (
       <Pressable
         accessibilityRole="button"
@@ -200,6 +256,10 @@ const styles = StyleSheet.create({
     maxHeight: '100%',
     cursor: 'auto',
   },
+  fullScreen: { flex: 1 },
+  fullScreenPanel: { flex: 1, width: '100%', alignSelf: 'center', gap: spacing.md },
+  fullScreenPadding: { padding: spacing.md },
+  fullScreenBody: { flex: 1 },
   body: { flexGrow: 0, flexShrink: 1 },
   bodyContent: { gap: spacing.md },
   title: { fontSize: 20, fontWeight: '700' },
