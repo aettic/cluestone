@@ -814,7 +814,7 @@ function NewDeckDialog({
     }
   };
   // On iPhone Duo the form is a page of its own: Cancel and a Create checkmark sit in the side bar.
-  useToolbarBack(isNativeChrome ? { label: 'Cancel', sfSymbol: 'chevron.left', onPress: onClose } : undefined);
+  useToolbarBack(isNativeChrome ? { label: 'Cancel', sfSymbol: 'xmark', onPress: onClose } : undefined);
   useToolbarActions(isNativeChrome ? [saveAction(create, !deckName, 'Create')] : [], `new-deck-${deckName ? 'ok' : 'empty'} ${status} ${bracket} ${commander?.id} ${artwork?.id}`);
   const art = (artwork ?? commander)?.artCrop;
   const form = (

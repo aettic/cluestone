@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import type { NativeStackHeaderItem } from 'expo-router/native-stack';
+import type { SFSymbol } from 'sf-symbols-typescript';
 import { type ReactNode, createContext, useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -61,6 +62,32 @@ export const NativeDialogContext = createContext<{ setStrip: (id: string, items:
 
 const isDismiss = (item: StripItem) => /^(cancel|close)$/i.test(item.label.trim());
 
+/**
+ * The SF Symbol for a dialog button in the side strip. Every button there is an icon, never a
+ * text label (the label still names it for VoiceOver): Done/Save/Create is a checkmark,
+ * Delete a trash can, Cancel/Close an X, and the others get the symbol that fits their label.
+ */
+export function stripSymbol(item: Pick<StripItem, 'label' | 'kind' | 'save'>): SFSymbol {
+  const label = item.label.trim();
+  if (item.save) return 'checkmark';
+  if (/^(cancel|close|nobody|hide|clear)$/i.test(label)) return 'xmark';
+  if (/^back/i.test(label)) return 'chevron.left';
+  if (/delete|remove/i.test(label)) return 'trash';
+  if (/^(done|save|saving|ok|create|add|apply|confirm|merge)/i.test(label)) return 'checkmark';
+  if (/restore|reset|previous|try again|retry/i.test(label)) return 'arrow.counterclockwise';
+  if (/download|export/i.test(label)) return 'square.and.arrow.up';
+  if (/import/i.test(label)) return 'square.and.arrow.down';
+  if (/new game|new /i.test(label)) return 'plus';
+  if (/end game|abandon|resume/i.test(label)) return /resume/i.test(label) ? 'play' : 'flag.checkered';
+  if (/sign out/i.test(label)) return 'rectangle.portrait.and.arrow.right';
+  if (/sign in|send code/i.test(label)) return 'person.crop.circle';
+  if (/folder|vault/i.test(label)) return 'folder';
+  if (/change|edit|choose|open/i.test(label)) return /open/i.test(label) ? 'arrow.up.forward.square' : 'pencil';
+  if (item.kind === 'warning') return 'exclamationmark.triangle';
+  if (item.kind === 'primary') return 'checkmark';
+  return 'ellipsis.circle';
+}
+
 /** The route's screen: the dialog's content, with its buttons in the navigation bar. */
 export function DialogScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -104,11 +131,10 @@ export function DialogScreen() {
         : { type: 'button', label: 'Close', icon: { type: 'sfSymbol', name: 'xmark' }, identifier: 'close', onPress: () => id && entries.get(id)?.onClose() },
     ];
     const right = others.map((item): NativeStackHeaderItem => {
-      const symbol = item.save ? 'checkmark' : item.label === 'Delete' ? 'trash' : undefined;
       return {
         type: 'button',
         label: item.label,
-        ...(symbol ? { icon: { type: 'sfSymbol' as const, name: symbol } } : {}),
+        icon: { type: 'sfSymbol' as const, name: stripSymbol(item) },
         identifier: item.key,
         variant: item.save || item.kind === 'primary' ? 'prominent' : 'plain',
         tintColor: item.save || item.kind === 'primary' ? colors.tint : item.kind === 'warning' ? '#d9453e' : undefined,
