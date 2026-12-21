@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { StatusIcon, customStatusColor, inkFor } from '@/components/deck/filter-choices';
 import { ColorPicker } from '@/components/color-picker';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { lucideIconNames } from '@/components/lucide-icons';
 import { TextField } from '@/components/text-field';
 import { radius, spacing, withAlpha } from '@/theme/colors';
@@ -123,21 +123,17 @@ function StatusEditor({ status, onClose }: { status: EditableStatus; onClose: ()
 
   if (confirmingDelete) {
     return (
-      <Dialog title={`Delete ${status.label}?`} onClose={() => setConfirmingDelete(false)}>
-        <DialogText>This takes the status off every card that has it, in all your decks.</DialogText>
-        <DialogActions>
-          <DialogButton label="Cancel" onPress={() => setConfirmingDelete(false)} />
-          <DialogButton
-            label="Delete"
-            kind="warning"
-            onPress={async () => {
-              if (status.builtIn) await removeBuiltIn(status.builtIn);
-              else await remove(status);
-              onClose();
-            }}
-          />
-        </DialogActions>
-      </Dialog>
+      <ConfirmDialog
+        title={`Delete ${status.label}?`}
+        message="This takes the status off every card that has it, in all your decks."
+        confirmLabel="Delete"
+        onConfirm={async () => {
+          if (status.builtIn) await removeBuiltIn(status.builtIn);
+          else await remove(status);
+          onClose();
+        }}
+        onClose={() => setConfirmingDelete(false)}
+      />
     );
   }
 

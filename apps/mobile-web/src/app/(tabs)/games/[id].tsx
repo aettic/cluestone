@@ -9,7 +9,7 @@ import { ClipboardPen, NotebookPen, Trash2 } from 'lucide-react-native';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { journalPrompt } from '@/components/games/game-record-dialog';
 import { GameBanner, SeatGrid } from '@/components/games/game-log';
@@ -159,20 +159,16 @@ export default function GameScreen() {
         />
       )}
       {editing?.kind === 'delete' && (
-        <Dialog title="Delete game" onClose={close}>
-          <DialogText>Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone.</DialogText>
-          <DialogActions>
-            <DialogButton label="Cancel" onPress={close} />
-            <DialogButton
-              label="Delete game"
-              kind="warning"
-              onPress={() => {
-                close();
-                void deleteGame(db, game.id).then(() => router.replace('/games'), (reason: unknown) => setProblem(message(reason)));
-              }}
-            />
-          </DialogActions>
-        </Dialog>
+        <ConfirmDialog
+          title="Delete game"
+          message="Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone."
+          confirmLabel="Delete game"
+          onConfirm={() => {
+            close();
+            void deleteGame(db, game.id).then(() => router.replace('/games'), (reason: unknown) => setProblem(message(reason)));
+          }}
+          onClose={close}
+        />
       )}
     </Screen>
   );

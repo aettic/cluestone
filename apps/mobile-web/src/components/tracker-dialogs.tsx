@@ -13,7 +13,7 @@ import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { seatColorValues, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -275,15 +275,13 @@ export function RewindDialog({
 
 export function ResetDialog({ startingLife, onReset, onClose }: { startingLife: number; onReset: () => void; onClose: () => void }) {
   return (
-    <Dialog title="Reset game?" onClose={onClose}>
-      <DialogText>
-        Everyone returns to {startingLife} life. Commander damage and turn history are cleared, and a starting player is chosen at random.
-      </DialogText>
-      <DialogActions>
-        <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label="Reset game" kind="warning" onPress={onReset} />
-      </DialogActions>
-    </Dialog>
+    <ConfirmDialog
+      title="Reset game?"
+      message={`Everyone returns to ${startingLife} life. Commander damage and turn history are cleared, and a starting player is chosen at random.`}
+      confirmLabel="Reset game"
+      onConfirm={onReset}
+      onClose={onClose}
+    />
   );
 }
 
