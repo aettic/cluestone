@@ -7,7 +7,7 @@ import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, T
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, DialogButton } from '@/components/dialog';
 import { ResultDialog } from '@/components/games/result-dialog';
 import { SelectField } from '@/components/select-field';
 import { SwipeRow } from '@/components/games/swipe-row';
@@ -151,21 +151,17 @@ export default function GamesScreen() {
         />
       )}
       {swiped?.action === 'delete' && (
-        <Dialog title="Delete game" onClose={() => setSwiped(undefined)}>
-          <DialogText>Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone.</DialogText>
-          <DialogActions>
-            <DialogButton label="Cancel" onPress={() => setSwiped(undefined)} />
-            <DialogButton
-              label="Delete game"
-              kind="warning"
-              onPress={() => {
-                const { id } = swiped.game;
-                setSwiped(undefined);
-                void finish(deleteGame(db, id));
-              }}
-            />
-          </DialogActions>
-        </Dialog>
+        <ConfirmDialog
+          title="Delete game"
+          message="Delete this game, its notes and its replay? Decks’ records won’t count it any more. This can’t be undone."
+          confirmLabel="Delete game"
+          onConfirm={() => {
+            const { id } = swiped.game;
+            setSwiped(undefined);
+            void finish(deleteGame(db, id));
+          }}
+          onClose={() => setSwiped(undefined)}
+        />
       )}
     </Screen>
   );

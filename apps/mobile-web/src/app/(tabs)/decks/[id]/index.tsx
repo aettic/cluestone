@@ -36,7 +36,7 @@ import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { type MenuItem, type MenuPoint, useMenu } from '@/components/context-menu';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
-import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
+import { ConfirmDialog, NoticeDialog, keyboardScroll } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { BulkRolesDialog, BulkStatusesDialog, type LabelChange, SelectionBar } from '@/components/deck/bulk-edit';
 import { CardDialog } from '@/components/deck/card-dialog';
@@ -718,22 +718,18 @@ export default function DeckScreen() {
         />
       )}
       {removeIds && (
-        <Dialog title={`Remove ${removeIds.length} ${removeIds.length === 1 ? 'card' : 'cards'}?`} onClose={() => setRemoveIds(undefined)}>
-          <DialogText>They come out of the deck. You can add them again later.</DialogText>
-          <DialogActions>
-            <DialogButton label="Cancel" onPress={() => setRemoveIds(undefined)} />
-            <DialogButton
-              label="Remove"
-              kind="warning"
-              onPress={() =>
-                void editList(removeIds.map((entryId) => ({ kind: 'remove', entryId }))).then(() => {
-                  setRemoveIds(undefined);
-                  stopSelecting();
-                })
-              }
-            />
-          </DialogActions>
-        </Dialog>
+        <ConfirmDialog
+          title={`Remove ${removeIds.length} ${removeIds.length === 1 ? 'card' : 'cards'}?`}
+          message="They come out of the deck. You can add them again later."
+          confirmLabel="Remove"
+          onConfirm={() =>
+            void editList(removeIds.map((entryId) => ({ kind: 'remove', entryId }))).then(() => {
+              setRemoveIds(undefined);
+              stopSelecting();
+            })
+          }
+          onClose={() => setRemoveIds(undefined)}
+        />
       )}
       {menuElement}
 
@@ -841,12 +837,7 @@ export default function DeckScreen() {
         />
       )}
       {identified !== undefined && (
-        <Dialog title="Identify tokens" onClose={() => setIdentified(undefined)}>
-          <DialogText>{identified}</DialogText>
-          <DialogActions>
-            <DialogButton label="OK" kind="primary" onPress={() => setIdentified(undefined)} />
-          </DialogActions>
-        </Dialog>
+        <NoticeDialog title="Identify tokens" message={identified} onClose={() => setIdentified(undefined)} />
       )}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
@@ -868,22 +859,18 @@ export default function DeckScreen() {
       )}
       {deck && editing === 'export' && <ExportDialog deckName={deck.name} entries={entries} onClose={close} />}
       {deck && editing === 'delete' && (
-        <Dialog title={`Delete ${deck.name}?`} onClose={close}>
-          <DialogText>This removes the deck, its card list and all its revisions from this device. It can’t be undone.</DialogText>
-          <DialogText muted>To keep it out of the way instead, set its status to Archived in Deck settings.</DialogText>
-          <DialogActions>
-            <DialogButton label="Cancel" onPress={close} />
-            <DialogButton
-              label="Delete"
-              kind="warning"
-              onPress={async () => {
-                await deleteDeck(db, id);
-                close();
-                back();
-              }}
-            />
-          </DialogActions>
-        </Dialog>
+        <ConfirmDialog
+          title={`Delete ${deck.name}?`}
+          message="This removes the deck, its card list and all its revisions from this device. It can’t be undone."
+          detail="To keep it out of the way instead, set its status to Archived in Deck settings."
+          confirmLabel="Delete"
+          onConfirm={async () => {
+            await deleteDeck(db, id);
+            close();
+            back();
+          }}
+          onClose={close}
+        />
       )}
     </PageSafeArea>
     </CardProblems.Provider>

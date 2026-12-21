@@ -27,7 +27,7 @@ import { type MenuItem, type MenuPoint, holdOpensMenu, menuTrigger, useMenu } fr
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/deck-dialogs';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
@@ -201,22 +201,18 @@ export default function DecksScreen() {
       )}
       {menuElement}
       {deleting && (
-        <Dialog title={`Delete ${deleting.name}?`} onClose={() => setDeleting(undefined)}>
-          <DialogText>This removes the deck, its card list and all its revisions from this device. It can’t be undone.</DialogText>
-          <DialogText muted>To keep it out of the way instead, archive it.</DialogText>
-          <DialogActions>
-            <DialogButton label="Cancel" onPress={() => setDeleting(undefined)} />
-            <DialogButton
-              label="Delete"
-              kind="warning"
-              onPress={() => {
-                const deck = deleting;
-                setDeleting(undefined);
-                void deleteDeck(db, deck.id).then(reload);
-              }}
-            />
-          </DialogActions>
-        </Dialog>
+        <ConfirmDialog
+          title={`Delete ${deleting.name}?`}
+          message="This removes the deck, its card list and all its revisions from this device. It can’t be undone."
+          detail="To keep it out of the way instead, archive it."
+          confirmLabel="Delete"
+          onConfirm={() => {
+            const deck = deleting;
+            setDeleting(undefined);
+            void deleteDeck(db, deck.id).then(reload);
+          }}
+          onClose={() => setDeleting(undefined)}
+        />
       )}
       {creating && profileId && (
         <NewDeckDialog

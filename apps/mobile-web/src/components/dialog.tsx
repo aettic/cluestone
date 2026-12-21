@@ -1,7 +1,7 @@
 import { Check, type LucideIcon } from 'lucide-react-native';
 import { Children, type ReactElement, type ReactNode, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Animated, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { NativeDialogContext, type StripItem, adoptDialogScreen, removeDialogEntry, setDialogEntry } from '@/components/dialog-host';
 import { noHover } from '@/components/hover';
@@ -77,6 +77,82 @@ export function Dialog({
         </View>
       </View>
     </Modal>
+  );
+}
+
+/**
+ * A short confirmation that asks one question. On iOS and iPadOS it is the system alert pop-up;
+ * elsewhere it is the usual centered dialog. Use it for small yes/no prompts ("Reset game?",
+ * "Delete X?"); keep `Dialog` for anything with a form or a list.
+ */
+export function ConfirmDialog({
+  title,
+  message,
+  detail,
+  confirmLabel,
+  destructive = true,
+  onConfirm,
+  onClose,
+}: {
+  title: string;
+  message: string;
+  /** A second, quieter line (a hint such as "archive it instead"). On iOS it joins the alert's message. */
+  detail?: string;
+  confirmLabel: string;
+  /** Red (the default), for something that can't be taken back; off for a plain confirmation. */
+  destructive?: boolean;
+  /** Runs when confirmed. The prompt does not close itself: close it here, as `Dialog` buttons do. */
+  onConfirm: () => void | Promise<void>;
+  onClose: () => void;
+}) {
+  const latest = useRef({ onConfirm, onClose });
+  useLayoutEffect(() => {
+    latest.current = { onConfirm, onClose };
+  });
+  const shown = useRef(false);
+  const native = Platform.OS === 'ios';
+  useEffect(() => {
+    if (!native || shown.current) return;
+    shown.current = true;
+    Alert.alert(title, detail ? `${message}\n\n${detail}` : message, [
+      { text: 'Cancel', style: 'cancel', onPress: () => latest.current.onClose() },
+      { text: confirmLabel, style: destructive ? 'destructive' : 'default', onPress: () => void latest.current.onConfirm() },
+    ]);
+  }, [native, title, message, detail, confirmLabel, destructive]);
+  if (native) return null;
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <DialogText>{message}</DialogText>
+      {detail ? <DialogText muted>{detail}</DialogText> : null}
+      <DialogActions>
+        <DialogButton label="Cancel" onPress={onClose} />
+        <DialogButton label={confirmLabel} kind={destructive ? 'warning' : 'primary'} onPress={() => void onConfirm()} />
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/** A one-button message. System alert on iOS and iPadOS, centered dialog elsewhere. */
+export function NoticeDialog({ title, message, onClose }: { title: string; message: string; onClose: () => void }) {
+  const latest = useRef(onClose);
+  useLayoutEffect(() => {
+    latest.current = onClose;
+  });
+  const shown = useRef(false);
+  const native = Platform.OS === 'ios';
+  useEffect(() => {
+    if (!native || shown.current) return;
+    shown.current = true;
+    Alert.alert(title, message, [{ text: 'OK', onPress: () => latest.current() }]);
+  }, [native, title, message]);
+  if (native) return null;
+  return (
+    <Dialog title={title} onClose={onClose}>
+      <DialogText>{message}</DialogText>
+      <DialogActions>
+        <DialogButton label="OK" kind="primary" onPress={onClose} />
+      </DialogActions>
+    </Dialog>
   );
 }
 
