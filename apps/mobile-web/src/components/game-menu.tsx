@@ -1,10 +1,11 @@
 import { Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
-import { type ComponentRef, type ComponentType, Fragment, useEffect, useRef, useState } from 'react';
-import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
+import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
 
 import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
+import { useLifeFont } from '@/components/life-font';
 import type { Point } from '@/components/turn-button';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPath } from 'react-native-svg';
 import { rollDie } from '@cluestone/domain';
 import { usePalette } from '@/theme/use-palette';
 
@@ -94,6 +95,7 @@ export function GameMenu({
   onClose: () => void;
 }) {
   const colors = usePalette();
+  const lifeFont = useLifeFont();
   const window = useWindowDimensions();
   // As big as fits around the button, so no wedge is cut off by the window edge.
   const room = Math.min(center.x, window.width - center.x, center.y, window.height - center.y) - 8;
@@ -182,60 +184,44 @@ export function GameMenu({
                 <View style={[styles.line, { backgroundColor: colors.border }]} />
               </View>
             ))}
+            <RadialArt
+              size={size}
+              innerRadius={centerSize / 2}
+              lit={lit}
+              labels={options.map((option) => (paused && option.action === 'pause' ? 'Resume' : option.label))}
+              faded={options.map((option) => !randomMode && disabled[option.action as GameMenuAction] === true)}
+              font={lifeFont}
+            />
             {options.map((option, index) => {
               const { action, label, Icon } = paused && option.action === 'pause' ? { ...option, label: 'Resume', Icon: Play } : option;
               const radians = (index * sectorAngle * Math.PI) / 180;
               const off = !randomMode && disabled[action as GameMenuAction] === true;
               const box = size * 0.26;
               const baseIcon = Math.max(20, Math.min(40, size * 0.075));
-              // The dice and coin read best big: about 3x, as far as the wedge has room for.
-              const iconSize = randomMode ? Math.min(baseIcon * 3, box * 0.8) : baseIcon;
-              const labelWidth = size * 0.22;
-              const labelRadius = size * 0.425;
-              // Lying along the rim, but never upside down on the lower half.
-              const degrees = index * sectorAngle;
-              const labelTurn = degrees > 90 && degrees < 270 ? degrees + 180 : degrees;
+              // The dice and coin read best big: about 3x, as far as the slice has room for.
+              const iconSize = randomMode ? Math.min(baseIcon * 3, size * 0.15) : baseIcon;
               return (
-                <Fragment key={action}>
                 <Pressable
+                  key={action}
                   accessibilityRole="button"
                   accessibilityLabel={label}
                   accessibilityState={{ disabled: off }}
                   onPressIn={() => setLit(index)}
                   onPressOut={() => setLit(undefined)}
+                  onHoverIn={() => setLit(index)}
+                  onHoverOut={() => setLit(undefined)}
                   onPress={() => choose(index)}
                   style={[
                     styles.caption,
                     {
                       width: box,
                       height: box,
-                      borderRadius: box / 2,
-                      left: size / 2 + size * 0.3 * Math.sin(radians) - box / 2,
-                      top: size / 2 - size * 0.3 * Math.cos(radians) - box / 2,
+                      left: size / 2 + size * 0.32 * Math.sin(radians) - box / 2,
+                      top: size / 2 - size * 0.32 * Math.cos(radians) - box / 2,
                     },
-                    lit === index && !off && { backgroundColor: colors.surfaceRaised },
                   ]}>
                   <Icon size={iconSize} color={off ? colors.textMuted : colors.text} />
                 </Pressable>
-                {/* The label sits on the slice's outer edge, not under the icon. */}
-                <Text
-                  numberOfLines={2}
-                  style={[
-                    styles.label,
-                    styles.passThrough,
-                    {
-                      position: 'absolute',
-                      width: labelWidth,
-                      left: size / 2 + labelRadius * Math.sin(radians) - labelWidth / 2,
-                      top: size / 2 - labelRadius * Math.cos(radians) - size * 0.02,
-                      transform: [{ rotate: `${labelTurn}deg` }],
-                      color: off ? colors.textMuted : colors.text,
-                      fontSize: Math.max(11, Math.min(15, size * 0.03)),
-                    },
-                  ]}>
-                  {label}
-                </Text>
-                </Fragment>
               );
             })}
             <Pressable
@@ -276,12 +262,12 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   const heads = roll.value === 1;
   // The coin flips back and forth whatever it lands on: heads up at the start, an
   // even number of half turns ends on heads and an odd number on tails.
-  const halfTurns = heads ? 8 : 9;
+  const halfTurns = heads ? 4 : 5;
   useEffect(() => {
-    Animated.timing(turn, { toValue: 1, duration: isCoin ? 2800 : 900, useNativeDriver: false }).start(
+    Animated.timing(turn, { toValue: 1, duration: isCoin ? halfTurns * 330 : 900, useNativeDriver: false }).start(
       ({ finished }) => finished && setDone(true),
     );
-  }, [turn, isCoin]);
+  }, [turn, isCoin, halfTurns]);
   const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
   const iconSize = size * 0.8;
   const Icon = roll.option.Icon;
@@ -347,6 +333,75 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   );
 }
 
+/**
+ * What the slices show besides their icons: the slice under a finger or the pointer, brightened,
+ * and each label in capitals, curved along the disc's rim (right way up on the lower half too).
+ */
+function RadialArt({
+  size,
+  innerRadius,
+  lit,
+  labels,
+  faded,
+  font,
+}: {
+  size: number;
+  innerRadius: number;
+  lit?: number;
+  labels: readonly string[];
+  faded: readonly boolean[];
+  font?: TextStyle;
+}) {
+  const colors = usePalette();
+  const count = labels.length;
+  const step = 360 / count;
+  const center = size / 2;
+  const point = (degrees: number, radius: number) => {
+    const radians = (degrees * Math.PI) / 180;
+    return `${center + radius * Math.sin(radians)} ${center - radius * Math.cos(radians)}`;
+  };
+  const fontSize = Math.max(14, Math.min(24, size * 0.043));
+  const capHeight = fontSize * 0.7;
+  const edge = size / 2 - size * 0.035;
+  const span = step * 0.45;
+  return (
+    <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
+      {lit !== undefined && !faded[lit] && (
+        <Path
+          fill={colors.text}
+          fillOpacity={0.1}
+          d={`M ${point(lit * step - step / 2, innerRadius)} L ${point(lit * step - step / 2, center)} A ${center} ${center} 0 0 1 ${point(lit * step + step / 2, center)} L ${point(lit * step + step / 2, innerRadius)} A ${innerRadius} ${innerRadius} 0 0 0 ${point(lit * step - step / 2, innerRadius)} Z`}
+        />
+      )}
+      <Defs>
+        {labels.map((label, index) => {
+          const degrees = index * step;
+          const upright = degrees > 90 && degrees < 270;
+          // Letters stand outward from a clockwise path and inward from a counter-clockwise one.
+          const path = upright
+            ? `M ${point(degrees + span, edge)} A ${edge} ${edge} 0 0 0 ${point(degrees - span, edge)}`
+            : `M ${point(degrees - span, edge - capHeight)} A ${edge - capHeight} ${edge - capHeight} 0 0 1 ${point(degrees + span, edge - capHeight)}`;
+          return <Path key={label} id={`rim-${index}`} d={path} />;
+        })}
+      </Defs>
+      {labels.map((label, index) => (
+        <SvgText
+          key={label}
+          fill={faded[index] ? colors.textMuted : colors.text}
+          fontSize={fontSize}
+          fontFamily={font?.fontFamily}
+          fontWeight={font ? 'normal' : 'bold'}
+          letterSpacing={fontSize * 0.08}
+          textAnchor="middle">
+          <TextPath href={`#rim-${index}`} startOffset="50%">
+            {label.toUpperCase()}
+          </TextPath>
+        </SvgText>
+      ))}
+    </Svg>
+  );
+}
+
 /** A round halo that fades smoothly to nothing, to keep text legible over an icon. Centered across, `y` down. */
 function Glow({ color, size, y }: { color: string; size: number; y: number }) {
   return (
@@ -378,8 +433,7 @@ const styles = StyleSheet.create({
   disc: { position: 'relative', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, userSelect: 'none' },
   passThrough: { pointerEvents: 'none' },
   line: { position: 'absolute', left: '50%', top: 0, width: 1, height: '50%' },
-  caption: { position: 'absolute', alignItems: 'center', justifyContent: 'center', gap: 4 },
-  label: { fontWeight: '500', textAlign: 'center' },
+  caption: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   close: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
   pressed: { opacity: 0.8 },
 });
