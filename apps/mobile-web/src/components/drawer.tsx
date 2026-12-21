@@ -18,6 +18,7 @@ export function Drawer({
   from = 'bottom',
   inline,
   topInset = 0,
+  color,
 }: {
   title: string;
   onClose: () => void;
@@ -28,6 +29,8 @@ export function Drawer({
   inline?: boolean;
   /** Inline only: room kept clear at the top (the center button's reach into the seat). */
   topInset?: number;
+  /** Inline only: the seat's color, used as the background instead of the neutral surface. */
+  color?: string;
 }) {
   const colors = usePalette();
   const top = from === 'top';
@@ -42,7 +45,7 @@ export function Drawer({
         aria-modal
         role="dialog"
         aria-label={title}
-        style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: inline && color ? color : colors.surface, borderColor: colors.border }]}>
         {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
         <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent, inline && { paddingTop: spacing.md + topInset }]} {...keyboardScroll}>
           <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>

@@ -257,7 +257,7 @@ function Tracker({
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // The player and deck picker for a seat: a dialog, or (iPhone and iPad) a drawer.
-  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number }) => (
+  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string }) => (
         <SeatPlayerDialog
           drawer={drawer}
           title={`Seat ${p.seat + 1}`}
@@ -358,7 +358,7 @@ function Tracker({
                     swipes && index === 0 && styles.upsideDown,
                     swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
                   ]}>
-                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} onClose={() => setDamageFor(undefined)} />}
+                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} color={seatColorValues[game.colors[seat]!]} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
@@ -498,7 +498,7 @@ function Tracker({
                       }
                     />
                   )}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2 })}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2, color: seatColorValues[game.colors[seat]!] })}
                 </View>
               );
               return swipes ? (

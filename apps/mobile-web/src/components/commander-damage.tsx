@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
   half: { flex: 1, justifyContent: 'center' },
   // One of two commanders' halves: its own card on the seat's color.
   splitHalf: { backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: radius.md, overflow: 'hidden' },
-  received: { backgroundColor: 'rgba(24,24,34,0.9)', alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
+  received: { alignItems: 'center', justifyContent: 'center', gap: 16, padding: 16, borderRadius: radius.lg - 3 },
   receivedTitle: { color: '#fff', fontWeight: '700', textAlign: 'center' },
   returnButton: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   // Centered a quarter of the way up from the bottom of the seat.
@@ -390,10 +390,10 @@ export function CommanderDamageDealt({
 }
 
 /** Covers the swiped seat in the commander damage view: what it shows, and the way back. */
-export function CommanderDamageReceived({ metrics, onClose }: { metrics: SeatMetrics; onClose: () => void }) {
+export function CommanderDamageReceived({ metrics, color, onClose }: { metrics: SeatMetrics; color: string; onClose: () => void }) {
   const colors = usePalette();
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(260)} style={[StyleSheet.absoluteFill, styles.received]}>
+    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(260)} style={[StyleSheet.absoluteFill, styles.received, { backgroundColor: color }]}>
       <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage</Text>
       <Pressable
         accessibilityRole="button"
