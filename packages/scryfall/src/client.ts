@@ -214,6 +214,20 @@ export class Scryfall {
     return ids;
   }
 
+  /**
+   * A random card with standard-shaped artwork, for art slideshows. Only the plain `normal` layout counts:
+   * split (Rooms too), flip, double-faced, saga, battle, planar and the like have art that is cut differently,
+   * and the outer screen of iPhone Duo is too small to show those well. Undefined if Scryfall sent no art.
+   */
+  async randomArt({ hideUniversesBeyond = false }: Pick<SearchOptions, 'hideUniversesBeyond'> = {}): Promise<PrintedCard | undefined> {
+    const q = `layout:normal game:paper lang:en -is:funny -is:digital ${withoutUniversesBeyond(hideUniversesBeyond)}`.trim();
+    const response = await this.request(`${api}/cards/random?${query({ q })}`);
+    if (response.status === 404) return undefined;
+    if (response.status !== 200) throw new ScryfallError(`Scryfall returned HTTP ${response.status}.`);
+    const card = toPrintedCard((await response.json()) as ScryfallCard);
+    return card.artCrop ? card : undefined;
+  }
+
   /** A card by its exact name, or undefined if there is none. */
   async named(name: string, set?: string): Promise<PrintedCard | undefined> {
     const response = await this.request(`${api}/cards/named?${query(set ? { exact: name, set } : { exact: name })}`);

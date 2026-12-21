@@ -1,0 +1,122 @@
+import { useKeepAwake } from 'expo-keep-awake';
+import { Image } from 'expo-image';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import type { PrintedCard } from '@cluestone/domain';
+import { useAppSettings } from '@/components/app-settings';
+import { useTentPose } from '@/components/tent-pose';
+import { scryfall } from '@/data/scryfall';
+
+/** How long each picture stays up, and how long the cross-fade between two takes. */
+export const holdMs = 10_000;
+export const fadeMs = 1_000;
+
+// Every platform Cluestone runs on has timers; the shared TypeScript settings leave out platform types.
+declare function setTimeout(callback: () => void, ms: number): unknown;
+declare function clearTimeout(id: unknown): void;
+
+/**
+ * Standing an iPhone Duo in tent pose turns its outer screen into a slideshow of random card art
+ * (standard-layout cards only; see Scryfall.randomArt). Off by default; Settings turns it on.
+ * Tapping the screen puts the app back until the phone leaves tent pose.
+ */
+export function TentSlideshow() {
+  const { tentArtSlideshow } = useAppSettings();
+  const tent = useTentPose(tentArtSlideshow);
+  const [dismissed, setDismissed] = useState(false);
+  // Leaving tent pose brings the slideshow back for the next time.
+  if (!tent && dismissed) setDismissed(false);
+  if (!tentArtSlideshow || !tent || dismissed) return null;
+  return <Slides onDismiss={() => setDismissed(true)} />;
+}
+
+function Slides({ onDismiss }: { onDismiss: () => void }) {
+  useKeepAwake();
+  const insets = useSafeAreaInsets();
+  const { hideUniversesBeyond } = useAppSettings();
+  // Two layers: the one on top fades in over the other, then they trade places.
+  const [slides, setSlides] = useState<[PrintedCard | undefined, PrintedCard | undefined]>([undefined, undefined]);
+  const [front, setFront] = useState(0);
+  const [fade] = useState(() => new Animated.Value(0)); // opacity of layer 1
+  const frontRef = useRef(0);
+  const first = useRef(true);
+
+  const next = useCallback(async (): Promise<PrintedCard | undefined> => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const card = await scryfall.randomArt({ hideUniversesBeyond });
+        if (card?.artCrop) {
+          await Image.prefetch(card.artCrop);
+          return card;
+        }
+      } catch {
+        // No connection or Scryfall asked for a pause: keep the current picture and try again next round.
+        return undefined;
+      }
+    }
+    return undefined;
+  }, [hideUniversesBeyond]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: unknown;
+    const step = async () => {
+      const card = await next();
+      if (cancelled) return;
+      if (card) {
+        const back = frontRef.current === 0 ? 1 : 0;
+        setSlides((current) => (back === 0 ? [card, current[1]] : [current[0], card]));
+        const wasFirst = first.current;
+        first.current = false;
+        Animated.timing(fade, {
+          toValue: back === 1 ? 1 : 0,
+          duration: wasFirst ? 0 : fadeMs,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }).start(() => {
+          frontRef.current = back;
+          setFront(back);
+        });
+      }
+      timer = setTimeout(step, holdMs);
+    };
+    step();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [next, fade]);
+
+  const shown = slides[front];
+  return (
+    <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={onDismiss}>
+      <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
+        <Image source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+      </Animated.View>
+      {shown && (
+        <View style={styles.scrim} pointerEvents="none">
+          <View style={{ paddingLeft: Math.max(insets.left, 16), paddingBottom: Math.max(insets.bottom, 12) }}>
+            <Text style={styles.name} numberOfLines={1}>
+              {shown.name}
+            </Text>
+            {shown.artist ? (
+              <Text style={styles.artist} numberOfLines={1}>
+                {'\u2712\uFE0E'} {shown.artist}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { ...StyleSheet.absoluteFill as object, backgroundColor: '#000', zIndex: 1000 },
+  scrim: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingTop: 10, paddingRight: 16, borderTopRightRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' },
+  name: { color: '#fff', fontSize: 18, fontWeight: '600' },
+  artist: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },
+});

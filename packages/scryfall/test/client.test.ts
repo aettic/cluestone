@@ -116,6 +116,20 @@ describe('Scryfall', () => {
     expect([...ids]).toEqual([valgavoth.id, 'other']);
   });
 
+  it('asks for a random card with standard artwork', async () => {
+    const urls: string[] = [];
+    const fetch: Fetch = async (url) => {
+      urls.push(decodeURIComponent(url));
+      return respond(200, valgavoth);
+    };
+    const card = await new Scryfall(fetch, {}, 0).randomArt({ hideUniversesBeyond: true });
+    expect(urls[0]).toContain('/cards/random?');
+    expect(urls[0]).toContain('layout:normal');
+    expect(urls[0]).toContain('not:universesbeyond');
+    expect(card?.artCrop).toBe('a.jpg');
+    expect(card?.artist).toBe('Someone');
+  });
+
   it('treats no results as an empty page', async () => {
     const page = await new Scryfall(async () => respond(404, {}), {}, 0).search('zzzz');
     expect(page.cards).toEqual([]);

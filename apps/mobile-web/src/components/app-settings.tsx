@@ -10,6 +10,9 @@ interface AppSettings {
   /** Whether card searches start with Universes Beyond printings hidden. Off by default. */
   hideUniversesBeyond: boolean;
   setHideUniversesBeyond: (hide: boolean) => void;
+  /** iPhone Duo only: whether standing the phone in tent pose shows a slideshow of card art on the outer screen. Off by default. */
+  tentArtSlideshow: boolean;
+  setTentArtSlideshow: (on: boolean) => void;
 }
 
 const AppSettingsContext = createContext<AppSettings>({
@@ -17,20 +20,25 @@ const AppSettingsContext = createContext<AppSettings>({
   setShowArchivedDecks: () => {},
   hideUniversesBeyond: false,
   setHideUniversesBeyond: () => {},
+  tentArtSlideshow: false,
+  setTentArtSlideshow: () => {},
 });
 
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
+const tentArtSlideshowKey = 'tentArtSlideshow';
 
 /** Settings shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
+  const [tentArtSlideshow, setTent] = useState(false);
   useEffect(() => {
     const load = () => {
       readSetting(db, showArchivedKey, false).then(setShow, () => {});
       readSetting(db, hideUniversesBeyondKey, false).then(setHide, () => {});
+      readSetting(db, tentArtSlideshowKey, false).then(setTent, () => {});
     };
     load();
     // Sync brings in settings changed on another device.
@@ -44,8 +52,14 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setHide(hide);
     writeSetting(db, hideUniversesBeyondKey, hide).catch(() => {});
   };
+  const setTentArtSlideshow = (on: boolean) => {
+    setTent(on);
+    writeSetting(db, tentArtSlideshowKey, on).catch(() => {});
+  };
   return (
-    <AppSettingsContext.Provider value={{ showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond }}>
+    <AppSettingsContext.Provider
+      value={{ showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow }}
+    >
       {children}
     </AppSettingsContext.Provider>
   );

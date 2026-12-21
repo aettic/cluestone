@@ -13,6 +13,7 @@ import { ErrorDetails, errorText } from '@/components/error-details';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
+import { isIPhoneDuo } from '@/components/use-small-screen';
 import { usePalette } from '@/theme/use-palette';
 
 export default function SettingsScreen() {
@@ -20,7 +21,7 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond } = useAppSettings();
+  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow } = useAppSettings();
   const colors = usePalette();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
@@ -87,6 +88,27 @@ export default function SettingsScreen() {
           />
         </View>
       </Card>
+      {isIPhoneDuo && (
+        <Card>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Body>Card art in tent pose</Body>
+              <Body muted>
+                Stand your iPhone Duo like a tent and the outer screen shows a slideshow of random card art from Scryfall, with the card’s
+                name and artist. Tap it to go back to the app. Off by default.
+              </Body>
+            </View>
+            <Switch
+              accessibilityLabel="Card art in tent pose"
+              value={tentArtSlideshow}
+              onValueChange={setTentArtSlideshow}
+              trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+              thumbColor="#fff"
+              {...{ activeThumbColor: '#fff' }}
+            />
+          </View>
+        </Card>
+      )}
       <Card>
         <Body>Card statuses</Body>
         <CustomStatusSettings />
