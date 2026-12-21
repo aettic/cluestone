@@ -356,7 +356,7 @@ function Tracker({
                     isSeatOut(game, seat) && styles.out,
                                         // The seats across the table face their players: the top row is upside down.
                     swipes && index === 0 && styles.upsideDown,
-                    swipes ? styles.plainSeat : playing && game.activeSeat === seat && { borderColor: colors.accent },
+                    styles.plainSeat,
                   ]}>
                   {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
@@ -623,11 +623,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: radius.lg,
     alignItems: 'center',
-    borderWidth: 3,
-    borderColor: 'transparent',
   },
   out: { opacity: 0.35 },
-  // No border: every corner is rounded the same, as the inner corners of the bordered seats were.
+  // No border (the active seat's white one is drawn by SeatShade): every corner is rounded the same.
   plainSeat: { borderWidth: 0, borderRadius: radius.lg - 3 },
   edgeToEdge: { padding: 0 },
   upsideDown: { transform: [{ rotate: '180deg' }] },
