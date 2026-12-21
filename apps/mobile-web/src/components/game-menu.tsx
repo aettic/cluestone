@@ -4,6 +4,7 @@ import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Tex
 
 import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
 import type { Point } from '@/components/turn-button';
+import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 import { rollDie } from '@cluestone/domain';
 import { usePalette } from '@/theme/use-palette';
 
@@ -279,7 +280,6 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
   }, [turn, isCoin]);
   const text = isCoin ? (heads ? 'Heads' : 'Tails') : String(roll.value);
   const iconSize = size * 0.8;
-  const shadow = { textShadowColor: colors.background, textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 18 };
   const Icon = roll.option.Icon;
   return (
     <Pressable
@@ -319,27 +319,47 @@ function RollResult({ roll, size, onDismiss }: { roll: Roll; size: number; onDis
           <Icon size={iconSize} color={colors.text} />
         </Animated.View>
       )}
-      {done &&
-        !isCoin &&
-        // A shadow is faint on its own, so stack copies of the number to make the halo dense.
-        [0, 1, 2].map((layer) => (
+      {done && !isCoin && (
+        <>
+          <Glow color={colors.background} size={iconSize * 1.1} y={size / 2} />
           <Text
-            key={layer}
-            accessibilityLiveRegion={layer === 2 ? 'polite' : 'none'}
-            accessibilityElementsHidden={layer !== 2}
-            importantForAccessibility={layer === 2 ? 'yes' : 'no-hide-descendants'}
+            accessibilityLiveRegion="polite"
             adjustsFontSizeToFit
             numberOfLines={1}
-            style={[styles.resultText, shadow, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
+            style={[styles.resultText, { color: colors.text, fontSize: iconSize * (text.length > 2 ? 0.26 : 0.34) }]}>
             {text}
           </Text>
-        ))}
+        </>
+      )}
       {done && isCoin && (
-        <Text accessibilityLiveRegion="polite" style={[styles.coinText, shadow, { color: colors.text, fontSize: size * 0.1 }]}>
-          {text}
-        </Text>
+        <>
+          <Glow color={colors.background} size={size * 0.6} y={size * 0.89} />
+          <Text accessibilityLiveRegion="polite" style={[styles.coinText, { color: colors.text, fontSize: size * 0.1 }]}>
+            {text}
+          </Text>
+        </>
       )}
     </Pressable>
+  );
+}
+
+/** A round halo that fades smoothly to nothing, to keep text legible over an icon. Centered across, `y` down. */
+function Glow({ color, size, y }: { color: string; size: number; y: number }) {
+  return (
+    <Svg
+      pointerEvents="none"
+      width={size}
+      height={size}
+      style={{ position: 'absolute', left: '50%', marginLeft: -size / 2, top: y - size / 2 }}>
+      <Defs>
+        <RadialGradient id="glow" cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={color} stopOpacity={0.95} />
+          <Stop offset="0.45" stopColor={color} stopOpacity={0.8} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={size / 2} cy={size / 2} r={size / 2} fill="url(#glow)" />
+    </Svg>
   );
 }
 
