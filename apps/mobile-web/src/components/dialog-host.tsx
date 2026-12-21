@@ -188,7 +188,8 @@ export function DialogScreen() {
 
   const items = useMemo(() => Object.values(strips).flat(), [strips]);
   const itemSignature = items.map((item) => `${item.label}|${item.kind}|${item.save}|${item.disabled}`).join(',');
-  const title = entry?.title ?? '';
+  // A banner dialog shows its heading inside the content, so the bar's title would only sit on the art.
+  const title = entry && !entry.banner ? entry.title : '';
   useLayoutEffect(() => {
     const dismiss = items.find(isDismiss);
     const others = items.filter((item) => item !== dismiss);
