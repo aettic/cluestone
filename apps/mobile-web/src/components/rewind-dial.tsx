@@ -137,7 +137,10 @@ export function RewindDial({
         onChange(best.back);
         snapTo(best.back);
       }}>
-      <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={colors.tint} />
+      {/* Likewise only while the current turn's number is on the clock. */}
+      {labels.some((label) => label.turn === turns) && (
+        <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={colors.tint} />
+      )}
       {/* Only once turn 1 is on the clock: on an earlier lap the hand is nowhere near the start. */}
       {labels.some((label) => label.turn === 1) && (
         <EndGlow
