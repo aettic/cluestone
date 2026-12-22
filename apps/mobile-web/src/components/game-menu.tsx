@@ -304,8 +304,7 @@ function ModeSwap({ mode, children }: { mode: string; children: ReactNode }) {
   const [back, setBack] = useState(false);
   const reduceMotion = useRef(false);
   const shown = useRef({ mode, node: children });
-  const latest = useRef(children);
-  latest.current = children;
+  const committed = useRef(children);
   useEffect(() => {
     void AccessibilityInfo.isReduceMotionEnabled().then((on) => (reduceMotion.current = on));
     const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => (reduceMotion.current = on));
@@ -313,7 +312,7 @@ function ModeSwap({ mode, children }: { mode: string; children: ReactNode }) {
   }, []);
   useLayoutEffect(() => {
     const before = shown.current;
-    shown.current = { mode, node: latest.current };
+    shown.current = { mode, node: committed.current };
     if (before.mode === mode || reduceMotion.current) return;
     setBack(mode === 'main');
     setLeaving(before.node);
@@ -322,8 +321,10 @@ function ModeSwap({ mode, children }: { mode: string; children: ReactNode }) {
       ({ finished }) => finished && setLeaving(null),
     );
   }, [mode, progress]);
-  // Keep the latest content while the mode stays the same.
-  shown.current.node = children;
+  // Runs after the effect above, so that one sees the previous commit's content.
+  useLayoutEffect(() => {
+    committed.current = children;
+  });
   const sign = back ? -1 : 1;
   return (
     <>
