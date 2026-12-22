@@ -138,13 +138,16 @@ export function RewindDial({
         snapTo(best.back);
       }}>
       <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={colors.tint} />
-      <EndGlow
-        size={size}
-        from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
-        toward={1}
-        span={glowSpan}
-        color={firstColor}
-      />
+      {/* Only once turn 1 is on the clock: on an earlier lap the hand is nowhere near the start. */}
+      {labels.some((label) => label.turn === 1) && (
+        <EndGlow
+          size={size}
+          from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
+          toward={1}
+          span={glowSpan}
+          color={firstColor}
+        />
+      )}
       <Animated.View
         pointerEvents="none"
         style={[
