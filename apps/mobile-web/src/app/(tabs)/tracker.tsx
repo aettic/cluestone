@@ -444,11 +444,6 @@ function Tracker({
                     />
                   ) : (
                     <>
-                      <LifeTapZones
-                        label={names[seat]!}
-                        iconSize={metrics.iconSize}
-                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
-                      />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
                       <Text
                         adjustsFontSizeToFit
@@ -533,6 +528,14 @@ function Tracker({
                     </>
                   )}
                     </>
+                  )}
+                  {swipes && damageSeat === undefined && (
+                    // The tap zones stay put while the face slides: a press that moves with the finger loses its hold on it.
+                    <LifeTapZones
+                      label={names[seat]!}
+                      iconSize={metrics.iconSize}
+                      onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                    />
                   )}
                   {swipes && damageSeat !== undefined && seat !== damageSeat && (
                     <CommanderDamageDealt

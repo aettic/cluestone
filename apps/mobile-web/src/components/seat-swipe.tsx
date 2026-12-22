@@ -74,13 +74,10 @@ export function SeatSwipe({
     openOk.set(canOpenDrawer);
     edge.set(closeEdge);
   }, [canSlide, canOpenDrawer, closeEdge, slideOk, openOk, edge]);
-  // The swipe as it began: 0 not decided, 1 sideways, 2 up or down; and what it may do.
-  const axis = useSharedValue(0);
   const startedDrawer = useSharedValue(false);
   const openingDown = useSharedValue(0);
-  // The finger's last position (on screen), because the numbers the end of a swipe reports are not always where it was.
-  const lastX = useSharedValue(0);
-  const lastY = useSharedValue(0);
+  // Set once the end of a swipe has been dealt with, so that finalizing does not do it twice.
+  const handled = useSharedValue(true);
   const began = useSharedValue({ slide: false, open: false, edge: 0 });
 
   // The handlers change with every render of the screen; the gesture keeps these steady ones.
@@ -93,38 +90,77 @@ export function SeatSwipe({
   const drawerCancel = useCallback(() => handlers.current.onDrawerCancel(), []);
 
   const closing = closeEdge !== 0;
+  /* eslint-disable react-hooks/refs -- the steady handlers only read the ref when called, not while rendering */
   const gesture = useMemo(() => {
-    const pan = Gesture.Pan().enabled(enabled).activeOffsetY([-12, 12]);
-    // With the drawer open, its lines scroll sideways, so only up and down is ours.
-    if (closing) pan.failOffsetX([-12, 12]);
-    else pan.activeOffsetX([-12, 12]);
-    return pan
+    // Two pans, one for each axis, each failing once the other's way is taken, so a swipe is never both.
+    const settle = { duration: 320, easing: Easing.out(Easing.cubic) };
+    const rest = { duration: 200 };
+    const sideways = Gesture.Pan()
+      // With the drawer open, its lines scroll sideways, so only up and down is ours.
+      .enabled(enabled && !closing)
+      .activeOffsetX([-12, 12])
+      .failOffsetY([-12, 12])
       .onBegin(() => {
-        axis.set(0);
-        startedDrawer.set(false);
-        lastX.set(0);
-        lastY.set(0);
+        handled.set(false);
         start.set(pos.get());
         began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get() });
       })
-      // eslint-disable-next-line react-hooks/refs -- the steady handlers only read the ref when called, not while rendering
       .onUpdate((event) => {
-        lastX.set(event.translationX);
-        lastY.set(event.translationY);
-        if (axis.get() === 0) axis.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 1 : 2);
-        const mode = began.get();
-        if (axis.get() === 1) {
-          if (mode.slide) {
-            // The face follows the finger from where it was; once slid away it can only come back, not cross over.
-            const from = start.get();
-            const w = width.get();
-            const raw = from + (turned ? -event.translationX : event.translationX);
-            const lo = from > 1 ? 0 : from < -1 ? from : -w;
-            const hi = from > 1 ? from : from < -1 ? 0 : w;
-            pos.set(Math.max(lo, Math.min(hi, raw)));
+        if (!began.get().slide) return;
+        // The face follows the finger from where it was; once slid away it can only come back, not cross over.
+        const from = start.get();
+        const w = width.get();
+        const raw = from + (turned ? -event.translationX : event.translationX);
+        const lo = from > 1 ? 0 : from < -1 ? from : -w;
+        const hi = from > 1 ? from : from < -1 ? 0 : w;
+        pos.set(Math.max(lo, Math.min(hi, raw)));
+      })
+      .onEnd((event) => {
+        handled.set(true);
+        if (!began.get().slide) return;
+        // All of this stays on the native thread: the face settles by itself, and React is only told afterwards.
+        const from = start.get();
+        const w = width.get();
+        const local = turned ? -event.translationX : event.translationX;
+        const speed = turned ? -event.velocityX : event.velocityX;
+        const fast = Math.abs(speed) > flickSpeed;
+        if (Math.abs(from) <= 1) {
+          if (Math.abs(local) >= swipeDistance || fast) {
+            const way = (Math.abs(local) >= 12 ? local : speed) < 0 ? -1 : 1;
+            pos.set(withTiming(way * w, settle));
+            scheduleOnRN(swipe, 'horizontal', way);
+          } else {
+            pos.set(withTiming(0, rest));
           }
-          return;
+        } else {
+          // Slid away: only moving back toward where it was counts.
+          const back = local * from < 0 && (Math.abs(local) >= swipeDistance || (fast && speed * from < 0));
+          if (back) {
+            pos.set(withTiming(0, settle));
+            scheduleOnRN(swipe, 'horizontal', from < 0 ? -1 : 1);
+          } else {
+            pos.set(withTiming(from, rest));
+          }
         }
+      })
+      .onFinalize(() => {
+        // Cancelled before it ended (something else took the touch): put the face back where it was.
+        if (handled.get()) return;
+        handled.set(true);
+        pos.set(withTiming(start.get(), rest));
+      });
+
+    const vertical = Gesture.Pan()
+      .enabled(enabled)
+      .activeOffsetY([-12, 12])
+      .failOffsetX([-12, 12])
+      .onBegin(() => {
+        handled.set(false);
+        startedDrawer.set(false);
+        began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get() });
+      })
+      .onUpdate((event) => {
+        const mode = began.get();
         if (!mode.open && mode.edge === 0) return;
         const down = turned ? -event.translationY : event.translationY;
         dragY.set(down);
@@ -134,57 +170,32 @@ export function SeatSwipe({
           scheduleOnRN(drawerStart, down < 0);
         }
       })
-      // eslint-disable-next-line react-hooks/refs -- as above
       .onEnd((event) => {
-        const tx = lastX.get();
-        const ty = lastY.get();
+        handled.set(true);
         const mode = began.get();
-        if (axis.get() === 1) {
-          if (!mode.slide) return;
-          // All of this stays on the native thread: the face settles by itself, and React is only told afterwards.
-          const from = start.get();
-          const w = width.get();
-          const local = turned ? -tx : tx;
-          const speed = turned ? -event.velocityX : event.velocityX;
-          const fast = Math.abs(speed) > flickSpeed;
-          const settle = { duration: 320, easing: Easing.out(Easing.cubic) };
-          if (Math.abs(from) <= 1) {
-            if (Math.abs(local) >= swipeDistance || fast) {
-              const way = (Math.abs(local) >= 12 ? local : speed) < 0 ? -1 : 1;
-              pos.set(withTiming(way * w, settle));
-              scheduleOnRN(swipe, 'horizontal', way);
-            } else {
-              pos.set(withTiming(0, { duration: 200 }));
-            }
-          } else {
-            // Slid away: only moving back toward where it was counts.
-            const back = local * from < 0 && (Math.abs(local) >= swipeDistance || (fast && speed * from < 0));
-            if (back) {
-              pos.set(withTiming(0, settle));
-              scheduleOnRN(swipe, 'horizontal', from < 0 ? -1 : 1);
-            } else {
-              pos.set(withTiming(from, { duration: 200 }));
-            }
-          }
-          return;
-        }
-        if (axis.get() !== 2 || (!mode.open && mode.edge === 0)) return;
-        const down = turned ? -ty : ty;
-        const length = Math.abs(down);
-        const far = swipeDistance;
+        if (!mode.open && mode.edge === 0) return;
+        const down = turned ? -event.translationY : event.translationY;
         const fast = Math.abs(event.velocityY) > flickSpeed;
         // Opening: the way it started. Closing: toward the edge it sits on.
         const rightWay = mode.open ? down * openingDown.get() > 0 : down * mode.edge > 0;
-        const counts = rightWay && (length >= far || fast);
-        if (counts) {
-          scheduleOnRN(swipe, 'vertical', ty < 0 ? -1 : 1);
+        if (rightWay && (Math.abs(down) >= swipeDistance || fast)) {
+          scheduleOnRN(swipe, 'vertical', event.translationY < 0 ? -1 : 1);
         } else {
-          dragY.set(withTiming(0, { duration: 200 }, (finished) => {
+          dragY.set(withTiming(0, rest, (finished) => {
             if (finished) scheduleOnRN(drawerCancel);
           }));
         }
+      })
+      .onFinalize(() => {
+        if (handled.get()) return;
+        handled.set(true);
+        dragY.set(withTiming(0, rest, (finished) => {
+          if (finished) scheduleOnRN(drawerCancel);
+        }));
       });
-  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, start, pos, dragY, swipe, width, drawerStart, drawerCancel]);
+    return Gesture.Race(sideways, vertical);
+  }, [enabled, closing, turned, startedDrawer, openingDown, handled, began, slideOk, openOk, edge, start, pos, dragY, swipe, width, drawerStart, drawerCancel]);
+  /* eslint-enable react-hooks/refs */
   const shared = useMemo(() => ({ pos, width, dragY, height }), [pos, width, dragY, height]);
   return (
     <SeatDragContext.Provider value={shared}>
