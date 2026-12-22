@@ -68,4 +68,6 @@ game_snapshot (one per turn boundary, used for Previous Turn, Rewind and replay)
   game_id, turn, round, active_seat
   life: INTEGER[]
   commander_damage: { receiving_seat, source_seat, commander (1 or 2), amount }[]
+  An ended game also has one more row, one turn past the last, holding the final life
+  and damage. Its active_seat is stored as -(seat + 1), which marks it as the end of the game.
 ```

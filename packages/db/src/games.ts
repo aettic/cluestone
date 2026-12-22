@@ -9,7 +9,7 @@ import {
 } from '@cluestone/domain';
 
 import type { SqlDatabase } from './migrate';
-import { type GameRow, type GameSnapshotRow, snapshotFromRow, snapshotToRow } from './rows';
+import { type GameRow, type GameSnapshotRow, endSnapshotToRow, snapshotFromRow, snapshotToRow } from './rows';
 
 /**
  * Saving the tracker's game on the device, so closing or reloading the app
@@ -125,6 +125,7 @@ export async function writeTrackerGame(
     ],
   );
   await db.runAsync('DELETE FROM game_snapshot WHERE game_id = ? AND turn > ?', [id, game.turn]);
+  if (ended) await writeEndSnapshot(db, id, game, newId);
   // Players and decks are chosen separately (game-history.ts); the Partner toggle follows the tracker.
   for (let seat = 0; seat < game.seatCount; seat++) {
     await db.runAsync('UPDATE game_seat SET partner = ? WHERE game_id = ? AND seat = ?', [game.partner[seat] ? 1 : 0, id, seat]);
@@ -143,6 +144,21 @@ export async function writeTrackerGame(
       [row.id, row.game_id, row.turn, row.round, row.active_seat, row.life, row.commander_damage],
     );
   }
+}
+
+/** The final life totals and damage, so the replay can finish on them (see endSnapshotToRow). */
+async function writeEndSnapshot(db: SqlDatabase, id: string, game: TrackerGame, newId: () => string): Promise<void> {
+  const row = endSnapshotToRow(newId(), id, game);
+  await db.runAsync(
+    `INSERT INTO game_snapshot (id, game_id, turn, round, active_seat, life, commander_damage)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (game_id, turn) DO UPDATE SET
+       round = excluded.round,
+       active_seat = excluded.active_seat,
+       life = excluded.life,
+       commander_damage = excluded.commander_damage`,
+    [row.id, row.game_id, row.turn, row.round, row.active_seat, row.life, row.commander_damage],
+  );
 }
 
 /**
