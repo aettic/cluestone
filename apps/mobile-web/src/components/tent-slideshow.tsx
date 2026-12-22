@@ -134,7 +134,7 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
           </Text>
           {card.artist ? (
             <View style={styles.artistRow}>
-              <SvgXml xml={artistNib} width={16} height={16} color="#fff" />
+              <SvgXml xml={artistNib} width={12} height={12} color="#fff" />
               <Text style={styles.artist} numberOfLines={1}>
                 {card.artist}
               </Text>
@@ -161,7 +161,7 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
 }
 
 // Same gap from the left edge and from the bottom.
-const CAPTION_INSET = 16;
+const CAPTION_INSET = 21;
 
 const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 12 };
 
