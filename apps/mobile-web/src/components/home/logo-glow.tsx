@@ -48,14 +48,14 @@ type Blob = { from: number; to: number; angle: number; orbit: number; size: numb
 // Eight clouds, each on its own orbit, speed and direction, growing and shrinking at their own pace
 // and slowly changing tone from one color to the next, so the light never settles into a pattern.
 const blobs: Blob[] = [
-  { from: 0, to: 1, angle: 20, orbit: 0.34, size: 0.62, spin: 11000, shift: 5200, pulse: 3600 },
-  { from: 1, to: 2, angle: 110, orbit: 0.4, size: 0.55, spin: -15000, shift: 6800, pulse: 4400 },
-  { from: 2, to: 3, angle: 200, orbit: 0.3, size: 0.6, spin: 9000, shift: 4600, pulse: 3000 },
-  { from: 3, to: 0, angle: 290, orbit: 0.42, size: 0.5, spin: -12500, shift: 7400, pulse: 5000 },
-  { from: 1, to: 3, angle: 60, orbit: 0.2, size: 0.7, spin: -19000, shift: 8800, pulse: 6200 },
-  { from: 2, to: 0, angle: 240, orbit: 0.22, size: 0.66, spin: 17000, shift: 6000, pulse: 5600 },
-  { from: 0, to: 2, angle: 150, orbit: 0.46, size: 0.42, spin: 7500, shift: 4000, pulse: 2800 },
-  { from: 3, to: 1, angle: 330, orbit: 0.44, size: 0.44, spin: -8500, shift: 4800, pulse: 3400 },
+  { from: 0, to: 1, angle: 20, orbit: 0.34, size: 0.62, spin: 24200, shift: 11440, pulse: 7920 },
+  { from: 1, to: 2, angle: 110, orbit: 0.4, size: 0.55, spin: -33000, shift: 14960, pulse: 9680 },
+  { from: 2, to: 3, angle: 200, orbit: 0.3, size: 0.6, spin: 19800, shift: 10120, pulse: 6600 },
+  { from: 3, to: 0, angle: 290, orbit: 0.42, size: 0.5, spin: -27500, shift: 16280, pulse: 11000 },
+  { from: 1, to: 3, angle: 60, orbit: 0.2, size: 0.7, spin: -41800, shift: 19360, pulse: 13640 },
+  { from: 2, to: 0, angle: 240, orbit: 0.22, size: 0.66, spin: 37400, shift: 13200, pulse: 12320 },
+  { from: 0, to: 2, angle: 150, orbit: 0.46, size: 0.42, spin: 16500, shift: 8800, pulse: 6160 },
+  { from: 3, to: 1, angle: 330, orbit: 0.44, size: 0.44, spin: -18700, shift: 10560, pulse: 7480 },
 ];
 
 // Starts at `from` so each lap picks up where the last ended, with no jump at the seam.
@@ -78,7 +78,7 @@ function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
       return;
     }
     turn.value = withRepeat(withTiming(blob.angle + (blob.spin < 0 ? -360 : 360), { duration: Math.abs(blob.spin), easing: Easing.linear }), -1);
-    swing(scale, 0.7, 1.3, blob.pulse);
+    swing(scale, 0.85, 1.15, blob.pulse);
     swing(tone, 0, 1, blob.shift);
     return () => {
       cancelAnimation(turn);
@@ -153,14 +153,14 @@ export const logoGlowCss = `
     radial-gradient(circle at 65% 75%, rgba(175, 50, 255, 1), transparent 45%),
     radial-gradient(circle at 28% 70%, rgba(30, 235, 100, 1), transparent 45%);
   filter: blur(20px) saturate(1.6) brightness(1.1);
-  animation: logo-swirl 9s linear infinite, logo-breathe 3.2s ease-in-out infinite;
+  animation: logo-swirl 22s linear infinite, logo-breathe 8s ease-in-out infinite;
   animation-play-state: paused;
 }
 [data-logo="counter"] {
   background: conic-gradient(from 0deg, rgba(0, 225, 240, 0.85), rgba(40, 100, 255, 0.85), rgba(175, 50, 255, 0.85), rgba(30, 235, 100, 0.85), rgba(0, 225, 240, 0.85));
   filter: blur(26px) saturate(1.6);
   mix-blend-mode: screen;
-  animation: logo-swirl 13s linear infinite reverse;
+  animation: logo-swirl 32s linear infinite reverse;
   animation-play-state: paused;
 }
 @media (hover: hover) and (pointer: fine) {
@@ -176,17 +176,17 @@ export const logoGlowCss = `
   [data-logo="swirl"], [data-logo="counter"] {
     opacity: 1;
     transform: scale(1);
-    animation: logo-swirl 9s linear infinite, logo-breathe 3.2s ease-in-out infinite, logo-fade-in 2.6s ease-out;
+    animation: logo-swirl 22s linear infinite, logo-breathe 8s ease-in-out infinite, logo-fade-in 2.6s ease-out;
     animation-play-state: running;
   }
-  [data-logo="counter"] { animation: logo-swirl 13s linear infinite reverse, logo-fade-in 2.6s ease-out; }
+  [data-logo="counter"] { animation: logo-swirl 32s linear infinite reverse, logo-fade-in 2.6s ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-logo="swirl"], [data-logo="counter"] { animation: none; }
 }
 @keyframes logo-fade-in { from { opacity: 0; } }
 @keyframes logo-swirl { to { rotate: 360deg; } }
-@keyframes logo-breathe { 0%, 100% { scale: 0.92; } 50% { scale: 1.06; } }
+@keyframes logo-breathe { 0%, 100% { scale: 0.96; } 50% { scale: 1.03; } }
 `;
 
 const styles = StyleSheet.create({
