@@ -1,6 +1,6 @@
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { type SharedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, type SharedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 /** How far a finger must travel, in points, for a swipe to count. */
@@ -10,14 +10,12 @@ const flickSpeed = 600;
 
 /** What a seat's swipe shares with the layers that follow the finger (all on the native thread). */
 type SeatDrag = {
-  /** How far the finger has moved sideways, in the seat's own view (the top row is turned around). */
-  drag: SharedValue<number>;
+  /** Where the seat's face is, sideways, in the seat's own view (the top row is turned around): 0 in place, plus or minus its width when slid away. Owned by the gesture, which also animates it. */
+  pos: SharedValue<number>;
   /** The width of the layer that slides, set by that layer. */
   width: SharedValue<number>;
   /** How far the finger has moved down, in the seat's own view. */
   dragY: SharedValue<number>;
-  /** Which way the face has slid away (1 or -1, in the seat's own view), or 0 while it is in place; set by the sliding layer. */
-  side: SharedValue<number>;
   /** The height of the drawer that slides, set by that drawer. */
   height: SharedValue<number>;
 };
@@ -29,7 +27,7 @@ export function useSeatDrag() {
 
 /**
  * A seat's swipes. Sideways opens and closes the commander damage view, up or down opens and closes
- * the player drawer. Both follow the finger: the swipe is published as shared `drag` and `dragY`
+ * the player drawer. Both follow the finger: the swipe is published as shared `pos` and `dragY`
  * values that the layers read on the native thread, and only the end of the swipe (and the start
  * of one that opens the drawer) goes through React. Taps and holds on the seat's own tap zones keep
  * working; the swipe only starts once the finger has moved a little.
@@ -62,11 +60,11 @@ export function SeatSwipe({
   enabled?: boolean;
   children: ReactNode;
 }) {
-  const drag = useSharedValue(0);
+  const pos = useSharedValue(0);
+  const start = useSharedValue(0);
   const width = useSharedValue(0);
   const dragY = useSharedValue(0);
   const height = useSharedValue(0);
-  const side = useSharedValue(0);
   // What the swipe may do, kept where the gesture can read it, so that it does not change halfway through one.
   const slideOk = useSharedValue(false);
   const openOk = useSharedValue(false);
@@ -83,7 +81,7 @@ export function SeatSwipe({
   // The finger's last position (on screen), because the numbers the end of a swipe reports are not always where it was.
   const lastX = useSharedValue(0);
   const lastY = useSharedValue(0);
-  const began = useSharedValue({ slide: false, open: false, edge: 0, direction: 0 });
+  const began = useSharedValue({ slide: false, open: false, edge: 0 });
 
   // The handlers change with every render of the screen; the gesture keeps these steady ones.
   const handlers = useRef({ onSwipe, onDrawerStart, onDrawerCancel });
@@ -106,7 +104,8 @@ export function SeatSwipe({
         startedDrawer.set(false);
         lastX.set(0);
         lastY.set(0);
-        began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get(), direction: side.get() });
+        start.set(pos.get());
+        began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get() });
       })
       // eslint-disable-next-line react-hooks/refs -- the steady handlers only read the ref when called, not while rendering
       .onUpdate((event) => {
@@ -115,7 +114,15 @@ export function SeatSwipe({
         if (axis.get() === 0) axis.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 1 : 2);
         const mode = began.get();
         if (axis.get() === 1) {
-          if (mode.slide) drag.set(turned ? -event.translationX : event.translationX);
+          if (mode.slide) {
+            // The face follows the finger from where it was; once slid away it can only come back, not cross over.
+            const from = start.get();
+            const w = width.get();
+            const raw = from + (turned ? -event.translationX : event.translationX);
+            const lo = from > 1 ? 0 : from < -1 ? from : -w;
+            const hi = from > 1 ? from : from < -1 ? 0 : w;
+            pos.set(Math.max(lo, Math.min(hi, raw)));
+          }
           return;
         }
         if (!mode.open && mode.edge === 0) return;
@@ -134,15 +141,31 @@ export function SeatSwipe({
         const mode = began.get();
         if (axis.get() === 1) {
           if (!mode.slide) return;
-          const across = Math.abs(tx);
-          const far = swipeDistance;
-          const fast = Math.abs(event.velocityX) > flickSpeed;
-          let counts = (across >= far || fast);
-          // Closed: either way opens it. Open: only moving back toward where it was counts.
+          // All of this stays on the native thread: the face settles by itself, and React is only told afterwards.
+          const from = start.get();
+          const w = width.get();
           const local = turned ? -tx : tx;
-          if (mode.direction !== 0 && local * mode.direction > 0) counts = false;
-          if (counts) scheduleOnRN(swipe, 'horizontal', tx < 0 ? -1 : 1);
-          else drag.set(withTiming(0, { duration: 200 }));
+          const speed = turned ? -event.velocityX : event.velocityX;
+          const fast = Math.abs(speed) > flickSpeed;
+          const settle = { duration: 320, easing: Easing.out(Easing.cubic) };
+          if (Math.abs(from) <= 1) {
+            if (Math.abs(local) >= swipeDistance || fast) {
+              const way = (Math.abs(local) >= 12 ? local : speed) < 0 ? -1 : 1;
+              pos.set(withTiming(way * w, settle));
+              scheduleOnRN(swipe, 'horizontal', way);
+            } else {
+              pos.set(withTiming(0, { duration: 200 }));
+            }
+          } else {
+            // Slid away: only moving back toward where it was counts.
+            const back = local * from < 0 && (Math.abs(local) >= swipeDistance || (fast && speed * from < 0));
+            if (back) {
+              pos.set(withTiming(0, settle));
+              scheduleOnRN(swipe, 'horizontal', from < 0 ? -1 : 1);
+            } else {
+              pos.set(withTiming(from, { duration: 200 }));
+            }
+          }
           return;
         }
         if (axis.get() !== 2 || (!mode.open && mode.edge === 0)) return;
@@ -161,8 +184,8 @@ export function SeatSwipe({
           }));
         }
       });
-  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, side, drag, dragY, swipe, drawerStart, drawerCancel]);
-  const shared = useMemo(() => ({ drag, width, dragY, height, side }), [drag, width, dragY, height, side]);
+  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, start, pos, dragY, swipe, width, drawerStart, drawerCancel]);
+  const shared = useMemo(() => ({ pos, width, dragY, height }), [pos, width, dragY, height]);
   return (
     <SeatDragContext.Provider value={shared}>
       <GestureDetector gesture={gesture}>{children}</GestureDetector>
