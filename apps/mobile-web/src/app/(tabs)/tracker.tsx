@@ -119,7 +119,7 @@ function TrackerLoader() {
 /** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
 type Panel =
   | { kind: 'record' }
-  | { kind: 'seat'; seat: number; back?: 'record'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
+  | { kind: 'seat'; seat: number; back?: 'record'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom'; /** Inline: the drawer has been let go open (false while a finger is still dragging it in). */ open?: boolean };
 
 /** A seat's background: its deck's art (the partner's art only shows in the commander damage view). */
 function SeatArt({ art }: { art: string }) {
@@ -290,7 +290,7 @@ function Tracker({
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // The player and deck picker for a seat: a dialog, or (iPhone and iPad) a drawer.
-  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string }) => (
+  const picker = (p: Extract<Panel, { kind: 'seat' }>, drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string; open?: boolean; onClosed?: () => void }) => (
         <SeatPlayerDialog
           drawer={drawer}
           title={`Seat ${p.seat + 1}`}
@@ -550,35 +550,32 @@ function Tracker({
                       }
                     />
                   )}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, open: panel.open, onClosed: () => setPanel(undefined), topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
                 </View>
               );
               return swipes ? (
                 <SeatSwipe
                   key={seat}
                   turned={index === 0}
-                  slide={damageSeat === seat || (damageSeat === undefined && !panel)}
-                  openDirection={damageSeat === seat ? (index === 0 ? ((-slideDir) as 1 | -1) : slideDir) : 0}
-                  closing={panel?.kind === 'seat' && panel.inline !== undefined && panel.seat === seat}
+                  canSlide={damageSeat === seat || (damageSeat === undefined && !panel)}
+                  canOpenDrawer={damageSeat === undefined && !panel}
+                  openDirection={damageSeat === seat ? slideDir : 0}
+                  closeEdge={panel?.kind === 'seat' && panel.inline && panel.open && panel.seat === seat ? (panel.inline === 'bottom' ? 1 : -1) : 0}
                   enabled={damageSeat === undefined || damageSeat === seat ? !panel || (panel.kind === 'seat' && panel.seat === seat) : false}
+                  onDrawerStart={(fromBottom) => {
+                    // The drawer is on its way in under the finger (up from below, or down from above in the player's own view).
+                    setPanel({ kind: 'seat', seat, inline: fromBottom ? 'bottom' : 'top', open: false });
+                  }}
+                  onDrawerCancel={() => setPanel((current) => (current?.kind === 'seat' && current.inline && !current.open ? undefined : current))}
                   onSwipe={(direction, sign) => {
-                    if (panel?.kind === 'seat' && panel.inline && panel.seat === seat) {
-                      // The drawer closes with the swipe back the way it came in.
-                      const openSign = (panel.inline === 'bottom') !== (index === 0) ? -1 : 1;
-                      if (direction === 'vertical' && sign === -openSign) setPanel(undefined);
-                    } else if (direction === 'horizontal') {
-                      if (damageSeat === seat) setDamageFor(undefined);
-                      else if (damageSeat === undefined && !panel) {
-                        // The top row is turned around, so its left and right are the screen's right and left.
-                        setSlideDir(index === 0 ? ((-sign) as 1 | -1) : sign);
-                        setDamageFor(seat);
-                      }
-                    }
+                    if (direction === 'vertical') {
+                      // Let go far enough: an opening drawer settles open, an open one slides away.
+                      setPanel((current) => (current?.kind === 'seat' && current.inline && current.seat === seat ? { ...current, open: !current.open } : current));
+                    } else if (damageSeat === seat) setDamageFor(undefined);
                     else if (damageSeat === undefined && !panel) {
-                      // The drawer comes in from the edge the swipe started toward, in the player's own view:
-                      // up from below, or down from above (and the top row is turned around).
-                      const fromBottom = (sign < 0) !== (index === 0);
-                      setPanel({ kind: 'seat', seat, inline: fromBottom ? 'bottom' : 'top' });
+                      // The top row is turned around, so its left and right are the screen's right and left.
+                      setSlideDir(index === 0 ? ((-sign) as 1 | -1) : sign);
+                      setDamageFor(seat);
                     }
                   }}>
                   {seatView}
