@@ -42,6 +42,11 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   const [fade] = useState(() => new Animated.Value(0)); // opacity of layer 1
   const frontRef = useRef(0);
   const first = useRef(true);
+  // The whole slideshow fades in when it starts.
+  const [entrance] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    Animated.timing(entrance, { toValue: 1, duration: fadeMs, easing: Easing.inOut(Easing.ease), useNativeDriver: true }).start();
+  }, [entrance]);
 
   const next = useCallback(async (): Promise<PrintedCard | undefined> => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -92,13 +97,14 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   const shown = slides[front];
   return (
     <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={onDismiss}>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: entrance }]}>
       <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
         <Image source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
       </Animated.View>
       {shown && (
-        <View style={styles.scrim} pointerEvents="none">
-          <View style={{ paddingLeft: Math.max(insets.left, 16), paddingBottom: Math.max(insets.bottom, 12) }}>
+        <View style={styles.label} pointerEvents="none">
+          <View style={{ paddingLeft: Math.max(insets.left, 16) + 30, paddingBottom: Math.max(insets.bottom, 12) - 10 }}>
             <Text style={styles.name} numberOfLines={1}>
               {shown.name}
             </Text>
@@ -110,13 +116,16 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
           </View>
         </View>
       )}
+      </Animated.View>
     </Pressable>
   );
 }
 
+const shadow = { textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
+
 const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill as object, backgroundColor: '#000', zIndex: 1000 },
-  scrim: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingTop: 10, paddingRight: 16, borderTopRightRadius: 12, backgroundColor: 'rgba(0,0,0,0.55)' },
-  name: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  artist: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },
+  label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16 },
+  name: { color: '#fff', fontSize: 18, fontWeight: '600', ...shadow },
+  artist: { color: '#fff', fontSize: 13, marginTop: 2, ...shadow },
 });
