@@ -127,12 +127,13 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
-const shadow = { textShadowColor: 'rgba(0,0,0,0.95)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 8 };
+const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 10 };
 
 const styles = StyleSheet.create({
   root: { ...(StyleSheet.absoluteFill as object), zIndex: 1000 },
   black: { backgroundColor: '#000' },
-  label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16 },
+  // The label's own shadow follows the text's shape and adds a wide dark halo under the text's tight one.
+  label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16, shadowColor: '#000', shadowOpacity: 1, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } },
   name: { color: '#fff', fontSize: 18, fontWeight: '600', ...shadow },
   artist: { color: '#fff', fontSize: 13, marginTop: 2, ...shadow },
 });
