@@ -55,6 +55,7 @@ export default function GamesScreen() {
     if (seat?.deck_id) decks.set(seat.deck_id, seat.deck_name ?? 'Deck');
   }
   if (deckFilter && !decks.has(deckFilter)) decks.set(deckFilter, 'This deck');
+  const showFilter = decks.size > 1 || !!deckFilter;
   const shown = deckFilter ? (data?.games.filter((game) => yourSeat(game)?.deck_id === deckFilter) ?? []) : (data?.games ?? []);
   const played = shown.filter((game) => yourSeat(game) && game.status !== 'abandoned');
   const record = gameRecord(played.map(yourOutcome));
@@ -68,7 +69,22 @@ export default function GamesScreen() {
   return (
     <Screen
       title="Games"
-      titleAction={isNativeChrome ? undefined : <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}>
+      titleAction={
+        showFilter || !isNativeChrome ? (
+          <View style={styles.titleActions}>
+            {showFilter && (
+              <SelectField
+                label="Deck"
+                align="right"
+                value={deckFilter}
+                options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
+                onChange={setDeckChoice}
+              />
+            )}
+            {!isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}
+          </View>
+        ) : undefined
+      }>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (
@@ -80,16 +96,6 @@ export default function GamesScreen() {
           </Body>
         </Card>
       )}
-      {decks.size > 1 || deckFilter ? (
-        <View style={styles.filter}>
-          <SelectField
-            label="Deck"
-            value={deckFilter}
-            options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
-            onChange={setDeckChoice}
-          />
-        </View>
-      ) : null}
       {data && deckFilter && shown.length === 0 && <Body muted>No games with this deck yet.</Body>}
       {record.played > 0 && (
         <Card>
@@ -210,7 +216,8 @@ function topDeck(games: readonly GameSummary[]) {
 }
 
 const styles = StyleSheet.create({
-  filter: { zIndex: 10 },
+  // The deck filter sits at the right of the title line, next to Log game where that is a page button.
+  titleActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // Wrapping does the aligning, with no measuring: the Top deck box grows to fill what's left of its line, so on one line the record sits at the
   // left and Top deck fills out to the right; once Top deck drops to a line of its own, the record is alone on its line and centers.
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },

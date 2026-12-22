@@ -11,17 +11,20 @@ export function SelectField<T extends string | number>({
   value,
   options,
   onChange,
+  align = 'left',
 }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** Which edge the open list lines up with; 'right' for a field at the right edge of the page. */
+  align?: 'left' | 'right';
 }) {
   const colors = usePalette();
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value);
   return (
-    <View style={[styles.field, open && styles.raised]}>
+    <View style={[styles.field, align === 'right' && styles.fieldRight, open && styles.raised]}>
       <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>
       <Pressable
         accessibilityRole="button"
@@ -33,7 +36,7 @@ export function SelectField<T extends string | number>({
         <ChevronDown size={18} color={colors.textMuted} />
       </Pressable>
       {open && (
-        <View accessibilityRole="menu" style={[styles.menu, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+        <View accessibilityRole="menu" style={[styles.menu, align === 'right' ? { left: undefined, right: 0 } : null, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
           {options.map((option) => {
             const selected = option.value === value;
             return (
@@ -62,6 +65,7 @@ export function SelectField<T extends string | number>({
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
+  fieldRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // The open list sits above what follows.
   raised: { zIndex: 10 },
   label: { fontSize: 14, fontWeight: '600' },
