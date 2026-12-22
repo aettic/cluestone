@@ -359,9 +359,8 @@ export function CommanderDamageDealt({
       exiting={FadeOut.duration(200)}
       onLayout={onLayout}
       style={[StyleSheet.absoluteFill, styles.editor]}>
-      {/* A dark wash over whatever the seat already shows (its art, say), with its color as a soft glow in from the edges. */}
+      {/* A dark wash over whatever the seat already shows (its art, say). */}
       <View style={[StyleSheet.absoluteFill, styles.dim]} />
-      <InnerGlow color={seatColorValues[game.colors[source]!]} />
       <View style={[StyleSheet.absoluteFill, { flexDirection: sideBySide ? 'row' : 'column', gap: partner ? 3 : 0 }]}>
         {slots.map((slot) => {
           const value = game.commanderDamage[receiver]?.[source]?.[slot] ?? 0;

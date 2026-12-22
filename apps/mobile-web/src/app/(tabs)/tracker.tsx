@@ -121,18 +121,11 @@ type Panel =
   | { kind: 'record' }
   | { kind: 'seat'; seat: number; back?: 'record'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
 
-/** A seat's background: its deck's art, split with the partner's when the deck has one. */
-function SeatArt({ art, partner, sideBySide }: { art: string; partner?: string; sideBySide: boolean }) {
+/** A seat's background: its deck's art (the partner's art only shows in the commander damage view). */
+function SeatArt({ art }: { art: string }) {
   return (
-    <View style={[styles.art, partner ? { flexDirection: sideBySide ? 'row' : 'column' } : undefined]}>
-      <View style={partner ? styles.artHalf : StyleSheet.absoluteFill}>
-        <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-      </View>
-      {partner && (
-        <View style={styles.artHalf}>
-          <Image source={{ uri: partner }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-        </View>
-      )}
+    <View style={styles.art}>
+      <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
     </View>
   );
 }
@@ -426,7 +419,7 @@ function Tracker({
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
                       {seatArt.get(seat) && (
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
-                        <SeatArt art={seatArt.get(seat)!} partner={game.partner[seat] ? partnerArt.get(seat) : undefined} sideBySide={seatWidth > seatHeight} />
+                        <SeatArt art={seatArt.get(seat)!} />
                       )}
                       <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
@@ -485,7 +478,7 @@ function Tracker({
                   ) : (
                     <>
                   {seatArt.get(seat) && (
-                    <SeatArt art={seatArt.get(seat)!} partner={game.partner[seat] ? partnerArt.get(seat) : undefined} sideBySide={seatWidth > seatHeight} />
+                    <SeatArt art={seatArt.get(seat)!} />
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
@@ -649,7 +642,6 @@ function Tracker({
 const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
-  artHalf: { flex: 1, overflow: 'hidden' },
   screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
   // The round, turn and active player along the top, on iPhone Duo: a slim line, so the seats keep the height.
   statusLine: { textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], paddingTop: spacing.xs, marginBottom: -2 },
