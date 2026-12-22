@@ -1,4 +1,4 @@
-import { Check, Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { Check, Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, X } from 'lucide-react-native';
 import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
 
@@ -14,7 +14,6 @@ import { usePalette } from '@/theme/use-palette';
 export const gameMenuOptions = [
   { action: 'random', label: 'Random', Icon: Dices },
   { action: 'settings', label: 'Settings', Icon: Settings },
-  { action: 'players', label: 'Players', Icon: Users },
   { action: 'extra', label: 'Extra turn', Icon: Plus },
   { action: 'rewind', label: 'Rewind', Icon: Undo2 },
   { action: 'reset', label: 'Reset', Icon: RotateCcw },

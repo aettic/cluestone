@@ -30,12 +30,18 @@ export function SeatPlayerDialog({
   onChoose,
   onClose,
   drawer,
+  onMakeActive,
+  activeSeat,
 }: {
   title: string;
   current?: SeatPlayer | null;
   /** Null clears the seat. */
   onChoose: (player: SeatPlayer | null) => void;
   onClose: () => void;
+  /** The live tracker: a Make active button replaces Nobody, which makes this seat's player the one whose turn it is. */
+  onMakeActive?: () => void;
+  /** This seat is already the active player. */
+  activeSeat?: boolean;
   /** A drawer instead of a centered dialog: from which edge it slides in, and whether it fills only its parent (a seat). */
   drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string };
 }) {
@@ -165,7 +171,11 @@ export function SeatPlayerDialog({
         </View>
       )}
       <DialogActions>
-        <DialogButton label="Nobody" disabled={!current} onPress={() => onChoose(null)} />
+        {onMakeActive ? (
+          <DialogButton label={activeSeat ? 'Active' : 'Make active'} disabled={activeSeat} onPress={onMakeActive} />
+        ) : (
+          <DialogButton label="Nobody" disabled={!current} onPress={() => onChoose(null)} />
+        )}
         <DialogButton label="Cancel" onPress={onClose} />
       </DialogActions>
     </>

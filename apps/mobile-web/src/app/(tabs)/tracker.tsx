@@ -12,7 +12,6 @@ import {
   resumeGame,
   rewindTo,
   setActiveSeat,
-  setPartner,
   setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
@@ -46,7 +45,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, PlayersDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -119,7 +118,7 @@ function TrackerLoader() {
 /** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
 type Panel =
   | { kind: 'record' }
-  | { kind: 'seat'; seat: number; back?: 'record' | 'players'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
+  | { kind: 'seat'; seat: number; back?: 'record'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
 
 function Tracker({
   id,
@@ -274,11 +273,14 @@ function Tracker({
               setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
             );
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
-            if (p.back === 'players') setDialog('players');
           }}
+          onMakeActive={playing ? () => {
+            setGame((current) => setActiveSeat(current, p.seat));
+            setPanel(undefined);
+          } : undefined}
+          activeSeat={game.activeSeat === p.seat}
           onClose={() => {
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
-            if (p.back === 'players') setDialog('players');
           }}
         />
   );
@@ -574,21 +576,7 @@ function Tracker({
           onClose={() => setMenuAt(undefined)}
         />
       )}
-      {dialog === 'settings' && <SettingsDialog settings={settings} onChange={setSettings} onClose={close} />}
-      {dialog === 'players' && (
-        <PlayersDialog
-          game={game}
-          names={names}
-          onPickSeat={(seat) => {
-            close();
-            setPanel({ kind: 'seat', seat, back: 'players' });
-          }}
-          onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
-          onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
-          onNewGame={startNewGame}
-          onClose={close}
-        />
-      )}
+      {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
       {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
       {dialog === 'end' && (
         <EndGameDialog
