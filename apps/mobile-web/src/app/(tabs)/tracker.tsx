@@ -591,6 +591,7 @@ function Tracker({
             disabled={!playing}
             onAdvance={() => setGame((current) => advanceTurn(current))}
             onOpenMenu={setMenuAt}
+            menuOpen={!!menuAt}
           />
         </View>
       </View>
