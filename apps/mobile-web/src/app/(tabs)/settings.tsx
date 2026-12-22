@@ -2,7 +2,7 @@ import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@c
 import Constants from 'expo-constants';
 import { useDatabase , readSelfProfile } from '@/data/database';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
@@ -14,6 +14,8 @@ import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
 import { isIPhoneDuo } from '@/components/use-small-screen';
+import { useHinge } from '../../../modules/duo-hinge';
+import { tentMinAngle } from '@/components/tent-pose';
 import { usePalette } from '@/theme/use-palette';
 
 export default function SettingsScreen() {
@@ -23,6 +25,8 @@ export default function SettingsScreen() {
   const [tracker, setTracker] = useTrackerSettings();
   const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow } = useAppSettings();
   const colors = usePalette();
+  const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
+  const window = useWindowDimensions();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
 
@@ -107,6 +111,13 @@ export default function SettingsScreen() {
               {...{ activeThumbColor: '#fff' }}
             />
           </View>
+          {tentArtSlideshow && (
+            <Body muted>
+              Hinge reading: {hinge.status}, {Math.round((hinge.angle * 180) / Math.PI)}°. Window {Math.round(window.width)}×
+              {Math.round(window.height)}. Tent pose needs “closed” over {Math.round((tentMinAngle * 180) / Math.PI)}° and a wider-than-tall window.
+              {hinge.status === 'unknown' ? ' “unknown” means this build has no hinge support: rebuild the dev client with Xcode 27.1 or later.' : ''}
+            </Body>
+          )}
         </Card>
       )}
       <Card>
