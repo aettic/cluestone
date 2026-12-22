@@ -17,9 +17,9 @@ const nowColor = '#2ea043';
 const firstColor = '#e5484d';
 
 /**
- * Glows on the rim that fade away from the two ends of the clock: green past Now (the hand can't
- * wind forward of it) and red past turn 1 (it can't wind back further). `from` is the end's angle in
- * degrees clockwise from the top; `toward` is which way the glow spreads: 1 clockwise, -1 counter-clockwise.
+ * Glows on the rim that build up toward the two ends of the clock: green into Now and red into turn 1.
+ * The hand passes through them and stops where they end. `from` is the end's angle in degrees clockwise
+ * from the top; `toward` is which way the glow fades out from it: 1 clockwise, -1 counter-clockwise.
  */
 function EndGlow({ size, from, toward, span, color }: { size: number; from: number; toward: 1 | -1; span: number; color: string }) {
   const center = size / 2;
@@ -136,11 +136,11 @@ export function RewindDial({
         onChange(best.back);
         snapTo(best.back);
       }}>
-      <EndGlow size={size} from={0} toward={1} span={Math.min(45, step * 0.45)} color={nowColor} />
+      <EndGlow size={size} from={0} toward={-1} span={Math.min(45, step * 0.45)} color={nowColor} />
       <EndGlow
         size={size}
         from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
-        toward={-1}
+        toward={1}
         span={Math.min(45, step * 0.45)}
         color={firstColor}
       />
