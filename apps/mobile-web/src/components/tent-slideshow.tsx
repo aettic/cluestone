@@ -42,11 +42,16 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   const [fade] = useState(() => new Animated.Value(0)); // opacity of layer 1
   const frontRef = useRef(0);
   const first = useRef(true);
-  // The whole slideshow fades in when it starts.
+  // On start the app fades to black, then the art fades in out of the black.
+  const [blackIn] = useState(() => new Animated.Value(0));
   const [entrance] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(entrance, { toValue: 1, duration: fadeMs, easing: Easing.inOut(Easing.ease), useNativeDriver: true }).start();
-  }, [entrance]);
+    const ease = Easing.inOut(Easing.ease);
+    Animated.sequence([
+      Animated.timing(blackIn, { toValue: 1, duration: fadeMs, easing: ease, useNativeDriver: true }),
+      Animated.timing(entrance, { toValue: 1, duration: fadeMs, easing: ease, useNativeDriver: true }),
+    ]).start();
+  }, [blackIn, entrance]);
 
   const next = useCallback(async (): Promise<PrintedCard | undefined> => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -97,6 +102,7 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   const shown = slides[front];
   return (
     <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={onDismiss}>
+      <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: blackIn }]} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: entrance }]}>
       <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
@@ -124,7 +130,8 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
 const shadow = { textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
 
 const styles = StyleSheet.create({
-  root: { ...StyleSheet.absoluteFill as object, backgroundColor: '#000', zIndex: 1000 },
+  root: { ...(StyleSheet.absoluteFill as object), zIndex: 1000 },
+  black: { backgroundColor: '#000' },
   label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16 },
   name: { color: '#fff', fontSize: 18, fontWeight: '600', ...shadow },
   artist: { color: '#fff', fontSize: 13, marginTop: 2, ...shadow },
