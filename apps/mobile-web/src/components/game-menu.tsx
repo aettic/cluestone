@@ -108,7 +108,7 @@ export function GameMenu({
   const size = Math.max(centerSize * 2.6, Math.min(window.width * 0.94, window.height * 0.76, 560, room * 2));
   const [spread] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.spring(spread, { toValue: 1, useNativeDriver: false, speed: 22, bounciness: 4 }).start();
+    Animated.spring(spread, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 4 }).start();
   }, [spread]);
   const disc = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
