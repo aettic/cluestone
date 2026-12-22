@@ -36,8 +36,9 @@ export default function HomeScreen() {
   const colors = usePalette();
   const small = useSmallScreen();
   const { width, height } = useWindowDimensions();
-  // iPhone Duo held sideways: the four buttons share one row instead of wrapping Settings onto a second.
-  const oneRow = isIPhoneDuo && width > height;
+  // iPhone Duo closed and held sideways (open it is about 951 wide): one row of four, no lone Settings
+  // row. Closed upright keeps two rows of two.
+  const oneRow = isIPhoneDuo && width > height && width < 900;
   const dark = useColorScheme() !== 'light';
   const [fontsLoaded] = useFonts({ GalataSans: require('../../../assets/fonts/GalataSans.ttf') });
   const { data } = useQuery(async () => {
