@@ -122,8 +122,8 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
   wordmark: { fontSize: 62, lineHeight: 72, textAlign: 'center' },
   nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: spacing.md },
-  navOneRow: { flexWrap: 'nowrap' },
-  navButtonOneRow: { flexBasis: 0, minWidth: 0 },
+  navOneRow: { flexWrap: 'nowrap', gap: 8 },
+  navButtonOneRow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
   navButton: {
     flexGrow: 1,
     flexBasis: 140,
