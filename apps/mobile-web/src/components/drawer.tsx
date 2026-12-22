@@ -1,7 +1,10 @@
 import { keyboardScroll } from '@/components/dialog';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideInUp, SlideOutDown, SlideOutUp, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
+
+import { useSeatDrag } from '@/components/seat-swipe';
 
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -19,6 +22,8 @@ export function Drawer({
   inline,
   topInset = 0,
   color,
+  open = true,
+  onClosed,
 }: {
   title: string;
   onClose: () => void;
@@ -31,29 +36,96 @@ export function Drawer({
   topInset?: number;
   /** Inline only: the seat's color, used as the background instead of the neutral surface. */
   color?: string;
+  /** Inline only: whether it is open. It starts out of sight under the finger that is dragging it in, and slides to where this says. */
+  open?: boolean;
+  /** Inline only: it has slid out of sight (after `open` went off). */
+  onClosed?: () => void;
 }) {
   const colors = usePalette();
   const top = from === 'top';
+  const seatDrag = useSeatDrag();
+  const ownDrag = useSharedValue(0);
+  const ownHeight = useSharedValue(0);
+  const drag = seatDrag?.dragY ?? ownDrag;
+  const height = seatDrag?.height ?? ownHeight;
+  // Where the sheet sits, as a distance from its place (plus the finger's); out of sight until it is measured.
+  const edge = top ? -1 : 1;
+  const offset = useSharedValue(edge * 2000);
+  const settled = useRef(false);
+  const closed = useRef(onClosed);
+  useEffect(() => {
+    closed.current = onClosed;
+  }, [onClosed]);
+  const done = () => closed.current?.();
+  useEffect(() => {
+    if (!inline) return;
+    // Opening starts with the drag itself, so its first run does nothing.
+    if (!settled.current) {
+      settled.current = true;
+      if (!open) return;
+    }
+    const h = height.get() || 2000;
+    const hidden = edge * h;
+    const lo = Math.min(0, hidden);
+    const hi = Math.max(0, hidden);
+    const here = Math.max(lo, Math.min(hi, offset.get() + drag.get()));
+    drag.set(0);
+    offset.set(here);
+    if (open) offset.set(withTiming(0, { duration: 300, easing: Easing.out(Easing.cubic) }));
+    else
+      offset.set(
+        withTiming(hidden, { duration: 240, easing: Easing.out(Easing.cubic) }, (finished) => {
+          if (finished) scheduleOnRN(done);
+        }),
+      );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+  const slide = useAnimatedStyle(() => {
+    const h = height.get() || 2000;
+    const hidden = edge * h;
+    const y = Math.max(Math.min(0, hidden), Math.min(Math.max(0, hidden), offset.get() + drag.get()));
+    return { transform: [{ translateY: y }] };
+  });
   return (
     <View style={[styles.root, top && inline && styles.rootTop]} pointerEvents="box-none">
       <Animated.View entering={FadeIn.duration(220)} exiting={FadeOut.duration(200)} style={styles.backdrop}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close" style={StyleSheet.absoluteFill} onPress={onClose} />
       </Animated.View>
-      <Animated.View
-        entering={(top ? SlideInUp : SlideInDown).duration(300)}
-        exiting={(top ? SlideOutUp : SlideOutDown).duration(240)}
-        aria-modal
-        role="dialog"
-        aria-label={title}
-        style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: inline && color ? color : colors.surface, borderColor: colors.border }]}>
-        {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
-        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent, inline && { paddingTop: spacing.md + topInset }]} {...keyboardScroll}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
-          {children}
-        </ScrollView>
-      </Animated.View>
+      {inline ? (
+        <Animated.View exiting={(top ? SlideOutUp : SlideOutDown).duration(240)} style={StyleSheet.absoluteFill} pointerEvents="box-none">
+          <Animated.View
+            aria-modal
+            role="dialog"
+            aria-label={title}
+            onLayout={(event) => height.set(event.nativeEvent.layout.height)}
+            style={[styles.sheet, styles.inlineSheet, { backgroundColor: color ?? colors.surface, borderColor: colors.border }, slide]}>
+            {/* A seat's drawer never scrolls up or down: swiping that way opens and closes it. The top inset keeps
+                everything clear of the Next turn button, which reaches into the seat. */}
+            <View style={[styles.content, styles.inlineContent, styles.inlineFixed, { paddingTop: spacing.md + topInset }]}>
+              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+                {title}
+              </Text>
+              {children}
+            </View>
+          </Animated.View>
+        </Animated.View>
+      ) : (
+        <Animated.View
+          entering={(top ? SlideInUp : SlideInDown).duration(300)}
+          exiting={(top ? SlideOutUp : SlideOutDown).duration(240)}
+          aria-modal
+          role="dialog"
+          aria-label={title}
+          style={[styles.sheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.handle, { backgroundColor: colors.border }]} />
+          <ScrollView contentContainerStyle={styles.content} {...keyboardScroll}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+            {children}
+          </ScrollView>
+        </Animated.View>
+      )}
     </View>
   );
 }
@@ -62,6 +134,7 @@ const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 20 },
   rootTop: { justifyContent: 'flex-start' },
   inlineSheet: { height: '100%', maxHeight: '100%', borderRadius: radius.lg - 3, paddingTop: 0 },
+  inlineFixed: { flex: 1, overflow: 'hidden' },
   inlineContent: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.md },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {
