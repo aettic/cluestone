@@ -160,10 +160,20 @@ function DialNumber({
   useEffect(() => {
     Animated.timing(grow, { toValue: selected ? 1 : 0, duration: 160, useNativeDriver: false }).start();
   }, [grow, selected]);
+  // When the hand crosses 12 and the numbers change, each new number pops in.
+  const [swap] = useState(() => new Animated.Value(1));
+  const shown = useRef(turn);
+  useEffect(() => {
+    if (shown.current === turn) return;
+    shown.current = turn;
+    swap.setValue(0);
+    Animated.timing(swap, { toValue: 1, duration: 320, useNativeDriver: false }).start();
+  }, [swap, turn]);
   return (
     <Animated.View
       pointerEvents="none"
       style={{
+        opacity: swap,
         position: 'absolute',
         left,
         top,
@@ -171,7 +181,10 @@ function DialNumber({
         height: box,
         alignItems: 'center',
         justifyContent: 'center',
-        transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+        transform: [
+          { scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) },
+          { scale: swap.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
+        ],
       }}>
       <Text style={[font, { fontSize, fontWeight: font ? 'normal' : '700', color: selected ? colors.text : colors.textMuted }]}>
         {turn}
