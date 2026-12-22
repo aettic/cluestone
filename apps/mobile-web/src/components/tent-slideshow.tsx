@@ -127,7 +127,7 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   );
 }
 
-const shadow = { textShadowColor: 'rgba(0,0,0,0.7)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 4 };
+const shadow = { textShadowColor: 'rgba(0,0,0,0.95)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 8 };
 
 const styles = StyleSheet.create({
   root: { ...(StyleSheet.absoluteFill as object), zIndex: 1000 },
