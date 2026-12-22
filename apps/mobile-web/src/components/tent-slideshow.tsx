@@ -128,7 +128,7 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
   const caption = (card: PrintedCard | undefined) =>
     card ? (
       <View style={styles.label} pointerEvents="none">
-        <View style={{ paddingLeft: insets.left + CAPTION_INSET, paddingBottom: CAPTION_INSET }}>
+        <View style={{ paddingLeft: insets.left + CAPTION_INSET + 10, paddingBottom: CAPTION_INSET }}>
           <Text style={styles.name} numberOfLines={1}>
             {card.name}
           </Text>
@@ -161,7 +161,7 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
 }
 
 // Same gap from the left edge and from the bottom.
-const CAPTION_INSET = 21;
+const CAPTION_INSET = 25;
 
 const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 12 };
 
