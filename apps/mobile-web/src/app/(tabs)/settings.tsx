@@ -16,6 +16,7 @@ import { spacing } from '@/theme/colors';
 import { isIPhoneDuo } from '@/components/use-small-screen';
 import { useHinge } from '../../../modules/duo-hinge';
 import { tentMinAngle } from '@/components/tent-pose';
+import { useProppedUp } from '@/components/propped-up';
 import { usePalette } from '@/theme/use-palette';
 
 export default function SettingsScreen() {
@@ -26,6 +27,7 @@ export default function SettingsScreen() {
   const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow } = useAppSettings();
   const colors = usePalette();
   const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
+  const motion = useProppedUp(isIPhoneDuo && tentArtSlideshow);
   const window = useWindowDimensions();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
@@ -99,7 +101,7 @@ export default function SettingsScreen() {
               <Body>Card art in tent pose</Body>
               <Body muted>
                 Stand your iPhone Duo like a tent and the outer screen shows a slideshow of random card art from Scryfall, with the card’s
-                name and artist. Tap it to go back to the app. Off by default.
+                name and artist. Tap it to go back to the app. On by default.
               </Body>
             </View>
             <Switch
@@ -114,7 +116,8 @@ export default function SettingsScreen() {
           {tentArtSlideshow && (
             <Body muted>
               Hinge reading: {hinge.status}, {Math.round((hinge.angle * 180) / Math.PI)}°. Window {Math.round(window.width)}×
-              {Math.round(window.height)}. Tent pose needs “closed” over {Math.round((tentMinAngle * 180) / Math.PI)}° and a wider-than-tall window.
+              {Math.round(window.height)}. Tent pose needs “closed” over {Math.round((tentMinAngle * 180) / Math.PI)}° and a wider-than-tall window,
+              standing up and still (now: {motion.available ? `${Math.round(motion.upright * 100)}% upright, ${motion.still ? 'still' : 'moving'}, ${motion.propped ? 'propped' : 'not propped'}` : 'no motion sensor'}).
               {hinge.status === 'unknown' ? ' “unknown” means this build has no hinge support: rebuild the dev client with Xcode 27.1 or later.' : ''}
             </Body>
           )}
