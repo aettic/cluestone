@@ -41,7 +41,7 @@ export function HomeLogo({ size, color }: { size: number; color: string }) {
   );
 }
 
-const tones = ['0,184,194', '70,120,255', '160,90,240', '60,210,130'];
+const tones = ['0,225,240', '40,100,255', '175,50,255', '30,235,100'];
 
 type Blob = { from: number; to: number; angle: number; orbit: number; size: number; spin: number; shift: number; pulse: number };
 
@@ -101,7 +101,7 @@ function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
     <Svg width={cloud} height={cloud}>
       <Defs>
         <RadialGradient id="g" cx="50%" cy="50%" r="50%">
-          <Stop offset="0" stopColor={`rgb(${tones[index]})`} stopOpacity={0.7} />
+          <Stop offset="0" stopColor={`rgb(${tones[index]})`} stopOpacity={0.95} />
           <Stop offset="1" stopColor={`rgb(${tones[index]})`} stopOpacity={0} />
         </RadialGradient>
       </Defs>
@@ -148,17 +148,17 @@ export const logoGlowCss = `
 }
 [data-logo="swirl"] {
   background:
-    radial-gradient(circle at 30% 30%, rgba(0, 184, 194, 0.85), transparent 45%),
-    radial-gradient(circle at 72% 35%, rgba(70, 120, 255, 0.8), transparent 45%),
-    radial-gradient(circle at 65% 75%, rgba(160, 90, 240, 0.8), transparent 45%),
-    radial-gradient(circle at 28% 70%, rgba(60, 210, 130, 0.75), transparent 45%);
-  filter: blur(22px);
+    radial-gradient(circle at 30% 30%, rgba(0, 225, 240, 1), transparent 45%),
+    radial-gradient(circle at 72% 35%, rgba(40, 100, 255, 1), transparent 45%),
+    radial-gradient(circle at 65% 75%, rgba(175, 50, 255, 1), transparent 45%),
+    radial-gradient(circle at 28% 70%, rgba(30, 235, 100, 1), transparent 45%);
+  filter: blur(20px) saturate(1.6) brightness(1.1);
   animation: logo-swirl 9s linear infinite, logo-breathe 3.2s ease-in-out infinite;
   animation-play-state: paused;
 }
 [data-logo="counter"] {
-  background: conic-gradient(from 0deg, rgba(0, 184, 194, 0.55), rgba(70, 120, 255, 0.5), rgba(160, 90, 240, 0.55), rgba(60, 210, 130, 0.5), rgba(0, 184, 194, 0.55));
-  filter: blur(28px);
+  background: conic-gradient(from 0deg, rgba(0, 225, 240, 0.85), rgba(40, 100, 255, 0.85), rgba(175, 50, 255, 0.85), rgba(30, 235, 100, 0.85), rgba(0, 225, 240, 0.85));
+  filter: blur(26px) saturate(1.6);
   mix-blend-mode: screen;
   animation: logo-swirl 13s linear infinite reverse;
   animation-play-state: paused;
@@ -174,7 +174,7 @@ export const logoGlowCss = `
 }
 @media (hover: none), (pointer: coarse) {
   [data-logo="swirl"], [data-logo="counter"] {
-    opacity: 0.8;
+    opacity: 1;
     transform: scale(1);
     animation: logo-swirl 9s linear infinite, logo-breathe 3.2s ease-in-out infinite, logo-fade-in 2.6s ease-out;
     animation-play-state: running;
