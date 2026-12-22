@@ -1,6 +1,7 @@
 import { readSetting, writeSetting } from '@cluestone/db';
 import { useDatabase } from '@/data/database';
 import { onDataChanged } from '@/data/data-changes';
+import * as SecureStore from 'expo-secure-store';
 import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
 
 interface AppSettings {
@@ -26,7 +27,8 @@ const AppSettingsContext = createContext<AppSettings>({
 
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
-const tentArtSlideshowKey = 'tentArtSlideshow';
+/** Kept in this device's own storage, not app_setting, because that table syncs and only some devices (iPhone Duo) have a tent pose. */
+const tentArtSlideshowKey = 'cluestone.tentArtSlideshow';
 
 /** Settings shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
@@ -38,7 +40,6 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     const load = () => {
       readSetting(db, showArchivedKey, false).then(setShow, () => {});
       readSetting(db, hideUniversesBeyondKey, false).then(setHide, () => {});
-      readSetting(db, tentArtSlideshowKey, false).then(setTent, () => {});
     };
     load();
     // Sync brings in settings changed on another device.
@@ -52,9 +53,12 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setHide(hide);
     writeSetting(db, hideUniversesBeyondKey, hide).catch(() => {});
   };
+  useEffect(() => {
+    SecureStore.getItemAsync(tentArtSlideshowKey).then((value) => setTent(value === 'on'), () => {});
+  }, []);
   const setTentArtSlideshow = (on: boolean) => {
     setTent(on);
-    writeSetting(db, tentArtSlideshowKey, on).catch(() => {});
+    SecureStore.setItemAsync(tentArtSlideshowKey, on ? 'on' : 'off').catch((reason: unknown) => console.warn('Could not save the tent slideshow setting', reason));
   };
   return (
     <AppSettingsContext.Provider
