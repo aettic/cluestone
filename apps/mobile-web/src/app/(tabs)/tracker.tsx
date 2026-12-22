@@ -201,7 +201,6 @@ function Tracker({
   const lifeFont = useLifeFont();
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
-  const [slideDir, setSlideDir] = useState<1 | -1>(1);
   const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
   const colors = usePalette();
   const [, setStatus] = useTrackerStatus();
@@ -416,7 +415,7 @@ function Tracker({
                   {swipes && <CommanderDamageReceived metrics={metrics} active={damageSeat === seat} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
-                    <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
+                    <SlideAway away={damageSeat === seat} color={seatColorValues[game.colors[seat]!]}>
                       {seatArt.get(seat) && (
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
                         <SeatArt art={seatArt.get(seat)!} />
@@ -445,11 +444,6 @@ function Tracker({
                     />
                   ) : (
                     <>
-                      <LifeTapZones
-                        label={names[seat]!}
-                        iconSize={metrics.iconSize}
-                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
-                      />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
                       <Text
                         adjustsFontSizeToFit
@@ -535,6 +529,14 @@ function Tracker({
                   )}
                     </>
                   )}
+                  {swipes && damageSeat === undefined && (
+                    // The tap zones stay put while the face slides: a press that moves with the finger loses its hold on it.
+                    <LifeTapZones
+                      label={names[seat]!}
+                      iconSize={metrics.iconSize}
+                      onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                    />
+                  )}
                   {swipes && damageSeat !== undefined && seat !== damageSeat && (
                     <CommanderDamageDealt
                       game={game}
@@ -559,7 +561,6 @@ function Tracker({
                   turned={index === 0}
                   canSlide={damageSeat === seat || (damageSeat === undefined && !panel)}
                   canOpenDrawer={damageSeat === undefined && !panel}
-                  openDirection={damageSeat === seat ? slideDir : 0}
                   closeEdge={panel?.kind === 'seat' && panel.inline && panel.open && panel.seat === seat ? (panel.inline === 'bottom' ? 1 : -1) : 0}
                   enabled={damageSeat === undefined || damageSeat === seat ? !panel || (panel.kind === 'seat' && panel.seat === seat) : false}
                   onDrawerStart={(fromBottom) => {
@@ -567,14 +568,12 @@ function Tracker({
                     setPanel({ kind: 'seat', seat, inline: fromBottom ? 'bottom' : 'top', open: false });
                   }}
                   onDrawerCancel={() => setPanel((current) => (current?.kind === 'seat' && current.inline && !current.open ? undefined : current))}
-                  onSwipe={(direction, sign) => {
+                  onSwipe={(direction) => {
                     if (direction === 'vertical') {
                       // Let go far enough: an opening drawer settles open, an open one slides away.
                       setPanel((current) => (current?.kind === 'seat' && current.inline && current.seat === seat ? { ...current, open: !current.open } : current));
                     } else if (damageSeat === seat) setDamageFor(undefined);
                     else if (damageSeat === undefined && !panel) {
-                      // The top row is turned around, so its left and right are the screen's right and left.
-                      setSlideDir(index === 0 ? ((-sign) as 1 | -1) : sign);
                       setDamageFor(seat);
                     }
                   }}>

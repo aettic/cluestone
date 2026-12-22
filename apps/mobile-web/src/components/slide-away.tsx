@@ -5,34 +5,20 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { useSeatDrag } from '@/components/seat-swipe';
 
 /**
- * A layer (on a solid `color`, so what lies beneath is hidden at rest) filling its parent that slides off sideways (by the parent's own width, so it is fully
- * gone) to reveal what lies beneath, and slides back when `away` ends. `direction` is the way it
- * goes: 1 to the right, -1 to the left. Inside a swiping seat it also follows the finger while
- * the seat is being dragged, and carries on from where the finger let go.
+ * A layer (on a solid `color`, so what lies beneath is hidden at rest) filling its parent that slides off sideways
+ * to reveal what lies beneath. In a swiping seat the swipe itself moves it, on the native thread: it follows the
+ * finger and settles open or shut by itself. When `away` ends some other way (the Done button), it slides back.
  */
-export function SlideAway({ away, direction, color, children }: { away: boolean; direction: 1 | -1; color: string; children: ReactNode }) {
+export function SlideAway({ away, color, children }: { away: boolean; color: string; children: ReactNode }) {
   const seatDrag = useSeatDrag();
-  const ownDrag = useSharedValue(0);
+  const ownPos = useSharedValue(0);
   const ownWidth = useSharedValue(0);
-  const drag = seatDrag?.drag ?? ownDrag;
+  const pos = seatDrag?.pos ?? ownPos;
   const width = seatDrag?.width ?? ownWidth;
-  const offset = useSharedValue(0);
   useEffect(() => {
-    // Take over from the finger's position, so letting go does not jump.
-    const w = width.get();
-    const here = Math.max(-w, Math.min(w, offset.get() + drag.get()));
-    drag.set(0);
-    offset.set(here);
-    offset.set(withTiming(away ? direction * w : 0, { duration: 320, easing: Easing.out(Easing.cubic) }));
-  }, [away, direction, width, offset, drag]);
-  const style = useAnimatedStyle(() => {
-    const w = width.value;
-    // The face never leaves the seat's own width, and never crosses its resting place on the way back.
-    const o = offset.value;
-    const raw = o + drag.value;
-    const x = o > 0 ? Math.max(0, Math.min(o, raw)) : o < 0 ? Math.min(0, Math.max(o, raw)) : Math.max(-w, Math.min(w, raw));
-    return { transform: [{ translateX: x }] };
-  });
+    if (!away) pos.set(withTiming(0, { duration: 320, easing: Easing.out(Easing.cubic) }));
+  }, [away, pos]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: pos.get() }] }));
   return (
     <Animated.View
       onLayout={(event) => {
