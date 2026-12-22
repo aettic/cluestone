@@ -3,16 +3,14 @@ import {
   type SeatCount,
   type TrackerGame,
   seatCounts,
-  snapshotAt,
   turnOrder,
 } from '@cluestone/domain';
 import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { seatColorValues, spacing } from '@/theme/colors';
-import { usePalette } from '@/theme/use-palette';
 
 export interface TrackerSettings {
   startingLife: number;
@@ -184,56 +182,6 @@ export function PlayersDialog({
 }
 
 // ---------------------------------------------------------------------------
-
-/**
- * Previous Turn (an undo, one tap) and Rewind: step back through earlier turns,
- * review each one, and restore it if it is the right one.
- */
-export function RewindDialog({
-  game,
-  onRestore,
-  onClose,
-}: {
-  game: TrackerGame;
-  onRestore: (turn: number) => void;
-  onClose: () => void;
-}) {
-  const colors = usePalette();
-  const [turn, setTurn] = useState(game.turn - 1);
-  const snapshot = snapshotAt(game, turn);
-  return (
-    <Dialog title="Rewind" onClose={onClose}>
-      <DialogActions>
-        <DialogButton label="Previous turn" kind="primary" onPress={() => onRestore(game.turn - 1)} />
-      </DialogActions>
-      <DialogText muted>Or review an earlier turn before restoring it. Turns after it are discarded.</DialogText>
-      <View style={styles.stepper}>
-        <DialogButton label="‹" accessibilityLabel="Earlier turn" disabled={turn <= 1} onPress={() => setTurn(turn - 1)} />
-        <Text style={[styles.stepperLabel, { color: colors.text }]} testID="rewind-turn">
-          Turn {turn}
-          {snapshot ? ` · Round ${snapshot.round}` : ''}
-        </Text>
-        <DialogButton label="›" accessibilityLabel="Later turn" disabled={turn >= game.turn - 1} onPress={() => setTurn(turn + 1)} />
-      </View>
-      {snapshot && (
-        <View style={styles.snapshot}>
-          {turnOrder(game.seatCount).map((seat) => (
-            <View key={seat} style={styles.seatRow}>
-              <SeatDot game={game} seat={seat} />
-              <DialogText>
-                Seat {seat + 1}: {snapshot.life[seat]} life{snapshot.activeSeat === seat ? ' · playing' : ''}
-              </DialogText>
-            </View>
-          ))}
-        </View>
-      )}
-      <DialogActions>
-        <DialogButton label="Cancel" onPress={onClose} />
-        <DialogButton label={`Restore turn ${turn}`} kind="warning" onPress={() => onRestore(turn)} />
-      </DialogActions>
-    </Dialog>
-  );
-}
 
 // ---------------------------------------------------------------------------
 

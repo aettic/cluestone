@@ -48,7 +48,11 @@ test('holding the center button opens the game menu', async ({ page }) => {
   // Rewind back to turn 1.
   await button.click({ delay: 900 });
   await page.getByTestId('game-menu').getByRole('button', { name: 'Rewind' }).click();
-  await page.getByRole('button', { name: 'Previous turn' }).click();
+  // Two turns: Now at 12 and turn 1 straight below. Tap turn 1, check the preview, then commit.
+  const dial = await page.getByTestId('rewind-dial').boundingBox();
+  await page.mouse.click(dial!.x + dial!.width / 2, dial!.y + dial!.height / 2 + dial!.height * 0.39);
+  await expect(page.getByTestId('rewind-turn')).toHaveText(/Turn 1 · Round 1/);
+  await page.getByRole('button', { name: 'Rewind to this turn' }).click();
   await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
 
   // End game asks to confirm.

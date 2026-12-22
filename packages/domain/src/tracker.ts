@@ -313,6 +313,35 @@ export function rewindTo(game: TrackerGame, turn: number): TrackerGame {
   return { ...game, ...takeSnapshot(target), partner, history };
 }
 
+/** The Rewind clock: one lap is at most 12 positions, so a long game winds around more than once. */
+const rewindLapPositions = 12;
+
+/** Degrees between two neighboring turns on the Rewind clock. Under 12 turns they spread evenly around it. */
+export function rewindStep(turns: number): number {
+  return turns >= rewindLapPositions ? 360 / rewindLapPositions : 360 / Math.max(1, turns);
+}
+
+/** How far the Rewind clock's hand can wind back, in degrees (counter-clockwise from Now at 12). */
+export function rewindMaxAngle(turns: number): number {
+  return Math.max(0, turns - 1) * rewindStep(turns);
+}
+
+/**
+ * The numbers on the Rewind clock while the hand is `selectedBack` turns before now. Each position
+ * (counter-clockwise from 12) shows the turn in the same lap as the hand, or the last one before it if
+ * that lap runs short. `angle` is clockwise degrees from the top.
+ */
+export function rewindLabels(turns: number, selectedBack: number): { back: number; turn: number; angle: number }[] {
+  const step = rewindStep(turns);
+  const positions = Math.min(turns, rewindLapPositions);
+  const lap = Math.floor(selectedBack / rewindLapPositions);
+  return Array.from({ length: positions }, (_, position) => {
+    let back = lap * rewindLapPositions + position;
+    if (back > turns - 1) back -= rewindLapPositions;
+    return { back, turn: turns - back, angle: (360 - position * step) % 360 };
+  });
+}
+
 /** Previous Turn: an undo that goes back to the start of the turn before this one. */
 export function previousTurn(game: TrackerGame): TrackerGame {
   return rewindTo(game, game.turn - 1);
