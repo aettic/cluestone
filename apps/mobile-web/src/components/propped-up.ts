@@ -12,6 +12,12 @@ const stillDrift = 0.02;
 const stillSpin = 15;
 /** How long the phone must hold still and upright. */
 const holdMs = 1000;
+/**
+ * Once propped, it stays propped through bumps and wobbles: the phone must be moved or lifted for this long
+ * without settling before it counts as picked up. Standing up is also judged more loosely then.
+ */
+const graceMs = 3000;
+const uprightKeep = 0.4;
 const intervalMs = 200;
 
 // Every platform Cluestone runs on has timers; the shared TypeScript settings leave out platform types.
@@ -42,6 +48,8 @@ export function useProppedUp(enabled: boolean): Propped & { available: boolean }
     let subscription: { remove(): void } | undefined;
     let last: [number, number, number] | undefined;
     let steadySince: number | undefined;
+    let lostSince: number | undefined;
+    let isPropped = false;
     let timer: unknown;
     DeviceMotion.isAvailableAsync().then((ok) => {
       if (cancelled || !ok) return;
@@ -57,9 +65,29 @@ export function useProppedUp(enabled: boolean): Propped & { available: boolean }
         last = vector;
         const still = drift < stillDrift && spin < stillSpin;
         const now = Date.now();
-        if (still && upright >= uprightMin) steadySince ??= now;
-        else steadySince = undefined;
-        const propped = steadySince !== undefined && now - steadySince >= holdMs;
+        if (!isPropped) {
+          if (still && upright >= uprightMin) steadySince ??= now;
+          else steadySince = undefined;
+          if (steadySince !== undefined && now - steadySince >= holdMs) {
+            isPropped = true;
+            lostSince = undefined;
+          }
+        } else if (upright >= uprightKeep) {
+          // Bumped or shaken but still standing: carry on, and only let go once it has been disturbed for a while.
+          if (still) lostSince = undefined;
+          else lostSince ??= now;
+          if (lostSince !== undefined && now - lostSince >= graceMs) {
+            isPropped = false;
+            steadySince = undefined;
+          }
+        } else {
+          lostSince ??= now;
+          if (now - lostSince >= graceMs / 2) {
+            isPropped = false;
+            steadySince = undefined;
+          }
+        }
+        const propped = isPropped;
         setState((previous) =>
           previous.propped === propped && previous.still === still && Math.abs(previous.upright - upright) < 0.02
             ? previous
