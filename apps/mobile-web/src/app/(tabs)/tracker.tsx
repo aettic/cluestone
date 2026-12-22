@@ -559,7 +559,6 @@ function Tracker({
                   turned={index === 0}
                   canSlide={damageSeat === seat || (damageSeat === undefined && !panel)}
                   canOpenDrawer={damageSeat === undefined && !panel}
-                  openDirection={damageSeat === seat ? slideDir : 0}
                   closeEdge={panel?.kind === 'seat' && panel.inline && panel.open && panel.seat === seat ? (panel.inline === 'bottom' ? 1 : -1) : 0}
                   enabled={damageSeat === undefined || damageSeat === seat ? !panel || (panel.kind === 'seat' && panel.seat === seat) : false}
                   onDrawerStart={(fromBottom) => {

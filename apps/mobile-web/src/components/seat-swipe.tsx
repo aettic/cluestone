@@ -16,6 +16,8 @@ type SeatDrag = {
   width: SharedValue<number>;
   /** How far the finger has moved down, in the seat's own view. */
   dragY: SharedValue<number>;
+  /** Which way the face has slid away (1 or -1, in the seat's own view), or 0 while it is in place; set by the sliding layer. */
+  side: SharedValue<number>;
   /** The height of the drawer that slides, set by that drawer. */
   height: SharedValue<number>;
 };
@@ -40,7 +42,6 @@ export function SeatSwipe({
   canOpenDrawer = false,
   closeEdge = 0,
   turned = false,
-  openDirection = 0,
   enabled = true,
   children,
 }: {
@@ -58,8 +59,6 @@ export function SeatSwipe({
   closeEdge?: 0 | 1 | -1;
   /** The seat is upside down, so a drag runs the other way. */
   turned?: boolean;
-  /** Which way the face has slid away (1 or -1), or 0 while it is in place. */
-  openDirection?: 0 | 1 | -1;
   enabled?: boolean;
   children: ReactNode;
 }) {
@@ -67,17 +66,16 @@ export function SeatSwipe({
   const width = useSharedValue(0);
   const dragY = useSharedValue(0);
   const height = useSharedValue(0);
+  const side = useSharedValue(0);
   // What the swipe may do, kept where the gesture can read it, so that it does not change halfway through one.
   const slideOk = useSharedValue(false);
   const openOk = useSharedValue(false);
   const edge = useSharedValue(0);
-  const openDir = useSharedValue(0);
   useEffect(() => {
     slideOk.set(canSlide);
     openOk.set(canOpenDrawer);
     edge.set(closeEdge);
-    openDir.set(openDirection);
-  }, [canSlide, canOpenDrawer, closeEdge, openDirection, slideOk, openOk, edge, openDir]);
+  }, [canSlide, canOpenDrawer, closeEdge, slideOk, openOk, edge]);
   // The swipe as it began: 0 not decided, 1 sideways, 2 up or down; and what it may do.
   const axis = useSharedValue(0);
   const startedDrawer = useSharedValue(false);
@@ -108,7 +106,7 @@ export function SeatSwipe({
         startedDrawer.set(false);
         lastX.set(0);
         lastY.set(0);
-        began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get(), direction: openDir.get() });
+        began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get(), direction: side.get() });
       })
       // eslint-disable-next-line react-hooks/refs -- the steady handlers only read the ref when called, not while rendering
       .onUpdate((event) => {
@@ -163,8 +161,8 @@ export function SeatSwipe({
           }));
         }
       });
-  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, openDir, drag, dragY, swipe, drawerStart, drawerCancel]);
-  const shared = useMemo(() => ({ drag, width, dragY, height }), [drag, width, dragY, height]);
+  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, side, drag, dragY, swipe, drawerStart, drawerCancel]);
+  const shared = useMemo(() => ({ drag, width, dragY, height, side }), [drag, width, dragY, height, side]);
   return (
     <SeatDragContext.Provider value={shared}>
       <GestureDetector gesture={gesture}>{children}</GestureDetector>
