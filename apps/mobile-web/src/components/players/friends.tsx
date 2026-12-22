@@ -43,7 +43,7 @@ const ids = { newId: randomUUID, now: () => new Date() };
 type Editing =
   | { kind: 'new-friend' }
   | { kind: 'rename'; friend: ProfileRow }
-  | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; artwork?: PrintedCard };
+  | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; partner?: PrintedCard; artwork?: PrintedCard };
 
 const message = (reason: unknown) => describeError(reason);
 
@@ -62,7 +62,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
     const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);
     const cards = await getCards(
       db,
-      decks.flatMap((deck) => [deck.commander, deck.artwork].filter((id): id is string => id !== null)),
+      decks.flatMap((deck) => [deck.commander, deck.partner_commander, deck.artwork].filter((id): id is string => id !== null)),
     );
     return { friends, decks, cards };
   }, 'friends');
@@ -104,7 +104,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
                     key={deck.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${friend.display_name}’s ${deck.name}`}
-                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander, artwork })}
+                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander, partner: deck.partner_commander ? data.cards.get(deck.partner_commander) : undefined, artwork })}
                     style={({ pressed }) => [
                       styles.tile,
                       { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.border },
@@ -184,6 +184,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
           friend={editing.friend}
           deck={editing.deck}
           commander={editing.commander}
+          partner={editing.partner}
           artwork={editing.artwork}
           onClose={close}
           onSave={async (fields, cards) => {
@@ -261,32 +262,9 @@ export function NameDialog({
   );
 }
 
-function OpponentDeckDialog({
-  friend,
-  deck,
-  commander: initialCommander,
-  artwork: initialArtwork,
-  onSave,
-  onClose,
-  onDelete,
-}: {
-  friend: ProfileRow;
-  deck?: OpponentDeckRow;
-  commander?: PrintedCard;
-  artwork?: PrintedCard;
-  /** cards: the commander and artwork cards to keep in the cache. */
-  onSave: (fields: OpponentDeckFields, cards: PrintedCard[]) => Promise<void>;
-  onClose: () => void;
-  onDelete?: () => Promise<void>;
-}) {
+/** A card search for a commander: type a name, tap a result. */
+function CommanderSearch({ label, onChoose }: { label: string; onChoose: (card: PrintedCard) => void }) {
   const colors = usePalette();
-  const [name, setName] = useState(deck?.name ?? '');
-  const [bracket, setBracket] = useState<number | null>(deck?.bracket_level ?? null);
-  const [commander, setCommander] = useState<PrintedCard | undefined>(initialCommander);
-  const [commanderId, setCommanderId] = useState<string | null>(deck?.commander ?? null);
-  // Other art for the tile; without it, the commander's art shows.
-  const [artwork, setArtwork] = useState<PrintedCard | undefined>(initialArtwork);
-  const [choosingArt, setChoosingArt] = useState(false);
   const [search, setSearch] = useState('');
   const [results, setResults] = useState<PrintedCard[]>();
   const [searching, setSearching] = useState(false);
@@ -306,10 +284,91 @@ function OpponentDeckDialog({
       setSearching(false);
     }
   };
+  return (
+    <>
+      <TextField
+        label={label}
+        clearable
+        value={search}
+        onChangeText={setSearch}
+        onSubmitEditing={() => void find()}
+        returnKeyType="search"
+        autoCorrect={false}
+        placeholder="Card name"
+      />
+      <UniversesBeyondToggle
+        value={hideUniversesBeyond}
+        onChange={(hide) => {
+          setHideUniversesBeyond(hide);
+          // Search again so the results follow the switch.
+          if (results) void find(hide);
+        }}
+      />
+      {searching && <ActivityIndicator />}
+      {error && <DialogText>{error}</DialogText>}
+      {results?.length === 0 && <DialogText muted>No commanders found.</DialogText>}
+      {results?.map((card) => (
+        <Pressable
+          key={card.id}
+          accessibilityRole="button"
+          accessibilityLabel={`Choose ${card.name}`}
+          onPress={() => {
+            onChoose(card);
+            setResults(undefined);
+            setSearch('');
+          }}
+          style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
+          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+function OpponentDeckDialog({
+  friend,
+  deck,
+  commander: initialCommander,
+  partner: initialPartner,
+  artwork: initialArtwork,
+  onSave,
+  onClose,
+  onDelete,
+}: {
+  friend: ProfileRow;
+  deck?: OpponentDeckRow;
+  commander?: PrintedCard;
+  partner?: PrintedCard;
+  artwork?: PrintedCard;
+  /** cards: the commander and artwork cards to keep in the cache. */
+  onSave: (fields: OpponentDeckFields, cards: PrintedCard[]) => Promise<void>;
+  onClose: () => void;
+  onDelete?: () => Promise<void>;
+}) {
+  const colors = usePalette();
+  const [name, setName] = useState(deck?.name ?? '');
+  const [bracket, setBracket] = useState<number | null>(deck?.bracket_level ?? null);
+  const [commander, setCommander] = useState<PrintedCard | undefined>(initialCommander);
+  const [commanderId, setCommanderId] = useState<string | null>(deck?.commander ?? null);
+  // A deck with two commanders (Partner): the second one, found by search like the first.
+  const [hasPartner, setHasPartner] = useState(!!deck?.partner_commander);
+  const [partner, setPartner] = useState<PrintedCard | undefined>(initialPartner);
+  // Other art for the tile; without it, the commander's art shows.
+  const [artwork, setArtwork] = useState<PrintedCard | undefined>(initialArtwork);
+  const [choosingArt, setChoosingArt] = useState(false);
+  const [error, setError] = useState<string>();
+
   const save = () =>
     onSave(
-      { name: name.trim() || commander?.name || '', commander: commanderId, bracketLevel: bracket, artwork: artwork?.id ?? null },
-      [commander, artwork].filter((card): card is PrintedCard => card !== undefined),
+      {
+        name: name.trim() || commander?.name || '',
+        commander: commanderId,
+        partnerCommander: hasPartner && partner ? partner.id : null,
+        bracketLevel: bracket,
+        artwork: artwork?.id ?? null,
+      },
+      [commander, hasPartner ? partner : undefined, artwork].filter((card): card is PrintedCard => card !== undefined),
     ).catch((reason: unknown) =>
       setError(message(reason)),
     );
@@ -345,7 +404,7 @@ function OpponentDeckDialog({
             : []),
         ]
       : [],
-    `${deck?.id ?? 'new'} ${canSave} ${name} ${commanderId} ${bracket} ${artwork?.id}`,
+    `${deck?.id ?? 'new'} ${canSave} ${name} ${commanderId} ${hasPartner} ${partner?.id} ${bracket} ${artwork?.id}`,
   );
 
   const artCard = artwork ?? commander;
@@ -354,7 +413,10 @@ function OpponentDeckDialog({
     <>
       {choosingArt && (
         <ArtworkPicker
-          commanders={commander && commanderId ? [{ id: commanderId, card: commander, printing_id: commanderId }] : []}
+          commanders={[
+            ...(commander && commanderId ? [{ id: commanderId, card: commander, printing_id: commanderId }] : []),
+            ...(hasPartner && partner ? [{ id: partner.id, card: partner, printing_id: partner.id }] : []),
+          ]}
           onChoose={async (printing) => setArtwork(printing)}
           onUseCommander={async () => setArtwork(undefined)}
           onClose={() => setChoosingArt(false)}
@@ -372,42 +434,33 @@ function OpponentDeckDialog({
           </View>
         </View>
       )}
-      <TextField
+      <CommanderSearch
         label="Find a commander"
-        clearable
-        value={search}
-        onChangeText={setSearch}
-        onSubmitEditing={() => void find()}
-        returnKeyType="search"
-        autoCorrect={false}
-        placeholder="Card name"
-      />
-      <UniversesBeyondToggle
-        value={hideUniversesBeyond}
-        onChange={(hide) => {
-          setHideUniversesBeyond(hide);
-          // Search again so the results follow the switch.
-          if (results) void find(hide);
+        onChoose={(card) => {
+          setCommander(card);
+          setCommanderId(card.id);
         }}
       />
-      {searching && <ActivityIndicator />}
-      {results?.length === 0 && <DialogText muted>No commanders found.</DialogText>}
-      {results?.map((card) => (
-        <Pressable
-          key={card.id}
-          accessibilityRole="button"
-          accessibilityLabel={`Choose ${card.name}`}
-          onPress={() => {
-            setCommander(card);
-            setCommanderId(card.id);
-            setResults(undefined);
-            setSearch('');
-          }}
-          style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
-          <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
-        </Pressable>
-      ))}
+
+      <DialogText muted>Partner</DialogText>
+      <DialogActions>
+        <DialogButton label="No partner" accessibilityLabel="No partner commander" selected={!hasPartner} onPress={() => setHasPartner(false)} />
+        <DialogButton label="Has a partner" accessibilityLabel="Has a partner commander" selected={hasPartner} onPress={() => setHasPartner(true)} />
+      </DialogActions>
+      {hasPartner && (
+        <>
+          {partner && (
+            <View style={styles.chosen}>
+              {partner.artCrop && <Image source={{ uri: partner.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+              <View style={styles.chosenInfo}>
+                <Text style={[styles.resultName, { color: colors.text }]}>{partner.name}</Text>
+                <ArtistCredit artist={partner.artist} />
+              </View>
+            </View>
+          )}
+          <CommanderSearch label="Find the partner" onChoose={setPartner} />
+        </>
+      )}
 
       <DialogText muted>Deck artwork</DialogText>
       <View style={styles.chosen}>

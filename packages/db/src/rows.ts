@@ -65,6 +65,8 @@ export interface OpponentDeckRow {
   guest_profile_id: string;
   name: string;
   commander: string | null;
+  /** The second commander's printing id, for a deck with a partner. */
+  partner_commander: string | null;
   bracket_level: number | null;
   artwork: string | null;
   linked_deck_id: string | null;

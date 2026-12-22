@@ -35,6 +35,8 @@ export interface GameSeatDetail extends GameSeatRow {
   deck_name: string | null;
   /** The printing whose art stands for the deck: its chosen artwork or commander. */
   cover_printing_id: string | null;
+  /** The printing of the deck's second commander, when it has one (a partner); null otherwise. */
+  partner_printing_id: string | null;
 }
 
 /** An ended game, as listed in the game history. */
@@ -68,7 +70,12 @@ const seatColumns = `seat.*,
     (SELECT entry.printing_id FROM deck_entry entry
       WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
       ORDER BY entry.id LIMIT 1),
-    opponent.artwork, opponent.commander) AS cover_printing_id`;
+    opponent.artwork, opponent.commander) AS cover_printing_id,
+  COALESCE(
+    (SELECT entry.printing_id FROM deck_entry entry
+      WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
+      ORDER BY entry.id LIMIT 1 OFFSET 1),
+    opponent.partner_commander) AS partner_printing_id`;
 
 const seatJoins = `FROM game_seat seat
   JOIN profile ON profile.id = seat.profile_id

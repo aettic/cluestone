@@ -466,6 +466,15 @@ ${rebuild(
 )}
 `,
   },
+  {
+    version: 9,
+    name: 'Partner commander on a friend\'s deck',
+    // A friend's deck can have a second commander (its printing id), so the tracker can show both
+    // and count damage from either.
+    sql: `
+ALTER TABLE opponent_deck ADD COLUMN partner_commander TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

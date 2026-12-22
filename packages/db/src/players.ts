@@ -74,6 +74,8 @@ export interface OpponentDeckFields {
   name: string;
   /** The commander's printing id. */
   commander: string | null;
+  /** The partner commander's printing id; null for none. Left out, it's unchanged. */
+  partnerCommander?: string | null;
   bracketLevel: number | null;
   /** The printing whose art shows on the deck's tile instead of the commander's; null for the commander's. Left out, it's unchanged. */
   artwork?: string | null;
@@ -83,9 +85,19 @@ export async function createOpponentDeck(db: SqlDatabase, friendId: string, fiel
   const id = ids.newId();
   const timestamp = ids.now().toISOString();
   await db.runAsync(
-    `INSERT INTO opponent_deck (id, guest_profile_id, name, commander, bracket_level, artwork, linked_deck_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
-    [id, friendId, cleanName(fields.name, 64, 'deck'), fields.commander, fields.bracketLevel, fields.artwork ?? null, timestamp, timestamp],
+    `INSERT INTO opponent_deck (id, guest_profile_id, name, commander, partner_commander, bracket_level, artwork, linked_deck_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)`,
+    [
+      id,
+      friendId,
+      cleanName(fields.name, 64, 'deck'),
+      fields.commander,
+      fields.partnerCommander ?? null,
+      fields.bracketLevel,
+      fields.artwork ?? null,
+      timestamp,
+      timestamp,
+    ],
   );
   return id;
 }
@@ -99,6 +111,9 @@ export async function updateOpponentDeck(db: SqlDatabase, id: string, fields: Op
     id,
   ]);
   if (fields.artwork !== undefined) await db.runAsync('UPDATE opponent_deck SET artwork = ? WHERE id = ?', [fields.artwork, id]);
+  if (fields.partnerCommander !== undefined) {
+    await db.runAsync('UPDATE opponent_deck SET partner_commander = ? WHERE id = ?', [fields.partnerCommander, id]);
+  }
 }
 
 export async function deleteOpponentDeck(db: SqlDatabase, id: string) {
