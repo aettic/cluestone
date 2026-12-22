@@ -6,6 +6,7 @@ import {
   createOpponentDeck,
   deleteFriend,
   deleteOpponentDeck,
+  friendUsage,
   getCards,
   listFriends,
   listOpponentDecks,
@@ -28,7 +29,7 @@ import { NewTile } from '@/components/new-tile';
 import { ArtBanner } from '@/components/deck/deck-dialogs';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { isNativeChrome } from '@/components/use-small-screen';
-import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Body, Card } from '@/components/screen';
 import { TextField } from '@/components/text-field';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
@@ -43,6 +44,7 @@ const ids = { newId: randomUUID, now: () => new Date() };
 type Editing =
   | { kind: 'new-friend' }
   | { kind: 'rename'; friend: ProfileRow }
+  | { kind: 'remove'; friend: ProfileRow; games: number; decks: number }
   | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; partner?: PrintedCard; artwork?: PrintedCard };
 
 const message = (reason: unknown) => describeError(reason);
@@ -172,11 +174,23 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
             reload();
           }}
           onDelete={async () => {
+            const usage = await friendUsage(db, editing.friend.id);
+            setEditing({ kind: 'remove', friend: editing.friend, ...usage });
+          }}
+          deleteLabel="Remove friend"
+        />
+      )}
+      {editing?.kind === 'remove' && (
+        <ConfirmDialog
+          title={`Remove ${editing.friend.display_name}?`}
+          message={removeMessage(editing.decks, editing.games)}
+          confirmLabel="Remove"
+          onClose={close}
+          onConfirm={async () => {
             await deleteFriend(db, editing.friend.id);
             close();
             reload();
           }}
-          deleteLabel="Remove friend and their decks"
         />
       )}
       {editing?.kind === 'deck' && (
@@ -207,6 +221,13 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
       )}
     </>
   );
+}
+
+function removeMessage(decks: number, games: number): string {
+  const deckText = decks === 0 ? 'no decks' : `${decks} deck${decks === 1 ? '' : 's'}`;
+  const gameText = games === 0 ? 'has not played in any saved games' : `played in ${games} saved game${games === 1 ? '' : 's'}`;
+  const kept = games === 0 ? '' : ' Those games keep their record and still show this friend’s name.';
+  return `They have ${deckText} and ${gameText}. Their decks are removed.${kept}`;
 }
 
 /** A name to type, for a new friend or to rename one (or yourself). */

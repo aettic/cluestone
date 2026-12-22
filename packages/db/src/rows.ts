@@ -13,6 +13,8 @@ export interface ProfileRow {
   kind: 'self' | 'guest';
   display_name: string;
   profile_icon: string | null;
+  /** When a friend who played in saved games was removed; they're hidden but keep their name on those games. */
+  removed_at: string | null;
   created_at: string;
   updated_at: string;
 }
