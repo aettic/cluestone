@@ -1,6 +1,7 @@
 import { type TrackerGame, rewindLabels, rewindMaxAngle, rewindStep, snapshotAt } from '@cluestone/domain';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, StyleSheet, Text, type TextStyle, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 
 import { useLifeFont } from '@/components/life-font';
 import type { Point } from '@/components/turn-button';
@@ -10,6 +11,41 @@ import { usePalette } from '@/theme/use-palette';
 /** Smallest signed difference between two angles, in degrees. */
 function angleDelta(to: number, from: number) {
   return ((((to - from) % 360) + 540) % 360) - 180;
+}
+
+const nowColor = '#2ea043';
+const firstColor = '#e5484d';
+
+/**
+ * Glows on the rim that fade away from the two ends of the clock: green past Now (the hand can't
+ * wind forward of it) and red past turn 1 (it can't wind back further). `from` is the end's angle in
+ * degrees clockwise from the top; `toward` is which way the glow spreads: 1 clockwise, -1 counter-clockwise.
+ */
+function EndGlow({ size, from, toward, span, color }: { size: number; from: number; toward: 1 | -1; span: number; color: string }) {
+  const center = size / 2;
+  const inner = size * 0.3;
+  const point = (degrees: number, radius: number) => {
+    const radians = (degrees * Math.PI) / 180;
+    return `${center + radius * Math.sin(radians)} ${center - radius * Math.cos(radians)}`;
+  };
+  const pieces = 16;
+  return (
+    <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
+      {Array.from({ length: pieces }, (_, index) => {
+        const a = from + (toward * span * index) / pieces;
+        const b = from + (toward * span * (index + 1)) / pieces;
+        const sweep = toward === 1 ? 1 : 0;
+        return (
+          <Path
+            key={index}
+            fill={color}
+            fillOpacity={0.6 * (1 - (index + 0.5) / pieces) ** 1.6}
+            d={`M ${point(a, inner)} L ${point(a, center)} A ${center} ${center} 0 0 ${sweep} ${point(b, center)} L ${point(b, inner)} A ${inner} ${inner} 0 0 ${1 - sweep} ${point(a, inner)} Z`}
+          />
+        );
+      })}
+    </Svg>
+  );
 }
 
 /**
@@ -100,6 +136,14 @@ export function RewindDial({
         onChange(best.back);
         snapTo(best.back);
       }}>
+      <EndGlow size={size} from={0} toward={1} span={Math.min(45, step * 0.45)} color={nowColor} />
+      <EndGlow
+        size={size}
+        from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
+        toward={-1}
+        span={Math.min(45, step * 0.45)}
+        color={firstColor}
+      />
       <Animated.View
         pointerEvents="none"
         style={[
