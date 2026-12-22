@@ -82,7 +82,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
   content: { width: '100%', gap: spacing.md },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-  titleAction: { flexShrink: 0 },
+  // Raised so a drop-down opening from the title line sits over the content below.
+  titleAction: { flexShrink: 0, zIndex: 10 },
   title: { flexShrink: 1, flexGrow: 1, fontSize: 32, fontWeight: '700' },
   titleWithBack: { fontSize: 26 },
   back: { padding: 2 },
