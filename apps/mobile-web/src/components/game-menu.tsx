@@ -1,4 +1,4 @@
-import { Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
+import { Check, Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, Users, X } from 'lucide-react-native';
 import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
 
@@ -6,7 +6,8 @@ import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon,
 import { useLifeFont } from '@/components/life-font';
 import type { Point } from '@/components/turn-button';
 import Svg, { Circle, Defs, Path, RadialGradient, Stop, Text as SvgText, TextPath } from 'react-native-svg';
-import { rollDie } from '@cluestone/domain';
+import { RewindDial, RewindPreview } from '@/components/rewind-dial';
+import { type TrackerGame, rollDie } from '@cluestone/domain';
 import { usePalette } from '@/theme/use-palette';
 
 /** The center button's options, clockwise from the top. Same order as the plugin. */
@@ -80,6 +81,8 @@ export function GameMenu({
   disabled,
   paused = false,
   fullScreen = false,
+  game,
+  onRewind,
   onChoose,
   onClose,
 }: {
@@ -91,6 +94,10 @@ export function GameMenu({
   paused?: boolean;
   /** While the tracker is full screen, a last option leaves it. */
   fullScreen?: boolean;
+  /** The game, for the Rewind clock's preview. */
+  game?: TrackerGame;
+  /** Rewind to the start of this turn. */
+  onRewind?: (turn: number) => void;
   onChoose: (action: GameMenuAction) => void;
   onClose: () => void;
 }) {
@@ -110,6 +117,9 @@ export function GameMenu({
   // The Random option swaps the wedges for dice; a roll then shows in the center.
   const [randomMode, setRandomMode] = useState(false);
   const [roll, setRoll] = useState<Roll>();
+  // The Rewind option swaps the wedges for a clock; the hand is `rewindBack` turns before now.
+  const [rewindMode, setRewindMode] = useState(false);
+  const [rewindBack, setRewindBack] = useState(0);
   const options: readonly { action: string; label: string; Icon: IconComponent }[] = randomMode
     ? randomOptions
     : fullScreen
@@ -130,6 +140,7 @@ export function GameMenu({
     setRandomMode(false);
   };
   const choose = (index: number | undefined) => {
+    if (rewindMode) return;
     if (index === undefined) return randomMode ? leaveRandom() : onClose();
     if (randomMode) {
       const option = randomOptions[index]!;
@@ -139,6 +150,10 @@ export function GameMenu({
     const { action } = options[index]! as { action: GameMenuAction };
     if (disabled[action]) return;
     if (action === 'random') return setRandomMode(true);
+    if (action === 'rewind' && game && onRewind) {
+      setRewindBack(0);
+      return setRewindMode(true);
+    }
     onChoose(action);
   };
 
@@ -166,13 +181,17 @@ export function GameMenu({
                 origin.current = { x: x + width / 2, y: y + height / 2 };
               })
             }
-            onPressIn={(event) => setLit(locate(event))}
+            onPressIn={(event) => !rewindMode && setLit(locate(event))}
             onPressOut={() => setLit(undefined)}
             onPress={(event) => choose(locate(event))}
             style={[
               styles.disc,
               { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
+            {rewindMode && game ? (
+              <RewindDial size={size} origin={origin} game={game} back={rewindBack} onChange={setRewindBack} />
+            ) : (
+              <>
             {options.map((option, index) => (
               <View
                 key={`line-${option.action}`}
@@ -225,10 +244,18 @@ export function GameMenu({
                 </Pressable>
               );
             })}
+              </>
+            )}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={randomMode ? 'Back to game options' : 'Close game options'}
-              onPress={randomMode ? leaveRandom : onClose}
+              accessibilityLabel={
+                rewindMode ? (rewindBack > 0 ? 'Rewind to this turn' : 'Back to game options') : randomMode ? 'Back to game options' : 'Close game options'
+              }
+              onPress={() => {
+                if (!rewindMode) return randomMode ? leaveRandom() : onClose();
+                if (rewindBack > 0 && game && onRewind) return onRewind(game.turn - rewindBack);
+                setRewindMode(false);
+              }}
               style={({ pressed }) => [
                 styles.close,
                 {
@@ -241,10 +268,24 @@ export function GameMenu({
                 },
                 pressed && styles.pressed,
               ]}>
-              <X size={centerSize * 0.42} strokeWidth={2.25} color={colors.text} />
+              {rewindMode && rewindBack > 0 ? (
+                <Check size={centerSize * 0.46} strokeWidth={2.75} color={colors.text} />
+              ) : (
+                <X size={centerSize * 0.42} strokeWidth={2.25} color={colors.text} />
+              )}
             </Pressable>
             {roll && <RollResult key={roll.id} roll={roll} size={size * 0.42} onDismiss={() => setRoll(undefined)} />}
           </Pressable>
+          {rewindMode && game && (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.previewSlot,
+                center.y + size / 2 + 90 < window.height ? { top: size + 8 } : { bottom: size + 8 },
+              ]}>
+              <RewindPreview game={game} back={rewindBack} />
+            </View>
+          )}
         </Animated.View>
       </Pressable>
     </Modal>
@@ -434,6 +475,7 @@ const styles = StyleSheet.create({
   coinText: { position: 'absolute', bottom: '6%', fontWeight: '700', textAlign: 'center' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', cursor: 'auto' },
   anchor: { position: 'absolute' },
+  previewSlot: { position: 'absolute', left: -40, right: -40 },
   disc: { position: 'relative', overflow: 'hidden', borderWidth: StyleSheet.hairlineWidth, userSelect: 'none' },
   passThrough: { pointerEvents: 'none' },
   line: { position: 'absolute', left: '50%', top: 0, width: 1, height: '50%' },

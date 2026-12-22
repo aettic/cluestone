@@ -46,7 +46,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, PlayersDialog, ResetDialog, RewindDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, PlayersDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -564,6 +564,12 @@ function Tracker({
           disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
           paused={paused}
           fullScreen={fullScreen}
+          game={game}
+          onRewind={(turn) => {
+            setGame((current) => rewindTo(current, turn));
+            setDamageFor(undefined);
+            setMenuAt(undefined);
+          }}
           onChoose={choose}
           onClose={() => setMenuAt(undefined)}
         />
@@ -580,17 +586,6 @@ function Tracker({
           onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
           onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
           onNewGame={startNewGame}
-          onClose={close}
-        />
-      )}
-      {dialog === 'rewind' && (
-        <RewindDialog
-          game={game}
-          onRestore={(turn) => {
-            setGame((current) => rewindTo(current, turn));
-            setDamageFor(undefined);
-            close();
-          }}
           onClose={close}
         />
       )}

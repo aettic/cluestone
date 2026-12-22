@@ -14,6 +14,9 @@ import {
   pauseGame,
   previousTurn,
   resumeGame,
+  rewindLabels,
+  rewindMaxAngle,
+  rewindStep,
   rewindTo,
   rollDie,
   seatsIn,
@@ -278,5 +281,29 @@ describe('rollDie', () => {
     expect(rollDie(20, () => 0.999999)).toBe(20);
     expect(rollDie(6, () => 0.5)).toBe(4);
     expect(() => rollDie(1)).toThrow();
+  });
+});
+
+describe('Rewind clock', () => {
+  it('spreads fewer than 12 turns evenly with the current turn at 12', () => {
+    expect(rewindStep(4)).toBe(90);
+    expect(rewindLabels(4, 0).map((label) => [label.turn, label.angle])).toEqual([
+      [4, 0],
+      [3, 270],
+      [2, 180],
+      [1, 90],
+    ]);
+    expect(rewindMaxAngle(4)).toBe(270);
+  });
+
+  it('locks 12 or more turns to the hours and winds past a lap', () => {
+    expect(rewindStep(15)).toBe(30);
+    expect(rewindMaxAngle(15)).toBe(420);
+    // Turns 15 down to 4 fill the first lap; the second shows 3, 2 and 1 and keeps the rest.
+    expect(rewindLabels(15, 0).find((label) => label.angle === 0)?.turn).toBe(15);
+    const second = rewindLabels(15, 13);
+    expect(second.find((label) => label.angle === 0)?.turn).toBe(3);
+    expect(second.find((label) => label.turn === 1)?.angle).toBe(300);
+    expect(second.find((label) => label.angle === 270)?.turn).toBe(12);
   });
 });
