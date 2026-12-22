@@ -10,7 +10,11 @@
     "ios": {
       "bundleIdentifier": "com.aettic.cluestone",
       "icon": "./assets/expo.icon",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.aettic.cluestone",
