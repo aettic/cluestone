@@ -82,6 +82,9 @@ export function SeatSwipe({
   const axis = useSharedValue(0);
   const startedDrawer = useSharedValue(false);
   const openingDown = useSharedValue(0);
+  // The finger's last position (on screen), because the numbers the end of a swipe reports are not always where it was.
+  const lastX = useSharedValue(0);
+  const lastY = useSharedValue(0);
   const began = useSharedValue({ slide: false, open: false, edge: 0, direction: 0 });
 
   // The handlers change with every render of the screen; the gesture keeps these steady ones.
@@ -103,10 +106,14 @@ export function SeatSwipe({
       .onBegin(() => {
         axis.set(0);
         startedDrawer.set(false);
+        lastX.set(0);
+        lastY.set(0);
         began.set({ slide: slideOk.get(), open: openOk.get(), edge: edge.get(), direction: openDir.get() });
       })
       // eslint-disable-next-line react-hooks/refs -- the steady handlers only read the ref when called, not while rendering
       .onUpdate((event) => {
+        lastX.set(event.translationX);
+        lastY.set(event.translationY);
         if (axis.get() === 0) axis.set(Math.abs(event.translationX) >= Math.abs(event.translationY) ? 1 : 2);
         const mode = began.get();
         if (axis.get() === 1) {
@@ -123,38 +130,40 @@ export function SeatSwipe({
         }
       })
       // eslint-disable-next-line react-hooks/refs -- as above
-      .onEnd((event, success) => {
+      .onEnd((event) => {
+        const tx = lastX.get();
+        const ty = lastY.get();
         const mode = began.get();
         if (axis.get() === 1) {
           if (!mode.slide) return;
-          const across = Math.abs(event.translationX);
+          const across = Math.abs(tx);
           const far = swipeDistance;
           const fast = Math.abs(event.velocityX) > flickSpeed;
-          let counts = success && (across >= far || fast);
+          let counts = (across >= far || fast);
           // Closed: either way opens it. Open: only moving back toward where it was counts.
-          const local = turned ? -event.translationX : event.translationX;
+          const local = turned ? -tx : tx;
           if (mode.direction !== 0 && local * mode.direction > 0) counts = false;
-          if (counts) scheduleOnRN(swipe, 'horizontal', event.translationX < 0 ? -1 : 1);
+          if (counts) scheduleOnRN(swipe, 'horizontal', tx < 0 ? -1 : 1);
           else drag.set(withTiming(0, { duration: 200 }));
           return;
         }
         if (axis.get() !== 2 || (!mode.open && mode.edge === 0)) return;
-        const down = turned ? -event.translationY : event.translationY;
+        const down = turned ? -ty : ty;
         const length = Math.abs(down);
         const far = swipeDistance;
         const fast = Math.abs(event.velocityY) > flickSpeed;
         // Opening: the way it started. Closing: toward the edge it sits on.
         const rightWay = mode.open ? down * openingDown.get() > 0 : down * mode.edge > 0;
-        const counts = success && rightWay && (length >= far || fast);
+        const counts = rightWay && (length >= far || fast);
         if (counts) {
-          scheduleOnRN(swipe, 'vertical', event.translationY < 0 ? -1 : 1);
+          scheduleOnRN(swipe, 'vertical', ty < 0 ? -1 : 1);
         } else {
           dragY.set(withTiming(0, { duration: 200 }, (finished) => {
             if (finished) scheduleOnRN(drawerCancel);
           }));
         }
       });
-  }, [enabled, closing, turned, axis, startedDrawer, openingDown, began, slideOk, openOk, edge, openDir, drag, dragY, swipe, drawerStart, drawerCancel]);
+  }, [enabled, closing, turned, axis, startedDrawer, openingDown, lastX, lastY, began, slideOk, openOk, edge, openDir, drag, dragY, swipe, drawerStart, drawerCancel]);
   const shared = useMemo(() => ({ drag, width, dragY, height }), [drag, width, dragY, height]);
   return (
     <SeatDragContext.Provider value={shared}>
