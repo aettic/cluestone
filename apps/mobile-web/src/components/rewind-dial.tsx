@@ -1,7 +1,6 @@
 import { type TrackerGame, rewindLabels, rewindMaxAngle, rewindStep, snapshotAt } from '@cluestone/domain';
-import { useEffect, useRef } from 'react';
-import { type GestureResponderEvent, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, type GestureResponderEvent, StyleSheet, Text, type TextStyle, View } from 'react-native';
 
 import { useLifeFont } from '@/components/life-font';
 import type { Point } from '@/components/turn-button';
@@ -20,14 +19,12 @@ function angleDelta(to: number, from: number) {
  */
 export function RewindDial({
   size,
-  innerRadius,
   origin,
   game,
   back,
   onChange,
 }: {
   size: number;
-  innerRadius: number;
   /** The disc's center in window coordinates. */
   origin: { current: Point };
   game: TrackerGame;
@@ -43,12 +40,12 @@ export function RewindDial({
   const labelRadius = size * 0.39;
   const handRadius = size * 0.32;
   const fontSize = Math.max(14, Math.min(26, size * 0.05)) * (labels.length > 8 ? 1 : 1.15);
-  const handAngle = (((360 - back * step) % 360) * Math.PI) / 180;
-  const at = (angle: number, radius: number) => ({
-    x: center + radius * Math.sin(angle),
-    y: center - radius * Math.cos(angle),
-  });
-  const tip = at(handAngle, handRadius);
+  const box = fontSize * 3.2;
+  // The hand's angle in degrees counter-clockwise from Now. It follows the finger freely and
+  // settles on a turn when let go.
+  const [angle] = useState(() => new Animated.Value(back * step));
+  const snapTo = (target: number) =>
+    Animated.spring(angle, { toValue: target * step, useNativeDriver: false, speed: 18, bounciness: 5 }).start();
 
   const drag = useRef({ last: 0, total: 0, startX: 0, startY: 0, moved: false });
   const live = useRef({ back, labels, step, turns });
@@ -70,6 +67,7 @@ export function RewindDial({
       onMoveShouldSetResponder={() => true}
       onResponderTerminationRequest={() => false}
       onResponderGrant={(event) => {
+        angle.stopAnimation();
         drag.current = {
           last: pointerAngle(event),
           total: live.current.back * live.current.step,
@@ -86,57 +84,99 @@ export function RewindDial({
         const now = pointerAngle(event);
         state.total = Math.min(rewindMaxAngle(live.current.turns), Math.max(0, state.total + angleDelta(now, state.last)));
         state.last = now;
+        angle.setValue(state.total);
         const next = Math.round(state.total / live.current.step);
         if (next !== live.current.back) onChange(next);
       }}
       onResponderRelease={(event) => {
-        if (drag.current.moved) return;
+        if (drag.current.moved) return snapTo(live.current.back);
         // A tap jumps to the number closest to it.
-        const angle = ((-pointerAngle(event) % 360) + 360) % 360;
+        const tapped = ((-pointerAngle(event) % 360) + 360) % 360;
         let best = live.current.labels[0];
         for (const label of live.current.labels) {
-          if (Math.abs(angleDelta(label.angle, angle)) < Math.abs(angleDelta(best!.angle, angle))) best = label;
+          if (Math.abs(angleDelta(label.angle, tapped)) < Math.abs(angleDelta(best!.angle, tapped))) best = label;
         }
-        if (best) onChange(best.back);
+        if (!best) return;
+        onChange(best.back);
+        snapTo(best.back);
       }}>
-      <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
-        <Circle cx={center} cy={center} r={labelRadius + fontSize * 1.2} fill="none" stroke={colors.border} strokeWidth={1} />
-        <Line x1={center} y1={center} x2={tip.x} y2={tip.y} stroke={colors.text} strokeWidth={3} strokeLinecap="round" />
-        <Circle cx={center} cy={center} r={innerRadius} fill={colors.background} />
-        {labels.map((label) => {
-          const place = at((label.angle * Math.PI) / 180, labelRadius);
-          const selected = label.back === back;
-          return (
-            <Circle
-              key={`dot-${label.back}`}
-              cx={place.x}
-              cy={place.y}
-              r={fontSize * 0.95}
-              fill={selected ? colors.text : colors.surface}
-              stroke={colors.border}
-              strokeWidth={1}
-            />
-          );
-        })}
-        {labels.map((label) => {
-          const place = at((label.angle * Math.PI) / 180, labelRadius);
-          const selected = label.back === back;
-          return (
-            <SvgText
-              key={`n-${label.back}`}
-              x={place.x}
-              y={place.y + fontSize * 0.35}
-              fontSize={fontSize}
-              fontFamily={lifeFont?.fontFamily}
-              fontWeight={lifeFont ? 'normal' : 'bold'}
-              textAnchor="middle"
-              fill={selected ? colors.background : colors.text}>
-              {label.turn}
-            </SvgText>
-          );
-        })}
-      </Svg>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          { transform: [{ rotate: angle.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '-360deg'] }) }] },
+        ]}>
+        <View
+          style={{
+            position: 'absolute',
+            left: center - 1.5,
+            top: center - handRadius,
+            width: 3,
+            height: handRadius,
+            borderRadius: 1.5,
+            backgroundColor: colors.text,
+          }}
+        />
+      </Animated.View>
+      {labels.map((label, position) => {
+        const radians = (label.angle * Math.PI) / 180;
+        return (
+          <DialNumber
+            key={position}
+            turn={label.turn}
+            selected={label.back === back}
+            fontSize={fontSize}
+            box={box}
+            left={center + labelRadius * Math.sin(radians) - box / 2}
+            top={center - labelRadius * Math.cos(radians) - box / 2}
+            font={lifeFont}
+          />
+        );
+      })}
     </View>
+  );
+}
+
+/** A turn number on the clock. The one the hand is on grows, smoothly. */
+function DialNumber({
+  turn,
+  selected,
+  fontSize,
+  box,
+  left,
+  top,
+  font,
+}: {
+  turn: number;
+  selected: boolean;
+  fontSize: number;
+  box: number;
+  left: number;
+  top: number;
+  font?: TextStyle;
+}) {
+  const colors = usePalette();
+  const [grow] = useState(() => new Animated.Value(selected ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(grow, { toValue: selected ? 1 : 0, duration: 160, useNativeDriver: false }).start();
+  }, [grow, selected]);
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={{
+        position: 'absolute',
+        left,
+        top,
+        width: box,
+        height: box,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ scale: grow.interpolate({ inputRange: [0, 1], outputRange: [1, 1.7] }) }],
+      }}>
+      <Text style={[font, { fontSize, fontWeight: font ? 'normal' : '700', color: selected ? colors.text : colors.textMuted }]}>
+        {turn}
+      </Text>
+    </Animated.View>
   );
 }
 

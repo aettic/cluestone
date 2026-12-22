@@ -189,7 +189,7 @@ export function GameMenu({
               { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
             {rewindMode && game ? (
-              <RewindDial size={size} innerRadius={centerSize / 2} origin={origin} game={game} back={rewindBack} onChange={setRewindBack} />
+              <RewindDial size={size} origin={origin} game={game} back={rewindBack} onChange={setRewindBack} />
             ) : (
               <>
             {options.map((option, index) => (
