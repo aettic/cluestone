@@ -13,10 +13,9 @@ function angleDelta(to: number, from: number) {
   return ((((to - from) % 360) + 540) % 360) - 180;
 }
 
-const nowColor = '#2ea043';
-const firstColor = '#e5484d';
-/** How far each end glow reaches, in degrees. Rewind needs 2 turns or more, so the ends are at least 180° apart and these never meet. */
-const glowSpan = 45;
+const firstColor = '#ff6a2b';
+/** How far each end glow reaches, in degrees. Rewind needs 2 turns or more, so the ends are at least 180° apart and two glows of up to 90° never meet. */
+const glowSpan = 75;
 
 /**
  * Glows on the rim that build up toward the two ends of the clock: green into Now and red into turn 1.
@@ -41,7 +40,7 @@ function EndGlow({ size, from, toward, span, color }: { size: number; from: numb
           <Path
             key={index}
             fill={color}
-            fillOpacity={0.6 * (1 - (index + 0.5) / pieces) ** 1.6}
+            fillOpacity={0.7 * (1 - (index + 0.5) / pieces) ** 2.6}
             d={`M ${point(a, inner)} L ${point(a, center)} A ${center} ${center} 0 0 ${sweep} ${point(b, center)} L ${point(b, inner)} A ${inner} ${inner} 0 0 ${1 - sweep} ${point(a, inner)} Z`}
           />
         );
@@ -138,7 +137,7 @@ export function RewindDial({
         onChange(best.back);
         snapTo(best.back);
       }}>
-      <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={nowColor} />
+      <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={colors.tint} />
       <EndGlow
         size={size}
         from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
