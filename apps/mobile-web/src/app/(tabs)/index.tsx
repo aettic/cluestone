@@ -3,14 +3,14 @@ import { useFonts } from 'expo-font';
 import { type Href, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { HeartPulse, Layers, Plus, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
 
 import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
 import { useToolbarActions } from '@/components/toolbar-actions';
-import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
+import { isIPhoneDuo, isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -35,6 +35,9 @@ export default function HomeScreen() {
   const router = useRouter();
   const colors = usePalette();
   const small = useSmallScreen();
+  const { width, height } = useWindowDimensions();
+  // iPhone Duo held sideways: the four buttons share one row instead of wrapping Settings onto a second.
+  const oneRow = isIPhoneDuo && width > height;
   const dark = useColorScheme() !== 'light';
   const [fontsLoaded] = useFonts({ GalataSans: require('../../../assets/fonts/GalataSans.ttf') });
   const { data } = useQuery(async () => {
@@ -75,7 +78,7 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <View accessibilityRole="menu" style={styles.nav}>
+      <View accessibilityRole="menu" style={[styles.nav, oneRow && styles.navOneRow]}>
         {destinations.map(({ label, Icon, href }) => (
           <Pressable
             key={label}
@@ -84,6 +87,7 @@ export default function HomeScreen() {
             onPress={() => router.navigate(href)}
             style={({ pressed }) => [
               styles.navButton,
+              oneRow && styles.navButtonOneRow,
               { backgroundColor: colors.surface, borderColor: colors.border },
               pressed && styles.pressed,
             ]}>
@@ -117,6 +121,8 @@ const styles = StyleSheet.create({
   brand: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
   wordmark: { fontSize: 62, lineHeight: 72, textAlign: 'center' },
   nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: spacing.md },
+  navOneRow: { flexWrap: 'nowrap' },
+  navButtonOneRow: { flexBasis: 0, minWidth: 0 },
   navButton: {
     flexGrow: 1,
     flexBasis: 140,
