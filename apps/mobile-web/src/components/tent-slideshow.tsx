@@ -26,13 +26,17 @@ export function TentSlideshow() {
   const { tentArtSlideshow } = useAppSettings();
   const tent = useTentPose(tentArtSlideshow);
   const [dismissed, setDismissed] = useState(false);
+  // Stays on screen after the pose ends or a tap, just long enough to fade back to the app.
+  const [shown, setShown] = useState(false);
   // Leaving tent pose brings the slideshow back for the next time.
   if (!tent && dismissed) setDismissed(false);
-  if (!tentArtSlideshow || !tent || dismissed) return null;
-  return <Slides onDismiss={() => setDismissed(true)} />;
+  const active = tentArtSlideshow && tent && !dismissed;
+  if (active && !shown) setShown(true);
+  if (!shown) return null;
+  return <Slides leaving={!active} onDismiss={() => setDismissed(true)} onGone={() => setShown(false)} />;
 }
 
-function Slides({ onDismiss }: { onDismiss: () => void }) {
+function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: () => void; onGone: () => void }) {
   useKeepAwake();
   const insets = useSafeAreaInsets();
   const { hideUniversesBeyond } = useAppSettings();
@@ -52,6 +56,24 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
       Animated.timing(entrance, { toValue: 1, duration: fadeMs, easing: ease, useNativeDriver: true }),
     ]).start();
   }, [blackIn, entrance]);
+  // The latest onGone, without restarting the fade when the parent renders again.
+  const goneRef = useRef(onGone);
+  useEffect(() => {
+    goneRef.current = onGone;
+  });
+  // On leaving, the art fades out, then the black, back to the app.
+  useEffect(() => {
+    if (!leaving) return;
+    entrance.stopAnimation();
+    blackIn.stopAnimation();
+    const ease = Easing.inOut(Easing.ease);
+    Animated.sequence([
+      Animated.timing(entrance, { toValue: 0, duration: fadeMs, easing: ease, useNativeDriver: true }),
+      Animated.timing(blackIn, { toValue: 0, duration: fadeMs, easing: ease, useNativeDriver: true }),
+    ]).start(({ finished }) => {
+      if (finished) goneRef.current();
+    });
+  }, [leaving, entrance, blackIn]);
 
   const next = useCallback(async (): Promise<PrintedCard | undefined> => {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -70,6 +92,7 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
   }, [hideUniversesBeyond]);
 
   useEffect(() => {
+    if (leaving) return;
     let cancelled = false;
     let timer: unknown;
     const step = async () => {
@@ -97,11 +120,11 @@ function Slides({ onDismiss }: { onDismiss: () => void }) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [next, fade]);
+  }, [next, fade, leaving]);
 
   const shown = slides[front];
   return (
-    <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={onDismiss}>
+    <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={leaving ? undefined : onDismiss} pointerEvents={leaving ? 'none' : 'auto'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: blackIn }]} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: entrance }]}>
       <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
