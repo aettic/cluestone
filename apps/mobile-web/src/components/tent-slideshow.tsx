@@ -2,9 +2,11 @@ import { useKeepAwake } from 'expo-keep-awake';
 import { Image } from 'expo-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { PrintedCard } from '@cluestone/domain';
+import { artistNib } from '@/components/card-symbol-data';
 import { useAppSettings } from '@/components/app-settings';
 import { useTentPose } from '@/components/tent-pose';
 import { scryfall } from '@/data/scryfall';
@@ -126,14 +128,17 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
   const caption = (card: PrintedCard | undefined) =>
     card ? (
       <View style={styles.label} pointerEvents="none">
-        <View style={{ paddingLeft: Math.max(insets.left, 16) + 30, paddingBottom: Math.max(insets.bottom, 12) - 10 }}>
+        <View style={{ paddingLeft: insets.left + CAPTION_INSET, paddingBottom: CAPTION_INSET }}>
           <Text style={styles.name} numberOfLines={1}>
             {card.name}
           </Text>
           {card.artist ? (
-            <Text style={styles.artist} numberOfLines={1}>
-              {'\u2712\uFE0E'} {card.artist}
-            </Text>
+            <View style={styles.artistRow}>
+              <SvgXml xml={artistNib} width={16} height={16} color="#fff" />
+              <Text style={styles.artist} numberOfLines={1}>
+                {card.artist}
+              </Text>
+            </View>
           ) : null}
         </View>
       </View>
@@ -155,6 +160,9 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
   );
 }
 
+// Same gap from the left edge and from the bottom.
+const CAPTION_INSET = 16;
+
 const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 12 };
 
 const styles = StyleSheet.create({
@@ -162,5 +170,6 @@ const styles = StyleSheet.create({
   black: { backgroundColor: '#000' },
   label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16 },
   name: { color: '#fff', fontSize: 18, fontWeight: '600', ...shadow },
-  artist: { color: '#fff', fontSize: 13, marginTop: 2, ...shadow },
+  artistRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
+  artist: { color: '#fff', fontSize: 13, flexShrink: 1, ...shadow },
 });
