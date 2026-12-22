@@ -130,6 +130,7 @@ export function RewindDial({
             left={center + labelRadius * Math.sin(radians) - box / 2}
             top={center - labelRadius * Math.cos(radians) - box / 2}
             font={lifeFont}
+            delay={position * 40}
           />
         );
       })}
@@ -146,6 +147,7 @@ function DialNumber({
   left,
   top,
   font,
+  delay,
 }: {
   turn: number;
   selected: boolean;
@@ -154,21 +156,23 @@ function DialNumber({
   left: number;
   top: number;
   font?: TextStyle;
+  /** Wait this long before popping in, so a change ripples around the clock. */
+  delay: number;
 }) {
   const colors = usePalette();
   const [grow] = useState(() => new Animated.Value(selected ? 1 : 0));
   useEffect(() => {
     Animated.timing(grow, { toValue: selected ? 1 : 0, duration: 160, useNativeDriver: false }).start();
   }, [grow, selected]);
-  // When the hand crosses 12 and the numbers change, each new number pops in.
+  // When the hand crosses 12 and the numbers change, the new numbers pop in one after another, going round from 12 the way the hand winds.
   const [swap] = useState(() => new Animated.Value(1));
   const shown = useRef(turn);
   useEffect(() => {
     if (shown.current === turn) return;
     shown.current = turn;
     swap.setValue(0);
-    Animated.timing(swap, { toValue: 1, duration: 320, useNativeDriver: false }).start();
-  }, [swap, turn]);
+    Animated.timing(swap, { toValue: 1, duration: 260, delay, useNativeDriver: false }).start();
+  }, [swap, turn, delay]);
   return (
     <Animated.View
       pointerEvents="none"
