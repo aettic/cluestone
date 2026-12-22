@@ -42,7 +42,7 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
   const { hideUniversesBeyond } = useAppSettings();
   // Two layers: the one on top fades in over the other, then they trade places.
   const [slides, setSlides] = useState<[PrintedCard | undefined, PrintedCard | undefined]>([undefined, undefined]);
-  const [front, setFront] = useState(0);
+  const [, setFront] = useState(0);
   const [fade] = useState(() => new Animated.Value(0)); // opacity of layer 1
   const frontRef = useRef(0);
   const first = useRef(true);
@@ -122,41 +122,45 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
     };
   }, [next, fade, leaving]);
 
-  const shown = slides[front];
+  // Each layer carries its own caption, so the text cross-fades together with its art.
+  const caption = (card: PrintedCard | undefined) =>
+    card ? (
+      <View style={styles.label} pointerEvents="none">
+        <View style={{ paddingLeft: Math.max(insets.left, 16) + 30, paddingBottom: Math.max(insets.bottom, 12) - 10 }}>
+          <Text style={styles.name} numberOfLines={1}>
+            {card.name}
+          </Text>
+          {card.artist ? (
+            <Text style={styles.artist} numberOfLines={1}>
+              {'\u2712\uFE0E'} {card.artist}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+    ) : null;
   return (
     <Pressable accessibilityLabel="Card art slideshow. Tap to go back to the app." style={styles.root} onPress={leaving ? undefined : onDismiss} pointerEvents={leaving ? 'none' : 'auto'}>
       <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: blackIn }]} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: entrance }]}>
-      <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-        <Image source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
-      </Animated.View>
-      {shown && (
-        <View style={styles.label} pointerEvents="none">
-          <View style={{ paddingLeft: Math.max(insets.left, 16) + 30, paddingBottom: Math.max(insets.bottom, 12) - 10 }}>
-            <Text style={styles.name} numberOfLines={1}>
-              {shown.name}
-            </Text>
-            {shown.artist ? (
-              <Text style={styles.artist} numberOfLines={1}>
-                {'\u2712\uFE0E'} {shown.artist}
-              </Text>
-            ) : null}
-          </View>
+        <View style={StyleSheet.absoluteFill}>
+          <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+          {caption(slides[0])}
         </View>
-      )}
+        <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
+          <Image source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+          {caption(slides[1])}
+        </Animated.View>
       </Animated.View>
     </Pressable>
   );
 }
 
-const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 10 };
+const shadow = { textShadowColor: '#000', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 12 };
 
 const styles = StyleSheet.create({
   root: { ...(StyleSheet.absoluteFill as object), zIndex: 1000 },
   black: { backgroundColor: '#000' },
-  // The label's own shadow follows the text's shape and adds a wide dark halo under the text's tight one.
-  label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16, shadowColor: '#000', shadowOpacity: 1, shadowRadius: 16, shadowOffset: { width: 0, height: 0 } },
+  label: { position: 'absolute', left: 0, bottom: 0, maxWidth: '80%', paddingRight: 16 },
   name: { color: '#fff', fontSize: 18, fontWeight: '600', ...shadow },
   artist: { color: '#fff', fontSize: 13, marginTop: 2, ...shadow },
 });
