@@ -88,12 +88,24 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
       )}
       {data?.friends.map((friend) => (
         <View key={friend.id} style={styles.friend}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${friend.display_name}. Rename or remove`}
-            onPress={() => setEditing({ kind: 'rename', friend })}>
-            <Text style={[styles.friendName, { color: colors.textMuted }]}>{friend.display_name}</Text>
-          </Pressable>
+          <View style={styles.friendHeader}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Rename ${friend.display_name}`}
+              onPress={() => setEditing({ kind: 'rename', friend })}>
+              <Text style={[styles.friendName, { color: colors.text }]}>{friend.display_name}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${friend.display_name}`}
+              hitSlop={8}
+              onPress={() =>
+                void friendUsage(db, friend.id).then((usage) => setEditing({ kind: 'remove', friend, ...usage }))
+              }
+              style={({ pressed }) => pressed && styles.pressed}>
+              <Trash size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
           <View style={styles.grid} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
             {data.decks
               .filter((deck) => deck.guest_profile_id === friend.id)
@@ -552,7 +564,8 @@ const styles = StyleSheet.create({
   list: { gap: spacing.md },
   hidden: { display: 'none' },
   friend: { gap: spacing.sm },
-  friendName: { fontSize: 14, fontWeight: '700' },
+  friendHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  friendName: { fontSize: 22, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: tileGap },
   tile: { height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   art: { height: 110, alignItems: 'center', justifyContent: 'center' },
