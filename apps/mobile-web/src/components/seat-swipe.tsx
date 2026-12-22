@@ -128,8 +128,8 @@ export function SeatSwipe({
         if (axis.get() === 1) {
           if (!mode.slide) return;
           const across = Math.abs(event.translationX);
-          const far = Math.max(swipeDistance, width.get() * 0.25);
-          const fast = Math.abs(event.velocityX) > flickSpeed && across >= 12;
+          const far = swipeDistance;
+          const fast = Math.abs(event.velocityX) > flickSpeed;
           let counts = success && (across >= far || fast);
           // Closed: either way opens it. Open: only moving back toward where it was counts.
           const local = turned ? -event.translationX : event.translationX;
@@ -141,8 +141,8 @@ export function SeatSwipe({
         if (axis.get() !== 2 || (!mode.open && mode.edge === 0)) return;
         const down = turned ? -event.translationY : event.translationY;
         const length = Math.abs(down);
-        const far = Math.max(swipeDistance, (height.get() || 160) * 0.25);
-        const fast = Math.abs(turned ? -event.velocityY : event.velocityY) > flickSpeed && length >= 12;
+        const far = swipeDistance;
+        const fast = Math.abs(event.velocityY) > flickSpeed;
         // Opening: the way it started. Closing: toward the edge it sits on.
         const rightWay = mode.open ? down * openingDown.get() > 0 : down * mode.edge > 0;
         const counts = success && rightWay && (length >= far || fast);
@@ -154,7 +154,7 @@ export function SeatSwipe({
           }));
         }
       });
-  }, [enabled, closing, turned, axis, startedDrawer, openingDown, began, slideOk, openOk, edge, openDir, drag, dragY, width, height, swipe, drawerStart, drawerCancel]);
+  }, [enabled, closing, turned, axis, startedDrawer, openingDown, began, slideOk, openOk, edge, openDir, drag, dragY, swipe, drawerStart, drawerCancel]);
   const shared = useMemo(() => ({ drag, width, dragY, height }), [drag, width, dragY, height]);
   return (
     <SeatDragContext.Provider value={shared}>
