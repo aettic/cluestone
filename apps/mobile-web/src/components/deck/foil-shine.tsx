@@ -6,10 +6,12 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   makeMutable,
+  useSharedValue,
   withRepeat,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { foilTiltAvailable, subscribeFoilTilt } from '@/components/deck/foil-tilt';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 // The shimmer is a gradient wider than the card that slides across it. On web it
@@ -55,23 +57,40 @@ const stops: Record<Exclude<Finish, 'nonfoil'>, { at: number; color: string; opa
 // It starts the first time a foil card mounts.
 const clock = makeMutable(0);
 const clockState = { started: false };
-function useShineClock(): SharedValue<number> {
+function useIdleClock(active: boolean): SharedValue<number> {
   useEffect(() => {
-    if (clockState.started) return;
+    if (!active || clockState.started) return;
     clockState.started = true;
     clock.value = withRepeat(withTiming(1, { duration: 12000, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, []);
+  }, [active]);
   return clock;
 }
 
 /** The native shimmer: a 3x-wide gradient, tilted 145 degrees like the CSS one, slid from -2w to 0. */
 function NativeShine({ finish, radius }: { finish: Exclude<Finish, 'nonfoil'>; radius: number }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
-  const progress = useShineClock();
   const reduced = useReducedMotion();
+  // With a motion sensor the sheen follows the tilt of the device (and the sensor runs only while this card
+  // is mounted); without one it drifts on the shared idle clock.
+  const [tiltMode, setTiltMode] = useState<boolean | undefined>(undefined);
+  const tilt = useSharedValue(0);
+  useEffect(() => {
+    let cancelled = false;
+    foilTiltAvailable().then((ok) => !cancelled && setTiltMode(ok));
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!tiltMode || reduced) return;
+    return subscribeFoilTilt((value) => {
+      tilt.value = value;
+    });
+  }, [tiltMode, reduced, tilt]);
+  const idle = useIdleClock(tiltMode === false && !reduced);
   const { width, height } = size;
   const slide = useAnimatedStyle(() => ({
-    transform: [{ translateX: -2 * width * (reduced ? 0.5 : progress.value) }],
+    transform: [{ translateX: -2 * width * (reduced || tiltMode === undefined ? 0.5 : tiltMode ? 0.5 + tilt.value * 0.5 : idle.value) }],
   }));
   // CSS gradient geometry: line length |W sin a| + |H cos a| through the box centre.
   const w3 = width * 3;
