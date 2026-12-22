@@ -5,6 +5,7 @@ import {
   createOpponentDeck,
   deleteFriend,
   deleteOpponentDeck,
+  friendUsage,
   ensureSelfProfile,
   listFriends,
   listOpponentDecks,
@@ -62,5 +63,24 @@ describe('players', () => {
     await deleteFriend(db, sam.id);
     expect((await listFriends(db)).map((friend) => friend.display_name)).toEqual(['alex']);
     expect(await listOpponentDecks(db)).toEqual([]);
+  });
+
+  it('hides a friend who played in saved games instead of deleting them', async () => {
+    const self = await ensureSelfProfile(db, ids.newId);
+    const sam = await createFriend(db, 'Sam', ids);
+    const deckId = await createOpponentDeck(db, sam.id, { name: 'Elves', commander: null, bracketLevel: null }, ids);
+    await db.runAsync("INSERT INTO game (id, played_on, created_at, updated_at) VALUES ('g1', '2026-12-13', 'x', 'x')", []);
+    await db.runAsync("INSERT INTO game_seat (id, game_id, seat, profile_id, color) VALUES ('s1', 'g1', 0, ?, 'red')", [self.id]);
+    await db.runAsync("INSERT INTO game_seat (id, game_id, seat, profile_id, opponent_deck_id, color) VALUES ('s2', 'g1', 1, ?, ?, 'blue')", [sam.id, deckId]);
+    expect(await friendUsage(db, sam.id)).toEqual({ games: 1, decks: 1 });
+
+    await deleteFriend(db, sam.id);
+    expect(await listFriends(db)).toEqual([]);
+    expect(await listOpponentDecks(db)).toEqual([]);
+    // The game keeps the friend's name through their (hidden) profile and loses only the deck link.
+    expect(await db.getFirstAsync('SELECT p.display_name, s.opponent_deck_id FROM game_seat s JOIN profile p ON p.id = s.profile_id WHERE s.id = ?', ['s2'])).toMatchObject({
+      display_name: 'Sam',
+      opponent_deck_id: null,
+    });
   });
 });

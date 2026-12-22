@@ -475,6 +475,15 @@ ${rebuild(
 ALTER TABLE opponent_deck ADD COLUMN partner_commander TEXT;
 `,
   },
+  {
+    version: 10,
+    name: 'Removed friends',
+    // A friend who played in saved games can't be deleted without breaking the game history, so
+    // removing them just hides them from the friends list and pickers; their name stays on the games.
+    sql: `
+ALTER TABLE profile ADD COLUMN removed_at TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

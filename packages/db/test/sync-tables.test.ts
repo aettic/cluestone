@@ -139,7 +139,7 @@ describe('storing rows that came down from the account', () => {
     await migrate(db);
     const spec = syncTables.find((candidate) => candidate.name === 'profile')!;
     const { sql } = putStatement(spec);
-    await db.runAsync(sql, [profile, profile, 'account', 'account', 'Taylor', null, at, at]);
+    await db.runAsync(sql, [profile, profile, 'account', 'account', 'Taylor', null, null, at, at]);
     expect((await db.getFirstAsync<{ kind: string }>('SELECT kind FROM profile WHERE id = ?', [profile]))?.kind).toBe('self');
   });
 });

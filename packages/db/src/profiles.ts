@@ -19,6 +19,7 @@ export async function ensureSelfProfile(
     kind: 'self',
     display_name: 'You',
     profile_icon: null,
+    removed_at: null,
     created_at: timestamp,
     updated_at: timestamp,
   };

@@ -30,7 +30,7 @@ export async function renameProfile(db: SqlDatabase, id: string, name: string, n
 
 /** Your friends, by name. */
 export function listFriends(db: SqlDatabase): Promise<ProfileRow[]> {
-  return db.getAllAsync<ProfileRow>("SELECT * FROM profile WHERE kind = 'guest' ORDER BY display_name COLLATE NOCASE", []);
+  return db.getAllAsync<ProfileRow>("SELECT * FROM profile WHERE kind = 'guest' AND removed_at IS NULL ORDER BY display_name COLLATE NOCASE", []);
 }
 
 export async function createFriend(db: SqlDatabase, name: string, ids: Ids): Promise<ProfileRow> {
@@ -41,6 +41,7 @@ export async function createFriend(db: SqlDatabase, name: string, ids: Ids): Pro
     kind: 'guest',
     display_name: cleanName(name, playerNameLimit, 'player'),
     profile_icon: null,
+    removed_at: null,
     created_at: timestamp,
     updated_at: timestamp,
   };
@@ -51,17 +52,29 @@ export async function createFriend(db: SqlDatabase, name: string, ids: Ids): Pro
   return profile;
 }
 
-/** Removes a friend and their decks. A friend with saved games stays, so the game history keeps its players. */
-export async function deleteFriend(db: SqlDatabase, id: string) {
-  const played = await db.getFirstAsync<{ games: number }>('SELECT count(*) AS games FROM game_seat WHERE profile_id = ?', [id]);
-  if (played && played.games > 0) throw new Error('This friend played in saved games, so they stay for the game history.');
+/** How many saved games a friend played in, and how many decks they have, for the confirmation. */
+export async function friendUsage(db: SqlDatabase, id: string): Promise<{ games: number; decks: number }> {
+  const games = await db.getFirstAsync<{ n: number }>('SELECT count(DISTINCT game_id) AS n FROM game_seat WHERE profile_id = ?', [id]);
+  const decks = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM opponent_deck WHERE guest_profile_id = ?', [id]);
+  return { games: games?.n ?? 0, decks: decks?.n ?? 0 };
+}
+
+/**
+ * Removes a friend and their decks. A friend who played in saved games is only hidden (their name stays
+ * on those games, which keep their record); one who never played is deleted outright.
+ */
+export async function deleteFriend(db: SqlDatabase, id: string, now: () => Date = () => new Date()) {
+  const { games } = await friendUsage(db, id);
   await db.transaction(async (tx) => {
     await tx.runAsync(
       'UPDATE game_seat SET opponent_deck_id = NULL WHERE opponent_deck_id IN (SELECT id FROM opponent_deck WHERE guest_profile_id = ?)',
       [id],
     );
     await tx.runAsync('DELETE FROM opponent_deck WHERE guest_profile_id = ?', [id]);
-    await tx.runAsync("DELETE FROM profile WHERE id = ? AND kind = 'guest'", [id]);
+    if (games > 0) {
+      const timestamp = now().toISOString();
+      await tx.runAsync("UPDATE profile SET removed_at = ?, updated_at = ? WHERE id = ? AND kind = 'guest'", [timestamp, timestamp, id]);
+    } else await tx.runAsync("DELETE FROM profile WHERE id = ? AND kind = 'guest'", [id]);
   });
 }
 
