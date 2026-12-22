@@ -2,7 +2,7 @@ import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@c
 import Constants from 'expo-constants';
 import { useDatabase , readSelfProfile } from '@/data/database';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
@@ -13,6 +13,10 @@ import { ErrorDetails, errorText } from '@/components/error-details';
 import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
+import { isIPhoneDuo } from '@/components/use-small-screen';
+import { useHinge } from '../../../modules/duo-hinge';
+import { tentMinAngle } from '@/components/tent-pose';
+import { useProppedUp } from '@/components/propped-up';
 import { usePalette } from '@/theme/use-palette';
 
 export default function SettingsScreen() {
@@ -20,8 +24,11 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond } = useAppSettings();
+  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow } = useAppSettings();
   const colors = usePalette();
+  const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
+  const motion = useProppedUp(isIPhoneDuo && tentArtSlideshow);
+  const window = useWindowDimensions();
   const [renaming, setRenaming] = useState(false);
   const [loaded, setLoaded] = useState(0);
 
@@ -87,6 +94,35 @@ export default function SettingsScreen() {
           />
         </View>
       </Card>
+      {isIPhoneDuo && (
+        <Card>
+          <View style={styles.row}>
+            <View style={styles.rowText}>
+              <Body>Card art in tent pose</Body>
+              <Body muted>
+                Stand your iPhone Duo like a tent and the outer screen shows a slideshow of random card art from Scryfall, with the card’s
+                name and artist. Tap it to go back to the app. On by default.
+              </Body>
+            </View>
+            <Switch
+              accessibilityLabel="Card art in tent pose"
+              value={tentArtSlideshow}
+              onValueChange={setTentArtSlideshow}
+              trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+              thumbColor="#fff"
+              {...{ activeThumbColor: '#fff' }}
+            />
+          </View>
+          {tentArtSlideshow && (
+            <Body muted>
+              Hinge reading: {hinge.status}, {Math.round((hinge.angle * 180) / Math.PI)}°. Window {Math.round(window.width)}×
+              {Math.round(window.height)}. Tent pose needs “closed” over {Math.round((tentMinAngle * 180) / Math.PI)}° and a wider-than-tall window,
+              standing up and still (now: {motion.available ? `${Math.round(motion.upright * 100)}% upright, ${motion.still ? 'still' : 'moving'}, ${motion.propped ? 'propped' : 'not propped'}` : 'no motion sensor'}).
+              {hinge.status === 'unknown' ? ' “unknown” means this build has no hinge support: rebuild the dev client with Xcode 27.1 or later.' : ''}
+            </Body>
+          )}
+        </Card>
+      )}
       <Card>
         <Body>Card statuses</Body>
         <CustomStatusSettings />
