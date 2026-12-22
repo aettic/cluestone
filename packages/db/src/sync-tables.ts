@@ -27,7 +27,7 @@ export const syncTables: readonly SyncTable[] = [
   { name: 'deck_entry', columns: ['id', 'revision_id', 'printing_id', 'quantity', 'finish', 'section', 'commander'] },
   { name: 'deck_maybeboard_category', columns: ['id', 'deck_id', 'name', 'position'] },
   { name: 'deck_card_annotation', columns: ['id', 'deck_id', 'oracle_id', 'statuses', 'added_roles', 'removed_roles', 'note', 'maybeboard_category_id'] },
-  { name: 'opponent_deck', columns: ['id', 'guest_profile_id', 'name', 'commander', 'bracket_level', 'artwork', 'linked_deck_id', 'created_at', 'updated_at'] },
+  { name: 'opponent_deck', columns: ['id', 'guest_profile_id', 'name', 'commander', 'partner_commander', 'bracket_level', 'artwork', 'linked_deck_id', 'created_at', 'updated_at'] },
   {
     name: 'game',
     columns: ['id', 'played_on', 'started_at', 'ended_at', 'status', 'winner_seat', 'starting_life', 'sync_commander_damage', 'starting_seat', 'seat_count', 'created_at', 'updated_at'],

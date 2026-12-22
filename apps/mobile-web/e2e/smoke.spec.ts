@@ -38,7 +38,7 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await expect(menu).toBeVisible();
   // Holding did not pass the turn.
   await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
-  for (const label of ['Random', 'Settings', 'Players', 'Extra turn', 'Rewind', 'Reset', 'End game']) {
+  for (const label of ['Random', 'Settings', 'Extra turn', 'Rewind', 'Reset', 'End game']) {
     await expect(menu.getByRole('button', { name: label, exact: true })).toBeVisible();
   }
   await menu.getByRole('button', { name: 'Extra turn' }).click();
@@ -127,21 +127,6 @@ test('commander damage syncs with life and splits for partners', async ({ page }
   await page.getByRole('button', { name: 'Close commander damage' }).click();
   await expect(page.getByLabel('Seat 1 damage from Seat 2', { exact: true })).toHaveText('11');
   await expect(page.getByLabel('Seat 1 life')).toHaveText('29');
-
-  // With Partner on, Seat 2's circle becomes a pill with both commanders' damage,
-  // and the damage screen picks which commander.
-  await page.getByTestId('turn-button').click({ delay: 900 });
-  await page.getByTestId('game-menu').getByRole('button', { name: 'Players' }).click();
-  await page.getByRole('button', { name: 'Seat 2 partner on' }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  const pill = page.getByLabel('Seat 1 damage from Seat 2', { exact: true });
-  await expect(pill).toHaveText('110');
-  await pill.click();
-  await page.getByRole('tab', { name: 'Commander 2' }).click();
-  await page.getByLabel('Seat 1 damage from Seat 2 commander 2: gain 1 damage').click();
-  await expect(page.getByLabel('Seat 1 commander damage from Seat 2 commander 2', { exact: true })).toHaveText('1');
-  await page.getByRole('button', { name: 'Close commander damage' }).click();
-  await expect(pill).toHaveText('111');
 });
 
 test('imports games from an Obsidian vault folder', async ({ page }) => {

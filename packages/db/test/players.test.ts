@@ -48,6 +48,13 @@ describe('players', () => {
     await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', bracketLevel: 4, artwork: null });
     expect(await listOpponentDecks(db)).toMatchObject([{ artwork: null }]);
 
+    // A partner commander is kept, and left alone when the field is left out.
+    await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', partnerCommander: 'printing-3', bracketLevel: 4 });
+    await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', bracketLevel: 4 });
+    expect(await listOpponentDecks(db)).toMatchObject([{ partner_commander: 'printing-3' }]);
+    await updateOpponentDeck(db, deckId, { name: 'Elfball', commander: 'printing-1', partnerCommander: null, bracketLevel: 4 });
+    expect(await listOpponentDecks(db)).toMatchObject([{ partner_commander: null }]);
+
     await createOpponentDeck(db, sam.id, { name: 'Dragons', commander: null, bracketLevel: null }, ids);
     await deleteOpponentDeck(db, deckId);
     expect((await listOpponentDecks(db)).map((deck) => deck.name)).toEqual(['Dragons']);

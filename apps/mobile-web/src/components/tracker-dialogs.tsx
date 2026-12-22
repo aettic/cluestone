@@ -7,10 +7,11 @@ import {
 } from '@cluestone/domain';
 import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { seatColorValues, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 export interface TrackerSettings {
   startingLife: number;
@@ -18,11 +19,6 @@ export interface TrackerSettings {
 }
 
 export const startingLifeChoices = [20, 40, 60] as const;
-
-/** Whether any seat has taken damage from this seat's second commander. */
-function hasPartnerDamage(game: TrackerGame, seat: number): boolean {
-  return game.commanderDamage.some((row) => (row[seat]?.[1] ?? 0) > 0);
-}
 
 function SeatDot({ game, seat }: { game: TrackerGame; seat: number }) {
   return <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />;
@@ -32,18 +28,45 @@ function SeatDot({ game, seat }: { game: TrackerGame; seat: number }) {
 
 // ---------------------------------------------------------------------------
 
-/** Starting life (used by the next new game or reset) and commander damage sync. */
+/** Number of players (starts a new game), starting life (used by the next new game or reset) and commander damage sync. */
 export function SettingsDialog({
   settings,
+  seatCount,
   onChange,
+  onNewGame,
   onClose,
 }: {
   settings: TrackerSettings;
+  seatCount: SeatCount;
   onChange: (settings: TrackerSettings) => void;
+  /** Starts a new game with this many players. */
+  onNewGame: (seatCount: SeatCount) => void;
   onClose: () => void;
 }) {
+  const colors = usePalette();
+  const [pendingCount, setPendingCount] = useState<SeatCount>();
   return (
     <Dialog title="Settings" onClose={onClose}>
+      <DialogText>Number of players</DialogText>
+      <DialogActions>
+        {seatCounts.map((count) => (
+          <DialogButton
+            key={count}
+            label={String(count)}
+            accessibilityLabel={`${count} players`}
+            selected={(pendingCount ?? seatCount) === count}
+            onPress={() => setPendingCount(count === seatCount ? undefined : count)}
+          />
+        ))}
+      </DialogActions>
+      {pendingCount !== undefined ? (
+        <>
+          <DialogText muted>Changing the number of players starts a new game.</DialogText>
+          <DialogActions>
+            <DialogButton label={`New ${pendingCount}-player game`} kind="warning" onPress={() => onNewGame(pendingCount)} />
+          </DialogActions>
+        </>
+      ) : null}
       <DialogText>Starting life</DialogText>
       <DialogActions>
         {startingLifeChoices.map((life) => (
@@ -57,11 +80,17 @@ export function SettingsDialog({
         ))}
       </DialogActions>
       <DialogText muted>Applies when you reset or start a new game.</DialogText>
-      <DialogText>Commander damage also changes life</DialogText>
-      <DialogActions>
-        <DialogButton label="On" selected={settings.syncCommanderDamage} onPress={() => onChange({ ...settings, syncCommanderDamage: true })} />
-        <DialogButton label="Off" selected={!settings.syncCommanderDamage} onPress={() => onChange({ ...settings, syncCommanderDamage: false })} />
-      </DialogActions>
+      <View style={styles.switchRow}>
+        <DialogText>Sync commander damage with life</DialogText>
+        <Switch
+          accessibilityLabel="Sync commander damage with life"
+          value={settings.syncCommanderDamage}
+          onValueChange={(syncCommanderDamage) => onChange({ ...settings, syncCommanderDamage })}
+          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+          thumbColor="#fff"
+          {...{ activeThumbColor: '#fff' }}
+        />
+      </View>
       <DialogActions>
         <DialogButton label="Done" kind="primary" onPress={onClose} />
       </DialogActions>
@@ -70,116 +99,6 @@ export function SettingsDialog({
 }
 
 // ---------------------------------------------------------------------------
-
-/** Number of players (starts a new game) and who is playing now (keeps the turn count). */
-export function PlayersDialog({
-  game,
-  names = [],
-  onPickSeat,
-  onSetActive,
-  onSetPartner,
-  onNewGame,
-  onClose,
-}: {
-  game: TrackerGame;
-  /** Each seat's player and deck, such as "Sam · Elves"; "Seat 2" when nobody is chosen. */
-  names?: readonly string[];
-  /** Opens the choice of player and deck for a seat. */
-  onPickSeat?: (seat: number) => void;
-  onSetActive: (seat: number) => void;
-  onSetPartner: (seat: number, partner: boolean) => void;
-  onNewGame: (seatCount: SeatCount) => void;
-  onClose: () => void;
-}) {
-  const [pendingCount, setPendingCount] = useState<SeatCount>();
-  const playing = game.status === 'in_progress';
-  return (
-    <Dialog title="Players" onClose={onClose}>
-      {onPickSeat && (
-        <>
-          <DialogText>Who’s playing</DialogText>
-          <DialogText muted>Choose each seat’s player and deck, so the game counts toward their records.</DialogText>
-          {turnOrder(game.seatCount).map((seat) => (
-            <View key={seat} style={styles.seatRow}>
-              <SeatDot game={game} seat={seat} />
-              <DialogButton
-                label={names[seat] ?? `Seat ${seat + 1}`}
-                accessibilityLabel={`Choose the player and deck for seat ${seat + 1}`}
-                onPress={() => onPickSeat(seat)}
-              />
-            </View>
-          ))}
-        </>
-      )}
-      <DialogText>Number of players</DialogText>
-      <DialogActions>
-        {seatCounts.map((count) => (
-          <DialogButton
-            key={count}
-            label={String(count)}
-            accessibilityLabel={`${count} players`}
-            selected={(pendingCount ?? game.seatCount) === count}
-            onPress={() => setPendingCount(count === game.seatCount ? undefined : count)}
-          />
-        ))}
-      </DialogActions>
-      {pendingCount !== undefined && (
-        <>
-          <DialogText muted>Changing the number of players starts a new game.</DialogText>
-          <DialogActions>
-            <DialogButton label={`New ${pendingCount}-player game`} kind="warning" onPress={() => onNewGame(pendingCount)} />
-          </DialogActions>
-        </>
-      )}
-      {playing && (
-        <>
-          <DialogText>Make active player</DialogText>
-          <DialogText muted>Changes who is playing without changing the turn count.</DialogText>
-          {turnOrder(game.seatCount).map((seat) => (
-            <View key={seat} style={styles.seatRow}>
-              <SeatDot game={game} seat={seat} />
-              <DialogButton
-                label={game.activeSeat === seat ? `${names[seat] ?? `Seat ${seat + 1}`} is playing` : (names[seat] ?? `Seat ${seat + 1}`)}
-                accessibilityLabel={`Make seat ${seat + 1} the active player`}
-                selected={game.activeSeat === seat}
-                onPress={() => onSetActive(seat)}
-              />
-            </View>
-          ))}
-          <DialogText>Partner commanders</DialogText>
-          <DialogText muted>
-            {"Turn on for a seat with two commanders, so each one's damage is counted separately. It can't be turned off while the second commander has dealt damage."}
-          </DialogText>
-          {turnOrder(game.seatCount).map((seat) => {
-            const locked = game.partner[seat] === true && hasPartnerDamage(game, seat);
-            return (
-              <View key={seat} style={styles.seatRow}>
-                <SeatDot game={game} seat={seat} />
-                <DialogText>Seat {seat + 1}</DialogText>
-                <DialogButton
-                  label="Off"
-                  accessibilityLabel={`Seat ${seat + 1} partner off`}
-                  selected={!game.partner[seat]}
-                  disabled={locked}
-                  onPress={() => onSetPartner(seat, false)}
-                />
-                <DialogButton
-                  label="On"
-                  accessibilityLabel={`Seat ${seat + 1} partner on`}
-                  selected={game.partner[seat] === true}
-                  onPress={() => onSetPartner(seat, true)}
-                />
-              </View>
-            );
-          })}
-        </>
-      )}
-      <DialogActions>
-        <DialogButton label="Done" kind="primary" onPress={onClose} />
-      </DialogActions>
-    </Dialog>
-  );
-}
 
 // ---------------------------------------------------------------------------
 
@@ -247,6 +166,7 @@ export function EndGameDialog({
 
 const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: 7 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepperLabel: { flex: 2, textAlign: 'center', fontSize: 16, fontWeight: '600' },

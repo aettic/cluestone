@@ -46,7 +46,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, PlayersDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -119,7 +119,23 @@ function TrackerLoader() {
 /** A dialog over the tracker that isn't one of the game menu's: the end-of-game record, or choosing a seat's player. */
 type Panel =
   | { kind: 'record' }
-  | { kind: 'seat'; seat: number; back?: 'record' | 'players'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
+  | { kind: 'seat'; seat: number; back?: 'record'; /** Open inside the seat, from this local edge (a swipe on it). */ inline?: 'top' | 'bottom' };
+
+/** A seat's background: its deck's art, split with the partner's when the deck has one. */
+function SeatArt({ art, partner, sideBySide }: { art: string; partner?: string; sideBySide: boolean }) {
+  return (
+    <View style={[styles.art, partner ? { flexDirection: sideBySide ? 'row' : 'column' } : undefined]}>
+      <View style={partner ? styles.artHalf : StyleSheet.absoluteFill}>
+        <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+      </View>
+      {partner && (
+        <View style={styles.artHalf}>
+          <Image source={{ uri: partner }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+        </View>
+      )}
+    </View>
+  );
+}
 
 function Tracker({
   id,
@@ -139,13 +155,16 @@ function Tracker({
   // Each seat's player and deck, from the game's record.
   const [seats, setSeats] = useState<GameSeatDetail[]>([]);
   const [seatArt, setSeatArt] = useState<ReadonlyMap<number, string>>(new Map());
+  // A seat whose deck has a partner also shows the partner's art, on its second half.
+  const [commanderArt, setCommanderArt] = useState<ReadonlyMap<number, string>>(new Map());
+  const [partnerArt, setPartnerArt] = useState<ReadonlyMap<number, string>>(new Map());
   const reloadSeats = useCallback(() => {
     withGame(async (gameId) => {
       const loaded = await listGameSeats(db, gameId);
       // Each seat's background: the art of its deck (chosen artwork or commander).
       const cards = await getCards(
         db,
-        loaded.flatMap((entry) => (entry.cover_printing_id ? [entry.cover_printing_id] : [])),
+        loaded.flatMap((entry) => [entry.cover_printing_id, entry.commander_printing_id, entry.partner_printing_id].filter((printing): printing is string => !!printing)),
       );
       if (gameId !== id) return;
       setSeats(loaded);
@@ -153,8 +172,24 @@ function Tracker({
         const art = entry.cover_printing_id ? cards.get(entry.cover_printing_id)?.artCrop : undefined;
         return art ? [[entry.seat, art] as const] : [];
       })));
+      setCommanderArt(new Map(loaded.flatMap((entry) => {
+        const art = entry.commander_printing_id ? cards.get(entry.commander_printing_id)?.artCrop : undefined;
+        return art ? [[entry.seat, art] as const] : [];
+      })));
+      setPartnerArt(new Map(loaded.flatMap((entry) => {
+        const art = entry.partner_printing_id ? cards.get(entry.partner_printing_id)?.artCrop : undefined;
+        return art ? [[entry.seat, art] as const] : [];
+      })));
+
     }).catch((error: unknown) => console.warn('Could not load the players', error));
   }, [db, id, withGame]);
+  // A deck with two commanders turns Partner on for its seat (so damage from either is counted).
+  // A game already set to Partner by hand keeps it.
+  useEffect(() => {
+    for (const entry of seats) {
+      if (entry.partner_printing_id) setGame((current) => setPartner(current, entry.seat, true));
+    }
+  }, [seats, setGame]);
   // Again when the tracker comes back into view, as a deck may have been renamed.
   useFocusEffect(reloadSeats);
   const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
@@ -224,7 +259,11 @@ function Tracker({
     const partner = seatCount === game.seatCount ? game.partner : undefined;
     // The same table also keeps its players and decks, for the next game with the same group.
     setSeats(seatCount === game.seatCount ? seats : []);
-    if (seatCount !== game.seatCount) setSeatArt(new Map());
+    if (seatCount !== game.seatCount) {
+      setSeatArt(new Map());
+      setPartnerArt(new Map());
+      setCommanderArt(new Map());
+    }
     startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
@@ -270,15 +309,20 @@ function Tracker({
           })()}
           onChoose={(player) => {
             const seat = p.seat;
+            // The new deck decides whether the seat has a partner (it comes back on when the deck has one).
+            setGame((current) => setPartner(current, seat, false));
             void changeSeats((gameId) =>
               setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
             );
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
-            if (p.back === 'players') setDialog('players');
           }}
+          onMakeActive={playing ? () => {
+            setGame((current) => setActiveSeat(current, p.seat));
+            setPanel(undefined);
+          } : undefined}
+          activeSeat={game.activeSeat === p.seat}
           onClose={() => {
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
-            if (p.back === 'players') setDialog('players');
           }}
         />
   );
@@ -382,9 +426,7 @@ function Tracker({
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
                       {seatArt.get(seat) && (
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
-                        <View style={styles.art}>
-                          <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-                        </View>
+                        <SeatArt art={seatArt.get(seat)!} partner={game.partner[seat] ? partnerArt.get(seat) : undefined} sideBySide={seatWidth > seatHeight} />
                       )}
                       <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
@@ -443,9 +485,7 @@ function Tracker({
                   ) : (
                     <>
                   {seatArt.get(seat) && (
-                    <View style={styles.art}>
-                      <Image source={{ uri: seatArt.get(seat) }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
-                    </View>
+                    <SeatArt art={seatArt.get(seat)!} partner={game.partner[seat] ? partnerArt.get(seat) : undefined} sideBySide={seatWidth > seatHeight} />
                   )}
                   <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
@@ -508,6 +548,7 @@ function Tracker({
                       receiver={damageSeat}
                       source={seat}
                       metrics={metrics}
+                      art={[commanderArt.get(seat), partnerArt.get(seat)]}
                       // The sync setting lives in Settings (tab or menu); apply it as damage changes.
                       onChange={(slot, delta) =>
                         setGame((current) =>
@@ -574,21 +615,7 @@ function Tracker({
           onClose={() => setMenuAt(undefined)}
         />
       )}
-      {dialog === 'settings' && <SettingsDialog settings={settings} onChange={setSettings} onClose={close} />}
-      {dialog === 'players' && (
-        <PlayersDialog
-          game={game}
-          names={names}
-          onPickSeat={(seat) => {
-            close();
-            setPanel({ kind: 'seat', seat, back: 'players' });
-          }}
-          onSetActive={(seat) => setGame((current) => setActiveSeat(current, seat))}
-          onSetPartner={(seat, partner) => setGame((current) => setPartner(current, seat, partner))}
-          onNewGame={startNewGame}
-          onClose={close}
-        />
-      )}
+      {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
       {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
       {dialog === 'end' && (
         <EndGameDialog
@@ -622,6 +649,7 @@ function Tracker({
 const screenCornerSeatRadius = screenCornerRadius - spacing.sm;
 
 const styles = StyleSheet.create({
+  artHalf: { flex: 1, overflow: 'hidden' },
   screen: { flex: 1, padding: spacing.sm, paddingTop: 0, gap: spacing.sm },
   // The round, turn and active player along the top, on iPhone Duo: a slim line, so the seats keep the height.
   statusLine: { textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], paddingTop: spacing.xs, marginBottom: -2 },

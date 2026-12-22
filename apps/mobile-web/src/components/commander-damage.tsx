@@ -1,4 +1,5 @@
 import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
+import { Image } from 'expo-image';
 import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -336,12 +337,15 @@ export function CommanderDamageDealt({
   receiver,
   source,
   metrics,
+  art,
   onChange,
 }: {
   game: TrackerGame;
   receiver: number;
   source: number;
   metrics: SeatMetrics;
+  /** The art of each of the source seat's commanders (a partner's is the second), when known. */
+  art?: readonly (string | undefined)[];
   onChange: (slot: CommanderSlot, delta: number) => void;
 }) {
   const lifeFont = useLifeFont();
@@ -364,6 +368,12 @@ export function CommanderDamageDealt({
           const name = partner ? `Seat ${source + 1} commander ${slot + 1}` : `Seat ${source + 1}`;
           return (
             <View key={slot} style={[styles.half, partner && styles.splitHalf]}>
+              {partner && art?.[slot] ? (
+                <>
+                  <Image source={{ uri: art[slot] }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+                  <View style={[StyleSheet.absoluteFill, styles.dim]} />
+                </>
+              ) : null}
               <LifeTapZones
                 label={`Seat ${receiver + 1} damage from ${name}:`}
                 noun="damage"
