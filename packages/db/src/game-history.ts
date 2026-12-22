@@ -3,7 +3,7 @@ import type { GameRecord } from '@cluestone/domain';
 
 import { localDate } from './games';
 import type { SqlDatabase } from './migrate';
-import { type GameRow, type GameSeatRow, type GameSnapshotRow, snapshotFromRow } from './rows';
+import { type GameRow, type GameSeatRow, type GameSnapshotRow, endSnapshotFromRow, isEndSnapshotRow, snapshotFromRow } from './rows';
 
 /**
  * The game history, following database/game.md: one shared record per game,
@@ -225,9 +225,9 @@ export async function getGame(db: SqlDatabase, id: string): Promise<GameDetail |
   );
   if (!row) return null;
   const [summary] = await withSeats(db, [row]);
-  const snapshots = (await db.getAllAsync<GameSnapshotRow>('SELECT * FROM game_snapshot WHERE game_id = ? ORDER BY turn', [id])).map(
-    snapshotFromRow,
-  );
+  const snapshotRows = await db.getAllAsync<GameSnapshotRow>('SELECT * FROM game_snapshot WHERE game_id = ? ORDER BY turn', [id]);
+  const endRow = snapshotRows.find(isEndSnapshotRow);
+  const snapshots = snapshotRows.filter((snapshot) => snapshot !== endRow).map(snapshotFromRow);
   const seatCount = row.seat_count ?? 4;
   let final: TurnSnapshot | null = null;
   let colors: SeatColor[] = defaultSeatColors.slice(0, seatCount);
@@ -248,6 +248,8 @@ export async function getGame(db: SqlDatabase, id: string): Promise<GameDetail |
   } catch {
     final = null;
   }
+  // The saved end of the game also reaches other devices, which don't have live_state.
+  if (endRow) final = endSnapshotFromRow(endRow);
   return { ...summary!, snapshots, final, colors, partner };
 }
 

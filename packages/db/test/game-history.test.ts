@@ -135,7 +135,22 @@ describe('history', () => {
       [40, 37],
     ]);
     expect(detail?.final?.life).toEqual([35, 37]);
+    expect(detail?.final).toMatchObject({ turn: 2, round: game.round, activeSeat: game.activeSeat });
     expect(detail?.colors).toEqual(game.colors);
+  });
+
+  it('keeps the final values on a device that has no live_state', async () => {
+    let game = newGame({ seatCount: 2, startingSeat: 0 });
+    game = advanceTurn(changeLife(game, 1, -3));
+    game = endGame(changeLife(game, 0, -5), { kind: 'win', seat: 1 });
+    await saveTrackerGame(db, 'g2', game, ids.newId);
+    await db.runAsync('UPDATE game SET live_state = NULL WHERE id = ?', ['g2']);
+    const detail = await getGame(db, 'g2');
+    expect(detail?.snapshots.map((snapshot) => snapshot.life)).toEqual([
+      [40, 40],
+      [40, 37],
+    ]);
+    expect(detail?.final).toMatchObject({ turn: 2, life: [35, 37], activeSeat: game.activeSeat });
   });
 
   it('corrects a result and deletes a game', async () => {

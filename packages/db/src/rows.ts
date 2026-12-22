@@ -195,6 +195,25 @@ export function snapshotToRow(id: string, gameId: string, snapshot: TurnSnapshot
   };
 }
 
+/**
+ * The end of a game is saved as one more snapshot, one turn past the last, with the active seat
+ * stored as `-(seat + 1)`. It syncs like any snapshot (game.live_state stays on the device), so
+ * every device can replay to the final life totals. Older games have none.
+ */
+export function endSnapshotToRow(id: string, gameId: string, snapshot: TurnSnapshot): GameSnapshotRow {
+  return snapshotToRow(id, gameId, { ...snapshot, turn: snapshot.turn + 1, activeSeat: -(snapshot.activeSeat + 1) });
+}
+
+/** True for the row endSnapshotToRow writes. */
+export function isEndSnapshotRow(row: GameSnapshotRow): boolean {
+  return row.active_seat < 0;
+}
+
+/** The game's state as it ended, from an end-of-game row. */
+export function endSnapshotFromRow(row: GameSnapshotRow): TurnSnapshot {
+  return { ...snapshotFromRow(row), turn: row.turn - 1, activeSeat: -row.active_seat - 1 };
+}
+
 export function snapshotFromRow(row: GameSnapshotRow): TurnSnapshot {
   const life = JSON.parse(row.life) as number[];
   const entries = JSON.parse(row.commander_damage) as CommanderDamageEntry[];
