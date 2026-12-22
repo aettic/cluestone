@@ -47,12 +47,23 @@ export function Drawer({
         aria-label={title}
         style={[styles.sheet, inline && styles.inlineSheet, { backgroundColor: inline && color ? color : colors.surface, borderColor: colors.border }]}>
         {!inline && <View style={[styles.handle, { backgroundColor: colors.border }]} />}
-        <ScrollView contentContainerStyle={[styles.content, inline && styles.inlineContent, inline && { paddingTop: spacing.md + topInset }]} {...keyboardScroll}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-            {title}
-          </Text>
-          {children}
-        </ScrollView>
+        {inline ? (
+          // A seat's drawer never scrolls up or down: swiping that way opens and closes it. The top inset keeps
+          // everything clear of the Next turn button, which reaches into the seat.
+          <View style={[styles.content, styles.inlineContent, styles.inlineFixed, { paddingTop: spacing.md + topInset }]}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+            {children}
+          </View>
+        ) : (
+          <ScrollView contentContainerStyle={styles.content} {...keyboardScroll}>
+            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+              {title}
+            </Text>
+            {children}
+          </ScrollView>
+        )}
       </Animated.View>
     </View>
   );
@@ -62,6 +73,7 @@ const styles = StyleSheet.create({
   root: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end', zIndex: 20 },
   rootTop: { justifyContent: 'flex-start' },
   inlineSheet: { height: '100%', maxHeight: '100%', borderRadius: radius.lg - 3, paddingTop: 0 },
+  inlineFixed: { flex: 1, overflow: 'hidden' },
   inlineContent: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.md },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.55)' },
   sheet: {

@@ -399,10 +399,15 @@ export function CommanderDamageDealt({
 }
 
 /** Covers the swiped seat in the commander damage view: what it shows, and the way back. */
-export function CommanderDamageReceived({ metrics, color, onClose }: { metrics: SeatMetrics; color: string; onClose: () => void }) {
+/** It waits under the seat's face all the time, so a sideways drag has something to reveal. */
+export function CommanderDamageReceived({ metrics, color, active, onClose }: { metrics: SeatMetrics; color: string; active: boolean; onClose: () => void }) {
   const colors = usePalette();
   return (
-    <Animated.View entering={FadeIn.duration(200)} exiting={FadeOut.duration(260)} style={[StyleSheet.absoluteFill, styles.received, { backgroundColor: color }]}>
+    <View
+      pointerEvents={active ? 'auto' : 'none'}
+      accessibilityElementsHidden={!active}
+      importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+      style={[StyleSheet.absoluteFill, styles.received, { backgroundColor: color }]}>
       <Text style={[styles.receivedTitle, { fontSize: Math.round(metrics.labelSize * 1.5) }]}>Commander damage</Text>
       <Pressable
         accessibilityRole="button"
@@ -411,6 +416,6 @@ export function CommanderDamageReceived({ metrics, color, onClose }: { metrics: 
         style={({ pressed }) => [styles.returnButton, { backgroundColor: colors.tint }, pressed && styles.pressed]}>
         <Check size={28} strokeWidth={2.5} color="#fff" />
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }

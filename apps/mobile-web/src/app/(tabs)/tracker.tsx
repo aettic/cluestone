@@ -413,7 +413,7 @@ function Tracker({
                     swipes && index === 0 && styles.upsideDown,
                     styles.plainSeat,
                   ]}>
-                  {swipes && damageSeat === seat && <CommanderDamageReceived metrics={metrics} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
+                  {swipes && <CommanderDamageReceived metrics={metrics} active={damageSeat === seat} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
                     <SlideAway away={damageSeat === seat} direction={slideDir} color={seatColorValues[game.colors[seat]!]}>
@@ -556,9 +556,17 @@ function Tracker({
               return swipes ? (
                 <SeatSwipe
                   key={seat}
-                  enabled={!panel}
+                  turned={index === 0}
+                  slide={damageSeat === seat || (damageSeat === undefined && !panel)}
+                  openDirection={damageSeat === seat ? (index === 0 ? ((-slideDir) as 1 | -1) : slideDir) : 0}
+                  closing={panel?.kind === 'seat' && panel.inline !== undefined && panel.seat === seat}
+                  enabled={damageSeat === undefined || damageSeat === seat ? !panel || (panel.kind === 'seat' && panel.seat === seat) : false}
                   onSwipe={(direction, sign) => {
-                    if (direction === 'horizontal') {
+                    if (panel?.kind === 'seat' && panel.inline && panel.seat === seat) {
+                      // The drawer closes with the swipe back the way it came in.
+                      const openSign = (panel.inline === 'bottom') !== (index === 0) ? -1 : 1;
+                      if (direction === 'vertical' && sign === -openSign) setPanel(undefined);
+                    } else if (direction === 'horizontal') {
                       if (damageSeat === seat) setDamageFor(undefined);
                       else if (damageSeat === undefined && !panel) {
                         // The top row is turned around, so its left and right are the screen's right and left.
