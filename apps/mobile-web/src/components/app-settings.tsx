@@ -1,8 +1,7 @@
 import { readSetting, writeSetting } from '@cluestone/db';
 import { useDatabase } from '@/data/database';
 import { onDataChanged } from '@/data/data-changes';
-import * as SecureStore from 'expo-secure-store';
-import { type ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
 interface AppSettings {
   /** Whether decks marked Archived show in the Decks gallery. Hidden by default. */
@@ -27,8 +26,7 @@ const AppSettingsContext = createContext<AppSettings>({
 
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
-/** Kept in this device's own storage, not app_setting, because that table syncs and only some devices (iPhone Duo) have a tent pose. */
-const tentArtSlideshowKey = 'cluestone.tentArtSlideshow';
+const tentArtSlideshowKey = 'tentArtSlideshow';
 
 /** Settings shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
@@ -36,29 +34,42 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
   const [tentArtSlideshow, setTent] = useState(false);
+  // Settings being written right now. A read that starts before a write lands would bring back the old value
+  // (sync refreshes happen at any time), so those keys are left alone until their write is done.
+  const writing = useRef(new Set<string>());
   useEffect(() => {
+    const read = (key: string, set: (value: boolean) => void) => {
+      if (writing.current.has(key)) return;
+      readSetting(db, key, false).then((value) => {
+        if (!writing.current.has(key)) set(value);
+      }, () => {});
+    };
     const load = () => {
-      readSetting(db, showArchivedKey, false).then(setShow, () => {});
-      readSetting(db, hideUniversesBeyondKey, false).then(setHide, () => {});
+      read(showArchivedKey, setShow);
+      read(hideUniversesBeyondKey, setHide);
+      read(tentArtSlideshowKey, setTent);
     };
     load();
     // Sync brings in settings changed on another device.
     return onDataChanged(load);
   }, [db]);
+  const save = (key: string, value: boolean) => {
+    writing.current.add(key);
+    writeSetting(db, key, value)
+      .catch((reason: unknown) => console.warn(`Could not save the ${key} setting`, reason))
+      .finally(() => writing.current.delete(key));
+  };
   const setShowArchivedDecks = (show: boolean) => {
     setShow(show);
-    writeSetting(db, showArchivedKey, show).catch(() => {});
+    save(showArchivedKey, show);
   };
   const setHideUniversesBeyond = (hide: boolean) => {
     setHide(hide);
-    writeSetting(db, hideUniversesBeyondKey, hide).catch(() => {});
+    save(hideUniversesBeyondKey, hide);
   };
-  useEffect(() => {
-    SecureStore.getItemAsync(tentArtSlideshowKey).then((value) => setTent(value === 'on'), () => {});
-  }, []);
   const setTentArtSlideshow = (on: boolean) => {
     setTent(on);
-    SecureStore.setItemAsync(tentArtSlideshowKey, on ? 'on' : 'off').catch((reason: unknown) => console.warn('Could not save the tent slideshow setting', reason));
+    save(tentArtSlideshowKey, on);
   };
   return (
     <AppSettingsContext.Provider
