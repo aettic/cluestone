@@ -25,12 +25,12 @@ const glowSpan = 45;
  */
 function EndGlow({ size, from, toward, span, color }: { size: number; from: number; toward: 1 | -1; span: number; color: string }) {
   const center = size / 2;
-  const inner = size * 0.3;
+  const inner = size * 0.05;
   const point = (degrees: number, radius: number) => {
     const radians = (degrees * Math.PI) / 180;
     return `${center + radius * Math.sin(radians)} ${center - radius * Math.cos(radians)}`;
   };
-  const pieces = 16;
+  const pieces = 120;
   return (
     <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
       {Array.from({ length: pieces }, (_, index) => {
