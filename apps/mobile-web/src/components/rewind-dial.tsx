@@ -1,5 +1,5 @@
 import { type TrackerGame, rewindLabels, rewindMaxAngle, rewindStep, snapshotAt } from '@cluestone/domain';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, StyleSheet, Text, type TextStyle, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -46,6 +46,19 @@ function EndGlow({ size, from, toward, span, color }: { size: number; from: numb
         );
       })}
     </Svg>
+  );
+}
+
+/** Fades its children in when `visible` turns on and out when it turns off. */
+function GlowFade({ visible, children }: { visible: boolean; children: ReactNode }) {
+  const [opacity] = useState(() => new Animated.Value(visible ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(opacity, { toValue: visible ? 1 : 0, duration: 400, useNativeDriver: false }).start();
+  }, [opacity, visible]);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -137,12 +150,11 @@ export function RewindDial({
         onChange(best.back);
         snapTo(best.back);
       }}>
-      {/* Likewise only while the current turn's number is on the clock. */}
-      {labels.some((label) => label.turn === turns) && (
+      {/* Each glow is there only while the number at its end is on the clock, and fades in or out as that changes. */}
+      <GlowFade visible={labels.some((label) => label.turn === turns)}>
         <EndGlow size={size} from={0} toward={-1} span={glowSpan} color={colors.tint} />
-      )}
-      {/* Only once turn 1 is on the clock: on an earlier lap the hand is nowhere near the start. */}
-      {labels.some((label) => label.turn === 1) && (
+      </GlowFade>
+      <GlowFade visible={labels.some((label) => label.turn === 1)}>
         <EndGlow
           size={size}
           from={(((360 - (turns - 1) * step) % 360) + 360) % 360}
@@ -150,7 +162,7 @@ export function RewindDial({
           span={glowSpan}
           color={firstColor}
         />
-      )}
+      </GlowFade>
       <Animated.View
         pointerEvents="none"
         style={[
