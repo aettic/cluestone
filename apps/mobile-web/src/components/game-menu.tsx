@@ -1,6 +1,6 @@
 import { Check, Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, X } from 'lucide-react-native';
-import { type ComponentRef, type ComponentType, useEffect, useRef, useState } from 'react';
-import { Animated, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
+import { type ComponentRef, type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
 
 import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
 import { useLifeFont } from '@/components/life-font';
@@ -108,7 +108,7 @@ export function GameMenu({
   const size = Math.max(centerSize * 2.6, Math.min(window.width * 0.94, window.height * 0.76, 560, room * 2));
   const [spread] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.spring(spread, { toValue: 1, useNativeDriver: false, speed: 22, bounciness: 4 }).start();
+    Animated.spring(spread, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 4 }).start();
   }, [spread]);
   const disc = useRef<ComponentRef<typeof View>>(null);
   const origin = useRef({ x: 0, y: 0 });
@@ -187,6 +187,7 @@ export function GameMenu({
               styles.disc,
               { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderColor: colors.border },
             ]}>
+            <ModeSwap mode={rewindMode && game ? 'rewind' : randomMode ? 'random' : 'main'}>
             {rewindMode && game ? (
               <RewindDial size={size} origin={origin} game={game} back={rewindBack} onChange={setRewindBack} />
             ) : (
@@ -245,6 +246,7 @@ export function GameMenu({
             })}
               </>
             )}
+            </ModeSwap>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={
@@ -288,6 +290,74 @@ export function GameMenu({
         </Animated.View>
       </Pressable>
     </Modal>
+  );
+}
+
+/**
+ * Swaps the wedges, dice and rewind clock with a quick swirl: the old face turns and
+ * shrinks into the center while the new one unwinds out of it. Going back to the main
+ * menu swirls the other way. Skipped when Reduce Motion is on.
+ */
+function ModeSwap({ mode, children }: { mode: string; children: ReactNode }) {
+  const [progress] = useState(() => new Animated.Value(1));
+  const [leaving, setLeaving] = useState<ReactNode>(null);
+  const [back, setBack] = useState(false);
+  const reduceMotion = useRef(false);
+  const shown = useRef({ mode, node: children });
+  const committed = useRef(children);
+  useEffect(() => {
+    void AccessibilityInfo.isReduceMotionEnabled().then((on) => (reduceMotion.current = on));
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => (reduceMotion.current = on));
+    return () => sub.remove();
+  }, []);
+  useLayoutEffect(() => {
+    const before = shown.current;
+    shown.current = { mode, node: committed.current };
+    if (before.mode === mode || reduceMotion.current) return;
+    setBack(mode === 'main');
+    setLeaving(before.node);
+    progress.setValue(0);
+    Animated.timing(progress, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(
+      ({ finished }) => finished && setLeaving(null),
+    );
+  }, [mode, progress]);
+  // Runs after the effect above, so that one sees the previous commit's content.
+  useLayoutEffect(() => {
+    committed.current = children;
+  });
+  const sign = back ? -1 : 1;
+  return (
+    <>
+      {leaving !== null && (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              opacity: progress.interpolate({ inputRange: [0, 0.6], outputRange: [1, 0], extrapolate: 'clamp' }),
+              transform: [
+                { rotate: progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${sign * 70}deg`] }) },
+                { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [1, 0.5] }) },
+              ],
+            },
+          ]}>
+          {leaving}
+        </Animated.View>
+      )}
+      <Animated.View
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            opacity: progress.interpolate({ inputRange: [0, 0.5], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [
+              { rotate: progress.interpolate({ inputRange: [0, 1], outputRange: [`${-sign * 70}deg`, '0deg'] }) },
+              { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) },
+            ],
+          },
+        ]}>
+        {children}
+      </Animated.View>
+    </>
   );
 }
 

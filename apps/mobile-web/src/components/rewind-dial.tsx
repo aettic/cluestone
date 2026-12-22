@@ -29,7 +29,8 @@ function EndGlow({ size, from, toward, span, color }: { size: number; from: numb
     const radians = (degrees * Math.PI) / 180;
     return `${center + radius * Math.sin(radians)} ${center - radius * Math.cos(radians)}`;
   };
-  const pieces = 120;
+  // Enough slices to look smooth; each one is a separate native path to draw.
+  const pieces = 32;
   return (
     <Svg pointerEvents="none" width={size} height={size} style={StyleSheet.absoluteFill}>
       {Array.from({ length: pieces }, (_, index) => {
@@ -53,10 +54,10 @@ function EndGlow({ size, from, toward, span, color }: { size: number; from: numb
 function GlowFade({ visible, children }: { visible: boolean; children: ReactNode }) {
   const [opacity] = useState(() => new Animated.Value(visible ? 1 : 0));
   useEffect(() => {
-    Animated.timing(opacity, { toValue: visible ? 1 : 0, duration: 400, useNativeDriver: false }).start();
+    Animated.timing(opacity, { toValue: visible ? 1 : 0, duration: 400, useNativeDriver: true }).start();
   }, [opacity, visible]);
   return (
-    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+    <Animated.View pointerEvents="none" shouldRasterizeIOS renderToHardwareTextureAndroid style={[StyleSheet.absoluteFill, { opacity }]}>
       {children}
     </Animated.View>
   );
@@ -95,7 +96,7 @@ export function RewindDial({
   // settles on a turn when let go.
   const [angle] = useState(() => new Animated.Value(back * step));
   const snapTo = (target: number) =>
-    Animated.spring(angle, { toValue: target * step, useNativeDriver: false, speed: 18, bounciness: 5 }).start();
+    Animated.spring(angle, { toValue: target * step, useNativeDriver: true, speed: 18, bounciness: 5 }).start();
 
   const drag = useRef({ last: 0, total: 0, startX: 0, startY: 0, moved: false });
   const live = useRef({ back, labels, step, turns });
@@ -225,7 +226,7 @@ function DialNumber({
   const colors = usePalette();
   const [grow] = useState(() => new Animated.Value(selected ? 1 : 0));
   useEffect(() => {
-    Animated.timing(grow, { toValue: selected ? 1 : 0, duration: 160, useNativeDriver: false }).start();
+    Animated.timing(grow, { toValue: selected ? 1 : 0, duration: 160, useNativeDriver: true }).start();
   }, [grow, selected]);
   // When the hand crosses 12 and the numbers change, the new numbers pop in one after another, going round from 12 the way the hand winds.
   const [swap] = useState(() => new Animated.Value(1));
@@ -234,7 +235,7 @@ function DialNumber({
     if (shown.current === turn) return;
     shown.current = turn;
     swap.setValue(0);
-    Animated.timing(swap, { toValue: 1, duration: 260, delay, useNativeDriver: false }).start();
+    Animated.timing(swap, { toValue: 1, duration: 260, delay, useNativeDriver: true }).start();
   }, [swap, turn, delay]);
   return (
     <Animated.View
