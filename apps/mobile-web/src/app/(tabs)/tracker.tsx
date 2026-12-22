@@ -156,6 +156,7 @@ function Tracker({
   const [seats, setSeats] = useState<GameSeatDetail[]>([]);
   const [seatArt, setSeatArt] = useState<ReadonlyMap<number, string>>(new Map());
   // A seat whose deck has a partner also shows the partner's art, on its second half.
+  const [commanderArt, setCommanderArt] = useState<ReadonlyMap<number, string>>(new Map());
   const [partnerArt, setPartnerArt] = useState<ReadonlyMap<number, string>>(new Map());
   const reloadSeats = useCallback(() => {
     withGame(async (gameId) => {
@@ -163,7 +164,7 @@ function Tracker({
       // Each seat's background: the art of its deck (chosen artwork or commander).
       const cards = await getCards(
         db,
-        loaded.flatMap((entry) => [entry.cover_printing_id, entry.partner_printing_id].filter((printing): printing is string => !!printing)),
+        loaded.flatMap((entry) => [entry.cover_printing_id, entry.commander_printing_id, entry.partner_printing_id].filter((printing): printing is string => !!printing)),
       );
       if (gameId !== id) return;
       setSeats(loaded);
@@ -171,17 +172,24 @@ function Tracker({
         const art = entry.cover_printing_id ? cards.get(entry.cover_printing_id)?.artCrop : undefined;
         return art ? [[entry.seat, art] as const] : [];
       })));
+      setCommanderArt(new Map(loaded.flatMap((entry) => {
+        const art = entry.commander_printing_id ? cards.get(entry.commander_printing_id)?.artCrop : undefined;
+        return art ? [[entry.seat, art] as const] : [];
+      })));
       setPartnerArt(new Map(loaded.flatMap((entry) => {
         const art = entry.partner_printing_id ? cards.get(entry.partner_printing_id)?.artCrop : undefined;
         return art ? [[entry.seat, art] as const] : [];
       })));
-      // A deck with two commanders turns Partner on for its seat (so damage from either is counted).
-      // A game already set to Partner by hand keeps it.
-      for (const entry of loaded) {
-        if (entry.partner_printing_id) setGame((current) => setPartner(current, entry.seat, true));
-      }
+
     }).catch((error: unknown) => console.warn('Could not load the players', error));
-  }, [db, id, withGame, setGame]);
+  }, [db, id, withGame]);
+  // A deck with two commanders turns Partner on for its seat (so damage from either is counted).
+  // A game already set to Partner by hand keeps it.
+  useEffect(() => {
+    for (const entry of seats) {
+      if (entry.partner_printing_id) setGame((current) => setPartner(current, entry.seat, true));
+    }
+  }, [seats, setGame]);
   // Again when the tracker comes back into view, as a deck may have been renamed.
   useFocusEffect(reloadSeats);
   const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
@@ -254,6 +262,7 @@ function Tracker({
     if (seatCount !== game.seatCount) {
       setSeatArt(new Map());
       setPartnerArt(new Map());
+      setCommanderArt(new Map());
     }
     startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
@@ -539,6 +548,7 @@ function Tracker({
                       receiver={damageSeat}
                       source={seat}
                       metrics={metrics}
+                      art={[commanderArt.get(seat), partnerArt.get(seat)]}
                       // The sync setting lives in Settings (tab or menu); apply it as damage changes.
                       onChange={(slot, delta) =>
                         setGame((current) =>

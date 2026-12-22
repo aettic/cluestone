@@ -7,10 +7,11 @@ import {
 } from '@cluestone/domain';
 import { Trophy } from 'lucide-react-native';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Switch, View } from 'react-native';
 
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { seatColorValues, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
 
 export interface TrackerSettings {
   startingLife: number;
@@ -42,6 +43,7 @@ export function SettingsDialog({
   onNewGame: (seatCount: SeatCount) => void;
   onClose: () => void;
 }) {
+  const colors = usePalette();
   const [pendingCount, setPendingCount] = useState<SeatCount>();
   return (
     <Dialog title="Settings" onClose={onClose}>
@@ -78,11 +80,17 @@ export function SettingsDialog({
         ))}
       </DialogActions>
       <DialogText muted>Applies when you reset or start a new game.</DialogText>
-      <DialogText>Commander damage also changes life</DialogText>
-      <DialogActions>
-        <DialogButton label="On" selected={settings.syncCommanderDamage} onPress={() => onChange({ ...settings, syncCommanderDamage: true })} />
-        <DialogButton label="Off" selected={!settings.syncCommanderDamage} onPress={() => onChange({ ...settings, syncCommanderDamage: false })} />
-      </DialogActions>
+      <View style={styles.switchRow}>
+        <DialogText>Sync commander damage with life</DialogText>
+        <Switch
+          accessibilityLabel="Sync commander damage with life"
+          value={settings.syncCommanderDamage}
+          onValueChange={(syncCommanderDamage) => onChange({ ...settings, syncCommanderDamage })}
+          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+          thumbColor="#fff"
+          {...{ activeThumbColor: '#fff' }}
+        />
+      </View>
       <DialogActions>
         <DialogButton label="Done" kind="primary" onPress={onClose} />
       </DialogActions>
@@ -158,6 +166,7 @@ export function EndGameDialog({
 
 const styles = StyleSheet.create({
   dot: { width: 14, height: 14, borderRadius: 7 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   seatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   stepperLabel: { flex: 2, textAlign: 'center', fontSize: 16, fontWeight: '600' },

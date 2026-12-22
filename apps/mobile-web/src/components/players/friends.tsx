@@ -20,7 +20,7 @@ import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
 import { Check, Image as ImageIcon, Layers, Trash, UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { ArtistCredit } from '@/components/card-text';
@@ -442,11 +442,17 @@ function OpponentDeckDialog({
         }}
       />
 
-      <DialogText muted>Partner</DialogText>
-      <DialogActions>
-        <DialogButton label="No partner" accessibilityLabel="No partner commander" selected={!hasPartner} onPress={() => setHasPartner(false)} />
-        <DialogButton label="Has a partner" accessibilityLabel="Has a partner commander" selected={hasPartner} onPress={() => setHasPartner(true)} />
-      </DialogActions>
+      <View style={styles.partnerRow}>
+        <Text style={[styles.resultName, { color: colors.text }]}>Partner</Text>
+        <Switch
+          accessibilityLabel="Partner"
+          value={hasPartner}
+          onValueChange={setHasPartner}
+          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+          thumbColor="#fff"
+          {...{ activeThumbColor: '#fff' }}
+        />
+      </View>
       {hasPartner && (
         <>
           {partner && (
@@ -542,6 +548,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   addFriendText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  partnerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   chosen: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, zIndex: 5 },
   chosenInfo: { flex: 1, minWidth: 0, gap: 4 },
   artColumn: { gap: spacing.sm, alignItems: 'flex-start' },

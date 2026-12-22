@@ -37,6 +37,8 @@ export interface GameSeatDetail extends GameSeatRow {
   cover_printing_id: string | null;
   /** The printing of the deck's second commander, when it has one (a partner); null otherwise. */
   partner_printing_id: string | null;
+  /** The printing of the deck's first commander (not its chosen artwork); null without a deck or commander. */
+  commander_printing_id: string | null;
 }
 
 /** An ended game, as listed in the game history. */
@@ -75,7 +77,12 @@ const seatColumns = `seat.*,
     (SELECT entry.printing_id FROM deck_entry entry
       WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
       ORDER BY entry.id LIMIT 1 OFFSET 1),
-    opponent.partner_commander) AS partner_printing_id`;
+    opponent.partner_commander) AS partner_printing_id,
+  COALESCE(
+    (SELECT entry.printing_id FROM deck_entry entry
+      WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
+      ORDER BY entry.id LIMIT 1),
+    opponent.commander) AS commander_printing_id`;
 
 const seatJoins = `FROM game_seat seat
   JOIN profile ON profile.id = seat.profile_id
