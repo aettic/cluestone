@@ -36,18 +36,20 @@ export function measureRevision(cards: readonly DeckCard[], identity: readonly s
     types.set(type, (types.get(type) ?? 0) + quantity);
   }
   const stats = manaStats(cards);
-  const cost = new Map<string, number>();
-  stats.curve.forEach((count, value) => cost.set(`Mana value ${value === maxCurveBucket ? `${value}+` : value}`, count));
-  cost.set('Average mana value', averageManaValue(stats) ?? 0);
-  const pips = new Map(pipCodes.map((code) => [`${colorNames[code]} pips`, stats.pips[code]] as const));
+  const curve = new Map<string, number>();
+  stats.curve.forEach((count, value) => curve.set(value === maxCurveBucket ? `${value}+` : String(value), count));
+  const average = new Map([['Average mana value', averageManaValue(stats) ?? 0]]);
+  const pips = new Map(pipCodes.map((code) => [colorNames[code], stats.pips[code]] as const));
   const made = manaProduction(cards, identity);
-  const production = new Map(pipCodes.map((code) => [`Makes ${colorNames[code].toLowerCase()}`, made[code]] as const));
+  const production = new Map(pipCodes.map((code) => [colorNames[code], made[code]] as const));
   const roles = new Map<string, number>();
   const labels = roleDefinitions(cards);
   for (const [id, count] of roleCounts(cards, roleIndex)) roles.set(labels.get(id) ?? id, count);
   return {
     'Card types': types,
-    'Mana cost': new Map([...cost, ...pips]),
+    'Mana curve': curve,
+    'Average mana value': average,
+    'Color pips': pips,
     'Mana production': production,
     Bracket: new Map([['Game Changers', statusCounts(cards).gameChanger]]),
     'Card roles': roles,
@@ -55,15 +57,15 @@ export function measureRevision(cards: readonly DeckCard[], identity: readonly s
 }
 
 /** The measures that differ between two revisions, by section; sections with no change are left out. */
-export function compareMeasures(from: Measures, to: Measures): { section: string; changes: MeasureChange[] }[] {
+export function compareMeasures(from: Measures, to: Measures): { section: string; changes: MeasureChange[]; all: MeasureChange[] }[] {
   return Object.keys(from).flatMap((section) => {
     const before = from[section]!;
     const after = to[section]!;
-    const changes = [...new Set([...before.keys(), ...after.keys()])].flatMap((label) => {
-      const a = before.get(label) ?? 0;
-      const b = after.get(label) ?? 0;
-      return a === b ? [] : [{ label, from: a, to: b }];
-    });
-    return changes.length > 0 ? [{ section, changes }] : [];
+    // Every item with a value in either revision (the curve keeps all its columns), and the ones that changed.
+    const all = [...new Set([...before.keys(), ...after.keys()])]
+      .map((label) => ({ label, from: before.get(label) ?? 0, to: after.get(label) ?? 0 }))
+      .filter((row) => section === 'Mana curve' || row.from !== 0 || row.to !== 0);
+    const changes = all.filter((row) => row.from !== row.to);
+    return changes.length > 0 ? [{ section, changes, all }] : [];
   });
 }

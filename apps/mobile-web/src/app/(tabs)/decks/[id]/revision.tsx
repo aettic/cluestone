@@ -79,11 +79,13 @@ export default function RevisionScreen() {
   // A card in a comparison by its Oracle card: from the newer list when it's there, else from this one.
   const entryFor = (key: string): ListEntry | undefined =>
     otherEntries.find((entry) => entry.card?.oracleId === key) ?? entries.find((entry) => entry.card?.oracleId === key);
-  const measures = useMemo(() => {
+  const allMeasures = useMemo(() => {
     if (!data?.other) return undefined;
     const otherCards = otherEntries.map(toDeckCard);
     return compareMeasures(measureRevision(deckCards, identity, roleIndex), measureRevision(otherCards, identity, roleIndex));
   }, [data, otherEntries, deckCards, identity, roleIndex]);
+  const bracketChange = allMeasures?.find((block) => block.section === 'Bracket')?.changes[0];
+  const measures = allMeasures?.filter((block) => block.section !== 'Bracket');
   const diff = useMemo(
     () => (data?.other ? diffRevisions(listed(entries), listed(data.other.entries)) : undefined),
     [data, entries],
@@ -117,6 +119,12 @@ export default function RevisionScreen() {
                   </Text>
                   <ManaPips identity={identity} />
                   <Text style={[styles.meta, { color: colors.textMuted }]}>{mainCount(deckCards)} cards</Text>
+                  {!!deck.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text>}
+                  {bracketChange && (
+                    <Text style={[styles.meta, { color: bracketChange.to > bracketChange.from ? winColor : lossColor }]}>
+                      Game Changers {bracketChange.from} → {bracketChange.to}
+                    </Text>
+                  )}
                 </>
               )}
             </View>
@@ -171,12 +179,12 @@ export default function RevisionScreen() {
                   <View style={styles.group}>
                     <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
                     {measures.map((block) => (
-                      <MeasureGroup key={block.section} title={block.section} changes={block.changes} />
+                      <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} />
                     ))}
                   </View>
                 )}
                 {measures && measures.length === 0 && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
-                <Text style={{ color: colors.textMuted }}>Bracket is set on the deck as a whole, so only its Game Changers can differ between revisions.</Text>
+                <Text style={{ color: colors.textMuted }}>The deck’s bracket is one setting for the whole deck, so the header shows how Game Changers changed instead.</Text>
               </>
             )}
 
@@ -258,22 +266,88 @@ function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'
   return <CardDialog {...props} onEdit={async () => {}} />;
 }
 
-function MeasureGroup({ title, changes }: { title: string; changes: MeasureChange[] }) {
+const barHeight = 120;
+
+/**
+ * A measure compared across two revisions as bars: the part both have in the usual color, a gain on
+ * top in green and a loss in red. The mana curve is columns, one per mana value; the rest are rows.
+ */
+function MeasureGroup({ title, changes, all }: { title: string; changes: MeasureChange[]; all: MeasureChange[] }) {
   const colors = usePalette();
   const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
+  const peak = Math.max(1, ...all.map((row) => Math.max(row.from, row.to)));
+  const heading = (
+    <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+      <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
+    </View>
+  );
+  const note = (row: MeasureChange) => (row.from === row.to ? format(row.to) : `${format(row.from)} → ${format(row.to)}`);
+  if (title === 'Mana curve')
+    return (
+      <View style={styles.group}>
+        {heading}
+        <View style={styles.columns}>
+          {all.map((row) => {
+            const kept = Math.min(row.from, row.to);
+            const diff = Math.abs(row.to - row.from);
+            return (
+              <View key={row.label} style={styles.column} accessibilityLabel={`Mana value ${row.label}: ${note(row)}`}>
+                <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
+                  {row.from === row.to ? row.to : `${row.to > row.from ? '+' : '−'}${diff}`}
+                </Text>
+                <View style={[styles.columnTrack, { height: barHeight, borderColor: colors.border }]}>
+                  {diff > 0 && <View style={{ height: (diff / peak) * barHeight, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: colors.tint }} />
+                </View>
+                <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+                <Text style={[styles.columnSmall, { color: colors.textMuted }]}>{row.from === row.to ? '' : `${row.from}→${row.to}`}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    );
+  if (title === 'Average mana value')
+    return (
+      <View style={styles.group}>
+        {heading}
+        {changes.map((row) => (
+          <Text key={row.label} style={{ color: colors.text }}>
+            {format(row.from)} → <Text style={{ color: row.to > row.from ? winColor : lossColor, fontWeight: '700' }}>{format(row.to)}</Text>
+          </Text>
+        ))}
+      </View>
+    );
+  if (title === 'Bracket')
+    return (
+      <View style={styles.group}>
+        {heading}
+        {changes.map((row) => (
+          <Text key={row.label} style={{ color: colors.text }}>
+            {row.label}: {format(row.from)} → <Text style={{ color: row.to > row.from ? winColor : lossColor, fontWeight: '700' }}>{format(row.to)}</Text>
+          </Text>
+        ))}
+      </View>
+    );
   return (
     <View style={styles.group}>
-      <View style={[styles.groupHeader, { borderColor: colors.border }]}>
-        <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
-      </View>
-      {changes.map((change) => (
-        <View key={change.label} style={styles.row}>
-          <Text style={[styles.rowValue, styles.measureValue, { color: change.to > change.from ? winColor : lossColor }]}>
-            {format(change.from)} → {format(change.to)}
-          </Text>
-          <Text style={[styles.rowName, { color: colors.text }]}>{change.label}</Text>
-        </View>
-      ))}
+      {heading}
+      {all.map((row) => {
+        const kept = Math.min(row.from, row.to);
+        const diff = Math.abs(row.to - row.from);
+        return (
+          <View key={row.label} style={styles.barRow} accessibilityLabel={`${row.label}: ${note(row)}`}>
+            <Text numberOfLines={1} style={[styles.barLabel, { color: colors.text }]}>
+              {row.label}
+            </Text>
+            <View style={[styles.barTrack, { borderColor: colors.border }]}>
+              <View style={{ width: `${(kept / peak) * 100}%`, backgroundColor: colors.tint }} />
+              {diff > 0 && <View style={{ width: `${(diff / peak) * 100}%`, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+            </View>
+            <Text style={[styles.barNote, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>{note(row)}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -345,7 +419,16 @@ const styles = StyleSheet.create({
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
   statsTitle: { fontSize: 22, fontWeight: '700' },
-  measureValue: { width: 96 },
+  columns: { flexDirection: 'row', gap: 4 },
+  column: { flex: 1, alignItems: 'center', gap: 2 },
+  columnTrack: { width: '100%', justifyContent: 'flex-end', borderBottomWidth: StyleSheet.hairlineWidth },
+  columnCount: { fontSize: 13, fontWeight: '700' },
+  columnLabel: { fontSize: 14, fontWeight: '600' },
+  columnSmall: { fontSize: 10, minHeight: 12 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 2 },
+  barLabel: { width: 110, fontSize: 14 },
+  barTrack: { flex: 1, flexDirection: 'row', height: 14, borderLeftWidth: StyleSheet.hairlineWidth },
+  barNote: { width: 72, textAlign: 'right', fontSize: 13, fontWeight: '600' },
   rowValue: { width: 64, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowName: { flex: 1, fontSize: 15 },
 });
