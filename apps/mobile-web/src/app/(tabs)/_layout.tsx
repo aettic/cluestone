@@ -51,7 +51,7 @@ function DuoTabsBody() {
   return (
     <View style={{ flex: 1 }}>
       {/* On iPad the tab bar can turn into the system sidebar (landscape / wide windows), like Notes and Files. */}
-      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short} sidebarAdaptable={Platform.OS === 'ios' && Platform.isPad}>
+      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short} sidebarAdaptable={Platform.OS === 'ios' && Platform.isPad} preferredPlacement={Platform.OS === 'ios' && Platform.isPad ? 'sidebar' : undefined}>
         {tabButtons.map(({ route, label, sfSymbol }) => (
           <NativeTabs.Trigger key={route} name={route}>
             <NativeTabs.Trigger.Icon sf={sfSymbol} />
