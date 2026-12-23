@@ -109,6 +109,11 @@ export function GameMenu({
   // As big as fits around the button, so no wedge is cut off by the window edge.
   const room = Math.min(center.x, window.width - center.x, center.y, window.height - center.y) - 8;
   const size = Math.max(centerSize * 2.6, Math.min(window.width * 0.94, window.height * 0.76, 560, room * 2));
+  // The center was measured for this window size; if the window changes (rotation, Duo opening or closing), close rather than show a stale wheel.
+  const opened = useRef({ width: window.width, height: window.height });
+  useEffect(() => {
+    if (opened.current.width !== window.width || opened.current.height !== window.height) onClose();
+  }, [window.width, window.height, onClose]);
   const [spread] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.spring(spread, { toValue: 1, useNativeDriver: true, speed: 22, bounciness: 4 }).start();

@@ -1,6 +1,6 @@
 import { ArrowRight } from 'lucide-react-native';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 
 import { usePalette } from '@/theme/use-palette';
 
@@ -27,15 +27,12 @@ export function TurnButton({
   disabled,
   onAdvance,
   onOpenMenu,
-  menuOpen,
 }: {
   size: number;
   disabled?: boolean;
   onAdvance: () => void;
   /** Gets the button's center, so the menu can open around it. */
   onOpenMenu: (center: Point) => void;
-  /** While the menu is open, the button's center is re-reported whenever the window changes. */
-  menuOpen?: boolean;
 }) {
   const colors = usePalette();
   const button = useRef<ComponentRef<typeof View>>(null);
@@ -45,14 +42,6 @@ export function TurnButton({
   const border = Math.max(4, size * 0.05);
   const openMenu = () =>
     button.current?.measureInWindow((x, y, width, height) => onOpenMenu({ x: x + width / 2, y: y + height / 2 }));
-  const window = useWindowDimensions();
-  // Rotation or the Duo opening and closing moves the button; the open menu follows it.
-  useEffect(() => {
-    if (!menuOpen) return;
-    const timer = setTimeout(openMenu, 150);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [menuOpen, window.width, window.height, size]);
   return (
     <Pressable
       ref={button}
