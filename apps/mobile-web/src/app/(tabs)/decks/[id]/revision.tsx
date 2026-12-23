@@ -288,6 +288,8 @@ const manaCodes: Record<string, Pip> = { White: 'W', Blue: 'U', Black: 'B', Red:
 /** The usual bar color: a medium grey, with green and red for gains and losses. */
 const barGrey = '#8e8e93';
 const barRadius = 5;
+/** The empty space between a bar and its green or red tip. */
+const tipGap = 5;
 
 /**
  * A measure compared across two revisions as bars: the part both have in the usual color, a gain on
@@ -320,8 +322,8 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
                 <View style={[styles.columnTrack, { height: barHeight }]}>
                   {/* The stack is as tall as the taller revision and rounds all its corners, so every bar has a rounded top. */}
                   <View style={[styles.stack, { height: (Math.max(row.from, row.to) / peak) * barHeight }]}>
-                    {diff > 0 && <View style={{ flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
-                    <View style={{ flex: kept, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }} />
+                    {diff > 0 && <View style={[styles.piece, { flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }]} />}
+                    {kept > 0 && <View style={[styles.piece, { flex: kept, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }]} />}
                   </View>
                 </View>
                 {manaCodes[row.label] ? (
@@ -377,8 +379,8 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
             </Text>
             <View style={styles.barTrack}>
               <View style={[styles.barStack, { width: `${(Math.max(row.from, row.to) / peak) * 100}%` }]}>
-                <View style={{ flex: kept, backgroundColor: barGrey }} />
-                {diff > 0 && <View style={{ flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+                {kept > 0 && <View style={[styles.piece, { flex: kept, backgroundColor: barGrey }]} />}
+                {diff > 0 && <View style={[styles.piece, { flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }]} />}
               </View>
             </View>
             <Text style={[styles.barNote, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>{note(row)}</Text>
@@ -459,8 +461,9 @@ const styles = StyleSheet.create({
   columns: { flexDirection: 'row', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
   column: { flex: 1, alignItems: 'center', gap: 6 },
   columnTrack: { width: '100%', justifyContent: 'flex-end' },
-  stack: { borderRadius: barRadius, overflow: 'hidden' },
-  barStack: { flexDirection: 'row', height: 16, borderRadius: barRadius, overflow: 'hidden' },
+  stack: { gap: tipGap },
+  piece: { borderRadius: barRadius },
+  barStack: { flexDirection: 'row', height: 16, gap: tipGap },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   pairItem: { flexGrow: 1, minWidth: 300 },
   columnCount: { fontSize: 13, fontWeight: '700' },
