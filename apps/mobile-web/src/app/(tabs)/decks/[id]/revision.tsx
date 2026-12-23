@@ -181,9 +181,22 @@ export default function RevisionScreen() {
                 {measures && measures.length > 0 && (
                   <View style={styles.group}>
                     <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
-                    {measures.map((block) => (
-                      <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} />
-                    ))}
+                    {measures.map((block) => {
+                      if (block.section === 'Color pips' && measures.some((other) => other.section === 'Mana curve')) return null;
+                      const group = <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} />;
+                      const pips = block.section === 'Mana curve' ? measures.find((other) => other.section === 'Color pips') : undefined;
+                      // The curve and the color pips sit side by side when there's room.
+                      return pips ? (
+                        <View key={block.section} style={styles.pair}>
+                          <View style={[styles.pairItem, { flexGrow: 3 }]}>{group}</View>
+                          <View style={[styles.pairItem, { flexGrow: 2 }]}>
+                            <MeasureGroup title={pips.section} changes={pips.changes} all={pips.all} />
+                          </View>
+                        </View>
+                      ) : (
+                        group
+                      );
+                    })}
                   </View>
                 )}
                 {measures && measures.every((block) => block.changes.length === 0) && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
@@ -304,9 +317,12 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
                 <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
                   {row.from === row.to ? row.to : `${row.to > row.from ? '+' : '−'}${diff}`}
                 </Text>
-                <View style={[styles.columnTrack, { height: barHeight, borderColor: colors.border }]}>
-                  {diff > 0 && <View style={{ height: (diff / peak) * barHeight, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
-                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }} />
+                <View style={[styles.columnTrack, { height: barHeight }]}>
+                  {/* The stack is as tall as the taller revision and rounds all its corners, so every bar has a rounded top. */}
+                  <View style={[styles.stack, { height: (Math.max(row.from, row.to) / peak) * barHeight }]}>
+                    {diff > 0 && <View style={{ flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+                    <View style={{ flex: kept, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }} />
+                  </View>
                 </View>
                 {manaCodes[row.label] ? (
                   <SvgXml xml={manaSymbols[manaCodes[row.label]!].circle} width={22} height={22} />
@@ -359,9 +375,11 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
             <Text numberOfLines={1} style={[styles.barLabel, { color: colors.text }]}>
               {row.label}
             </Text>
-            <View style={[styles.barTrack, { borderColor: colors.border }]}>
-              <View style={{ width: `${(kept / peak) * 100}%`, backgroundColor: colors.tint }} />
-              {diff > 0 && <View style={{ width: `${(diff / peak) * 100}%`, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+            <View style={styles.barTrack}>
+              <View style={[styles.barStack, { width: `${(Math.max(row.from, row.to) / peak) * 100}%` }]}>
+                <View style={{ flex: kept, backgroundColor: barGrey }} />
+                {diff > 0 && <View style={{ flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
+              </View>
             </View>
             <Text style={[styles.barNote, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>{note(row)}</Text>
           </View>
@@ -440,13 +458,17 @@ const styles = StyleSheet.create({
   statsTitle: { fontSize: 22, fontWeight: '700' },
   columns: { flexDirection: 'row', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
   column: { flex: 1, alignItems: 'center', gap: 6 },
-  columnTrack: { width: '100%', justifyContent: 'flex-end', borderRadius: barRadius, overflow: 'hidden' },
+  columnTrack: { width: '100%', justifyContent: 'flex-end' },
+  stack: { borderRadius: barRadius, overflow: 'hidden' },
+  barStack: { flexDirection: 'row', height: 16, borderRadius: barRadius, overflow: 'hidden' },
+  pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
+  pairItem: { flexGrow: 1, minWidth: 300 },
   columnCount: { fontSize: 13, fontWeight: '700' },
   columnLabel: { fontSize: 14, fontWeight: '600' },
   columnSmall: { fontSize: 10, minHeight: 12 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 5 },
   barLabel: { width: 110, fontSize: 14 },
-  barTrack: { flex: 1, flexDirection: 'row', height: 16, borderRadius: barRadius, overflow: 'hidden' },
+  barTrack: { flex: 1, height: 16 },
   barNote: { width: 72, textAlign: 'right', fontSize: 13, fontWeight: '600' },
   rowValue: { width: 64, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowName: { flex: 1, fontSize: 15 },
