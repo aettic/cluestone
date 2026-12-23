@@ -3,10 +3,10 @@ import { type DiffCard, diffRevisions, mainCount, roleDefinitions } from '@clues
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeftRight, ChevronLeft } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
-import { useCardPreview } from '@/components/deck/card-preview';
+import { type Hovered, hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { CardDialog } from '@/components/deck/card-dialog';
 import { CardLabels } from '@/components/deck/card-labels';
 import { CardProblems, DeckCards, groupEntries, toDeckCard, tokenGroups } from '@/components/deck/deck-cards';
@@ -20,8 +20,9 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { useDatabase } from '@/data/database';
-import { annotateCard, loadDeckList } from '@/data/deck-list';
+import { type ListEntry, annotateCard, loadDeckList } from '@/data/deck-list';
 import { lossColor, winColor } from '@/data/games';
+import { type MeasureChange, compareMeasures, measureRevision } from '@/data/revision-compare';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -73,7 +74,16 @@ export default function RevisionScreen() {
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
   const commanders = mainShown.filter((entry) => entry.commander === 1 && entry.section === 'main');
   const groups = [...groupEntries(mainShown), ...tokenGroups(mainShown)];
-  const opened = entries.find((entry) => entry.id === openId);
+  const otherEntries = useMemo(() => data?.other?.entries ?? [], [data]);
+  const opened = [...entries, ...otherEntries].find((entry) => entry.id === openId);
+  // A card in a comparison by its Oracle card: from the newer list when it's there, else from this one.
+  const entryFor = (key: string): ListEntry | undefined =>
+    otherEntries.find((entry) => entry.card?.oracleId === key) ?? entries.find((entry) => entry.card?.oracleId === key);
+  const measures = useMemo(() => {
+    if (!data?.other) return undefined;
+    const otherCards = otherEntries.map(toDeckCard);
+    return compareMeasures(measureRevision(deckCards, identity, roleIndex), measureRevision(otherCards, identity, roleIndex));
+  }, [data, otherEntries, deckCards, identity, roleIndex]);
   const diff = useMemo(
     () => (data?.other ? diffRevisions(listed(entries), listed(data.other.entries)) : undefined),
     [data, entries],
@@ -147,13 +157,26 @@ export default function RevisionScreen() {
                   From {label(number)} to {label(data.against!)}: {diff.added.length} added, {diff.removed.length} removed, {diff.changed.length}{' '}
                   with a different count, {diff.unchanged} the same.
                 </Text>
-                <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} />
-                <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} />
+                <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
+                <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
                 <DiffGroup
                   title="Count changed"
                   color={colors.textMuted}
                   rows={diff.changed.map((card) => ({ key: card.key, name: card.name, value: `${card.from} → ${card.to}` }))}
+                  entryFor={entryFor}
+                  onOpen={setOpenId}
+                  onHover={setHovered}
                 />
+                {measures && measures.length > 0 && (
+                  <View style={styles.group}>
+                    <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
+                    {measures.map((block) => (
+                      <MeasureGroup key={block.section} title={block.section} changes={block.changes} />
+                    ))}
+                  </View>
+                )}
+                {measures && measures.length === 0 && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
+                <Text style={{ color: colors.textMuted }}>Bracket is set on the deck as a whole, so only its Game Changers can differ between revisions.</Text>
               </>
             )}
 
@@ -235,7 +258,42 @@ function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'
   return <CardDialog {...props} onEdit={async () => {}} />;
 }
 
-function DiffGroup({ title, color, rows }: { title: string; color: string; rows: { key: string; name: string; value: string }[] }) {
+function MeasureGroup({ title, changes }: { title: string; changes: MeasureChange[] }) {
+  const colors = usePalette();
+  const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
+  return (
+    <View style={styles.group}>
+      <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
+      </View>
+      {changes.map((change) => (
+        <View key={change.label} style={styles.row}>
+          <Text style={[styles.rowValue, styles.measureValue, { color: change.to > change.from ? winColor : lossColor }]}>
+            {format(change.from)} → {format(change.to)}
+          </Text>
+          <Text style={[styles.rowName, { color: colors.text }]}>{change.label}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DiffGroup({
+  title,
+  color,
+  rows,
+  entryFor,
+  onOpen,
+  onHover,
+}: {
+  title: string;
+  color: string;
+  rows: { key: string; name: string; value: string }[];
+  entryFor: (key: string) => ListEntry | undefined;
+  onOpen: (entryId: string) => void;
+  /** Alt-hover preview on the web. */
+  onHover: (hovered: Hovered | undefined) => void;
+}) {
   const colors = usePalette();
   if (rows.length === 0) return null;
   return (
@@ -245,10 +303,27 @@ function DiffGroup({ title, color, rows }: { title: string; color: string; rows:
         <Text style={[styles.groupCount, { color: colors.textMuted }]}>{rows.length}</Text>
       </View>
       {rows.map((row) => (
-        <View key={row.key} style={styles.row}>
+        <Pressable
+          key={row.key}
+          accessibilityRole="button"
+          accessibilityLabel={`${row.value} ${row.name}`}
+          onPress={() => {
+            const entry = entryFor(row.key);
+            if (entry) onOpen(entry.id);
+          }}
+          {...(Platform.OS === 'web'
+            ? {
+                onHoverIn: (event: unknown) => {
+                  const rect = hoveredRect(event);
+                  if (rect) onHover({ image: entryFor(row.key)?.card?.images[0]?.normal, rect, kind: 'row' });
+                },
+                onHoverOut: () => onHover(undefined),
+              }
+            : {})}
+          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}>
           <Text style={[styles.rowValue, { color }]}>{row.value}</Text>
           <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
-        </View>
+        </Pressable>
       ))}
     </View>
   );
@@ -269,6 +344,8 @@ const styles = StyleSheet.create({
   groupTitle: { flex: 1, fontSize: 20, fontWeight: '700' },
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
+  statsTitle: { fontSize: 22, fontWeight: '700' },
+  measureValue: { width: 96 },
   rowValue: { width: 64, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowName: { flex: 1, fontSize: 15 },
 });
