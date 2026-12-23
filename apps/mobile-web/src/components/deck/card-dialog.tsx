@@ -153,7 +153,7 @@ export function CardDialog({
                 cachePolicy="memory-disk"
                 accessibilityLabel={`${name} card image${faces.length > 1 ? (face === 0 ? ', front face' : ', back face') : ''}`}
               />
-              <FoilShine finish={entry.finish} radius={22} />
+              <FoilShine finish={entry.finish} radius={22} tilt />
             </Animated.View>
             {faces.length > 1 && <FlipButton cardWidth={cardWidth} onFlip={flip} />}
           </View>
