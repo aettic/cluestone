@@ -72,14 +72,12 @@ function NativeShine({ finish, radius, followTilt }: { finish: Exclude<Finish, '
   const reduced = useReducedMotion();
   // With a motion sensor the sheen follows the tilt of the device (and the sensor runs only while this card
   // is mounted); without one it drifts on the shared idle clock.
-  const [tiltMode, setTiltMode] = useState<boolean | undefined>(undefined);
+  const [sensorMode, setTiltMode] = useState<boolean | undefined>(undefined);
+  const tiltMode = followTilt ? sensorMode : false;
   const tilt = useSharedValue(0);
   useEffect(() => {
     let cancelled = false;
-    if (!followTilt) {
-      setTiltMode(false);
-      return;
-    }
+    if (!followTilt) return;
     foilTiltAvailable().then((ok) => !cancelled && setTiltMode(ok));
     return () => {
       cancelled = true;
