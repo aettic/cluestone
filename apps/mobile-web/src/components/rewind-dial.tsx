@@ -1,4 +1,4 @@
-import { type TrackerGame, rewindLabels, rewindMaxAngle, rewindStep, snapshotAt } from '@cluestone/domain';
+import { type TrackerGame, rewindLabels, rewindMaxAngle, rewindStep, snapshotAt, turnOrder } from '@cluestone/domain';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Animated, type GestureResponderEvent, StyleSheet, Text, type TextStyle, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -274,10 +274,10 @@ export function RewindPreview({ game, back }: { game: TrackerGame; back: number 
         {back === 0 ? 'Now · ' : ''}Turn {snapshot.turn} · Round {snapshot.round}
       </Text>
       <View style={styles.seats}>
-        {snapshot.life.map((life, seat) => (
+        {turnOrder(game.seatCount).map((seat) => (
           <View key={seat} style={styles.seat}>
             <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />
-            <Text style={[styles.life, { color: colors.text }, snapshot.activeSeat === seat && styles.active]}>{life}</Text>
+            <Text style={[styles.life, { color: colors.text }, snapshot.activeSeat === seat && styles.active]}>{snapshot.life[seat]}</Text>
           </View>
         ))}
       </View>
