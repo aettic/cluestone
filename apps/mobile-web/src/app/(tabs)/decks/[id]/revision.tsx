@@ -1,17 +1,20 @@
 import { listRevisions } from '@cluestone/db';
-import { type DiffCard, diffRevisions, mainCount, roleDefinitions } from '@cluestone/domain';
+import { type DiffCard, type Pip, diffRevisions, mainCount, roleDefinitions } from '@cluestone/domain';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeftRight, ChevronLeft } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
+import { SvgXml } from 'react-native-svg';
 import { type Hovered, hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { CardDialog } from '@/components/deck/card-dialog';
 import { CardLabels } from '@/components/deck/card-labels';
 import { CardProblems, DeckCards, groupEntries, toDeckCard, tokenGroups } from '@/components/deck/deck-cards';
 import { type CardFilter, FilterDialog, isFiltering, matchesFilter, noFilter } from '@/components/deck/deck-dialogs';
 import { ListControls } from '@/components/deck/list-controls';
+import { pipColors } from '@/components/deck/info-pane';
+import { manaSymbols } from '@/components/mana-symbol-data';
 import { Chip } from '@/components/games/chip';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body, Card } from '@/components/screen';
@@ -267,15 +270,11 @@ function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'
 }
 
 const barHeight = 120;
-/** The color of each mana color's bar. */
-const manaColors: Record<string, string> = {
-  White: '#e8e2c4',
-  Blue: '#3b82c4',
-  Black: '#6b5a73',
-  Red: '#d3452f',
-  Green: '#3a9a5b',
-  Colorless: '#9ca3af',
-};
+/** The mana color a column stands for, by the name the comparison gives it. */
+const manaCodes: Record<string, Pip> = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
+/** The usual bar color: a medium grey, with green and red for gains and losses. */
+const barGrey = '#8e8e93';
+const barRadius = 5;
 
 /**
  * A measure compared across two revisions as bars: the part both have in the usual color, a gain on
@@ -307,9 +306,13 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
                 </Text>
                 <View style={[styles.columnTrack, { height: barHeight, borderColor: colors.border }]}>
                   {diff > 0 && <View style={{ height: (diff / peak) * barHeight, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
-                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: manaColors[row.label] ?? colors.tint }} />
+                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }} />
                 </View>
-                <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+                {manaCodes[row.label] ? (
+                  <SvgXml xml={manaSymbols[manaCodes[row.label]!].circle} width={22} height={22} />
+                ) : (
+                  <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+                )}
                 <Text style={[styles.columnSmall, { color: colors.textMuted }]}>{row.from === row.to ? '' : `${row.from}→${row.to}`}</Text>
               </View>
             );
@@ -429,21 +432,21 @@ const styles = StyleSheet.create({
   banner: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   bannerText: { fontSize: 18, fontWeight: '700' },
   bannerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  group: { gap: 2 },
+  group: { gap: 4, paddingBottom: spacing.sm },
   groupHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 4, marginBottom: 4 },
   groupTitle: { flex: 1, fontSize: 20, fontWeight: '700' },
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
   statsTitle: { fontSize: 22, fontWeight: '700' },
-  columns: { flexDirection: 'row', gap: 4 },
-  column: { flex: 1, alignItems: 'center', gap: 2 },
-  columnTrack: { width: '100%', justifyContent: 'flex-end', borderBottomWidth: StyleSheet.hairlineWidth },
+  columns: { flexDirection: 'row', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
+  column: { flex: 1, alignItems: 'center', gap: 6 },
+  columnTrack: { width: '100%', justifyContent: 'flex-end', borderRadius: barRadius, overflow: 'hidden' },
   columnCount: { fontSize: 13, fontWeight: '700' },
   columnLabel: { fontSize: 14, fontWeight: '600' },
   columnSmall: { fontSize: 10, minHeight: 12 },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 2 },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 5 },
   barLabel: { width: 110, fontSize: 14 },
-  barTrack: { flex: 1, flexDirection: 'row', height: 14, borderLeftWidth: StyleSheet.hairlineWidth },
+  barTrack: { flex: 1, flexDirection: 'row', height: 16, borderRadius: barRadius, overflow: 'hidden' },
   barNote: { width: 72, textAlign: 'right', fontSize: 13, fontWeight: '600' },
   rowValue: { width: 64, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
   rowName: { flex: 1, fontSize: 15 },
