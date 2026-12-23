@@ -67,7 +67,7 @@ function useIdleClock(active: boolean): SharedValue<number> {
 }
 
 /** The native shimmer: a 3x-wide gradient, tilted 145 degrees like the CSS one, slid from -2w to 0. */
-function NativeShine({ finish, radius }: { finish: Exclude<Finish, 'nonfoil'>; radius: number }) {
+function NativeShine({ finish, radius, followTilt }: { finish: Exclude<Finish, 'nonfoil'>; radius: number; followTilt: boolean }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const reduced = useReducedMotion();
   // With a motion sensor the sheen follows the tilt of the device (and the sensor runs only while this card
@@ -76,11 +76,15 @@ function NativeShine({ finish, radius }: { finish: Exclude<Finish, 'nonfoil'>; r
   const tilt = useSharedValue(0);
   useEffect(() => {
     let cancelled = false;
+    if (!followTilt) {
+      setTiltMode(false);
+      return;
+    }
     foilTiltAvailable().then((ok) => !cancelled && setTiltMode(ok));
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [followTilt]);
   useEffect(() => {
     if (!tiltMode || reduced) return;
     return subscribeFoilTilt((value) => {
@@ -124,10 +128,13 @@ function NativeShine({ finish, radius }: { finish: Exclude<Finish, 'nonfoil'>; r
   );
 }
 
-/** A shimmer over a card image that has a foil or etched finish. Put it inside the image's box. */
-export function FoilShine({ finish, radius }: { finish: Finish; radius: number }) {
+/**
+ * A shimmer over a card image that has a foil or etched finish. Put it inside the image's box. It drifts on its own;
+ * with `tilt` (card view only) it follows the tilt of the device instead, where there is a motion sensor.
+ */
+export function FoilShine({ finish, radius, tilt = false }: { finish: Finish; radius: number; tilt?: boolean }) {
   if (finish === 'nonfoil') return null;
-  if (Platform.OS !== 'web') return <NativeShine finish={finish} radius={radius} />;
+  if (Platform.OS !== 'web') return <NativeShine finish={finish} radius={radius} followTilt={tilt} />;
   return (
     <View pointerEvents="none" style={[styles.shine, { borderRadius: radius }]}>
       {/* A plain element, because react-native-web's View has no className and no CSS animation. */}
