@@ -183,7 +183,7 @@ export default function RevisionScreen() {
                     ))}
                   </View>
                 )}
-                {measures && measures.length === 0 && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
+                {measures && measures.every((block) => block.changes.length === 0) && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
                 <Text style={{ color: colors.textMuted }}>The deck’s bracket is one setting for the whole deck, so the header shows how Game Changers changed instead.</Text>
               </>
             )}
@@ -267,6 +267,15 @@ function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'
 }
 
 const barHeight = 120;
+/** The color of each mana color's bar. */
+const manaColors: Record<string, string> = {
+  White: '#e8e2c4',
+  Blue: '#3b82c4',
+  Black: '#6b5a73',
+  Red: '#d3452f',
+  Green: '#3a9a5b',
+  Colorless: '#9ca3af',
+};
 
 /**
  * A measure compared across two revisions as bars: the part both have in the usual color, a gain on
@@ -282,7 +291,8 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
     </View>
   );
   const note = (row: MeasureChange) => (row.from === row.to ? format(row.to) : `${format(row.from)} → ${format(row.to)}`);
-  if (title === 'Mana curve')
+  const columnar = title === 'Mana curve' || title === 'Color pips' || title === 'Mana production';
+  if (columnar)
     return (
       <View style={styles.group}>
         {heading}
@@ -291,13 +301,13 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
             const kept = Math.min(row.from, row.to);
             const diff = Math.abs(row.to - row.from);
             return (
-              <View key={row.label} style={styles.column} accessibilityLabel={`Mana value ${row.label}: ${note(row)}`}>
+              <View key={row.label} style={styles.column} accessibilityLabel={`${row.label}: ${note(row)}`}>
                 <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
                   {row.from === row.to ? row.to : `${row.to > row.from ? '+' : '−'}${diff}`}
                 </Text>
                 <View style={[styles.columnTrack, { height: barHeight, borderColor: colors.border }]}>
                   {diff > 0 && <View style={{ height: (diff / peak) * barHeight, backgroundColor: row.to > row.from ? winColor : lossColor }} />}
-                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: colors.tint }} />
+                  <View style={{ height: (kept / peak) * barHeight, backgroundColor: manaColors[row.label] ?? colors.tint }} />
                 </View>
                 <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
                 <Text style={[styles.columnSmall, { color: colors.textMuted }]}>{row.from === row.to ? '' : `${row.from}→${row.to}`}</Text>
@@ -311,9 +321,15 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
     return (
       <View style={styles.group}>
         {heading}
-        {changes.map((row) => (
+        {all.map((row) => (
           <Text key={row.label} style={{ color: colors.text }}>
-            {format(row.from)} → <Text style={{ color: row.to > row.from ? winColor : lossColor, fontWeight: '700' }}>{format(row.to)}</Text>
+            {row.from === row.to ? (
+              `${format(row.to)} in both`
+            ) : (
+              <>
+                {format(row.from)} → <Text style={{ color: row.to > row.from ? winColor : lossColor, fontWeight: '700' }}>{format(row.to)}</Text>
+              </>
+            )}
           </Text>
         ))}
       </View>

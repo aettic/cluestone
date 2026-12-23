@@ -66,6 +66,7 @@ export function compareMeasures(from: Measures, to: Measures): { section: string
       .map((label) => ({ label, from: before.get(label) ?? 0, to: after.get(label) ?? 0 }))
       .filter((row) => section === 'Mana curve' || row.from !== 0 || row.to !== 0);
     const changes = all.filter((row) => row.from !== row.to);
-    return changes.length > 0 ? [{ section, changes, all }] : [];
+    // The curve and its average always show, so the comparison reads even when they match.
+    return changes.length > 0 || section === 'Mana curve' || section === 'Average mana value' ? [{ section, changes, all }] : [];
   });
 }
