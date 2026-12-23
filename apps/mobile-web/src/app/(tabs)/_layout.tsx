@@ -1,7 +1,7 @@
 import { Stack, router, useSegments } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useDuoPageInset } from '@/components/duo-bar';
@@ -50,7 +50,8 @@ function DuoTabsBody() {
   // On a short screen the tabs are one round button at the bottom of the side bar instead.
   return (
     <View style={{ flex: 1 }}>
-      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short}>
+      {/* On iPad the tab bar can turn into the system sidebar (landscape / wide windows), like Notes and Files. */}
+      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short} sidebarAdaptable={Platform.OS === 'ios' && Platform.isPad}>
         {tabButtons.map(({ route, label, sfSymbol }) => (
           <NativeTabs.Trigger key={route} name={route}>
             <NativeTabs.Trigger.Icon sf={sfSymbol} />
