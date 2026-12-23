@@ -55,6 +55,7 @@ export function CardDialog({
   primary,
   onClose,
   onStep,
+  readOnly,
 }: {
   entry: ListEntry;
   warning?: string;
@@ -69,6 +70,8 @@ export function CardDialog({
   onClose: () => void;
   /** Steps to the previous or next card in the deck's list (round the ends, with the commander between). */
   onStep?: (delta: 1 | -1) => void;
+  /** A past revision's card: nothing here changes the list, so Edit, Move and Remove are left out. */
+  readOnly?: boolean;
 }) {
   const colors = usePalette();
   const { width } = useWindowDimensions();
@@ -88,7 +91,9 @@ export function CardDialog({
     sfSymbol: SFSymbol;
     onPress: () => void;
     danger?: boolean;
-  }[] = [
+  }[] = readOnly
+    ? []
+    : [
     ...(card ? [{ label: 'Edit card', Icon: SlidersHorizontal, sfSymbol: 'slider.horizontal.3' as const, onPress: () => setEditingCard(true) }] : []),
     entry.section === 'main'
       ? {

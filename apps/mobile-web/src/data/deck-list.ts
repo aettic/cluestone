@@ -12,6 +12,7 @@ import {
   getCards,
   getDeck,
   listEntries,
+  listRevisions,
   saveCards,
   updateDeck,
  SqlDatabase } from '@cluestone/db';
@@ -32,10 +33,12 @@ export interface ListEntry extends DeckEntryRow {
 const ids = { newId: randomUUID };
 
 /** A deck with its current revision's cards. Cards missing from the cache are fetched from Scryfall when online. */
-export async function loadDeckList(db: SqlDatabase, deckId: string) {
+export async function loadDeckList(db: SqlDatabase, deckId: string, revisionNumber?: number) {
   const deck = await getDeck(db, deckId);
   if (!deck) return null;
-  const revision = await currentRevision(db, deckId);
+  // A past revision's snapshot when a number is given; otherwise the current one.
+  const revision =
+    revisionNumber === undefined ? await currentRevision(db, deckId) : ((await listRevisions(db, deckId)).find((row) => row.number === revisionNumber) ?? null);
   const rows = revision ? await listEntries(db, revision.id) : [];
   let cards = await getCards(
     db,

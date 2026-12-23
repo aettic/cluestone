@@ -68,6 +68,7 @@ import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs'
 import { CategoryDialog, type DropTarget, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
+import { DeckRevisions } from '@/components/deck/deck-revisions';
 import { DeckGames } from '@/components/games/deck-games';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { useStatusChoices } from '@/components/deck/filter-choices';
@@ -529,7 +530,12 @@ export default function DeckScreen() {
       filter={filter}
       onFilter={setFilter}
       compact={beside}
-      games={<DeckGames deckId={id} compact={beside} onLogGame={logGame} />}
+      games={
+        <>
+          <DeckGames deckId={id} compact={beside} onLogGame={logGame} />
+          <DeckRevisions deckId={id} compact={beside} />
+        </>
+      }
     />
   );
 
@@ -672,7 +678,12 @@ export default function DeckScreen() {
               overview={deck.overview}
               filter={filter}
               onFilter={setFilter}
-              games={<DeckGames deckId={id} onLogGame={logGame} />}
+              games={
+                <>
+                  <DeckGames deckId={id} onLogGame={logGame} />
+                  <DeckRevisions deckId={id} />
+                </>
+              }
             />
             <BottomInset />
           </ScrollView>

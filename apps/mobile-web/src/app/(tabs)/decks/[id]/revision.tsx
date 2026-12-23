@@ -1,0 +1,274 @@
+import { listRevisions } from '@cluestone/db';
+import { type DiffCard, diffRevisions, mainCount, roleDefinitions } from '@cluestone/domain';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ArrowLeftRight, ChevronLeft } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ManaPips, readColorIdentity } from '@/components/color-identity';
+import { useCardPreview } from '@/components/deck/card-preview';
+import { CardDialog } from '@/components/deck/card-dialog';
+import { CardLabels } from '@/components/deck/card-labels';
+import { CardProblems, DeckCards, groupEntries, toDeckCard, tokenGroups } from '@/components/deck/deck-cards';
+import { type CardFilter, FilterDialog, isFiltering, matchesFilter, noFilter } from '@/components/deck/deck-dialogs';
+import { ListControls } from '@/components/deck/list-controls';
+import { Chip } from '@/components/games/chip';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
+import { Body, Card } from '@/components/screen';
+import { useToolbarBack } from '@/components/toolbar-actions';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
+import { useCardRoleIndex } from '@/data/card-roles';
+import { useDatabase } from '@/data/database';
+import { annotateCard, loadDeckList } from '@/data/deck-list';
+import { lossColor, winColor } from '@/data/games';
+import { useQuery } from '@/data/use-query';
+import { radius, spacing } from '@/theme/colors';
+import { usePalette } from '@/theme/use-palette';
+
+/** Cards that make a revision's list, for comparing: the deck's own cards and its commanders, not the maybeboard. */
+function listed(entries: readonly { section: string; quantity: number; card?: { oracleId: string; name: string } }[]): DiffCard[] {
+  return entries.flatMap((entry) =>
+    entry.section === 'main' && entry.card ? [{ key: entry.card.oracleId, name: entry.card.name, quantity: entry.quantity }] : [],
+  );
+}
+
+/**
+ * A snapshot of one revision of a deck's card list (list view), or, with `compare`, what changed
+ * between it and another revision. `n` is the revision number; `compare` is another number or "current".
+ */
+export default function RevisionScreen() {
+  const { id, n, compare } = useLocalSearchParams<{ id: string; n: string; compare?: string }>();
+  const db = useDatabase();
+  const router = useRouter();
+  const colors = usePalette();
+  const inset = useToolbarInset();
+  const roleIndex = useCardRoleIndex();
+  const number = Number(n);
+  const { data, error, reload } = useQuery(async () => {
+    const revisions = await listRevisions(db, id);
+    const current = revisions[revisions.length - 1]?.number ?? number;
+    const against = compare === undefined ? undefined : compare === 'current' ? current : Number(compare);
+    const [snapshot, other] = await Promise.all([loadDeckList(db, id, number), against === undefined ? null : loadDeckList(db, id, against)]);
+    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number) };
+  }, `${id}-${n}-${compare ?? ''}`);
+  const snapshot = data?.snapshot;
+  const deck = snapshot?.deck;
+  const entries = useMemo(() => snapshot?.entries ?? [], [snapshot]);
+  const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
+  const identity = useMemo(() => readColorIdentity(deck?.color_identity ?? null), [deck]);
+  const roleLabels = useMemo(() => roleDefinitions(deckCards), [deckCards]);
+  const customStatuses = useMemo(() => [...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))], [entries]);
+  const noteCards = useMemo(
+    () => entries.flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : [])),
+    [entries],
+  );
+  const [filter, setFilter] = useState<CardFilter>(noFilter);
+  const [filtering, setFiltering] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [openId, setOpenId] = useState<string>();
+  const { setHovered, preview } = useCardPreview();
+  const active = isFiltering(filter);
+  const shown = active ? entries.filter((_, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
+  const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
+  const commanders = mainShown.filter((entry) => entry.commander === 1 && entry.section === 'main');
+  const groups = [...groupEntries(mainShown), ...tokenGroups(mainShown)];
+  const opened = entries.find((entry) => entry.id === openId);
+  const diff = useMemo(
+    () => (data?.other ? diffRevisions(listed(entries), listed(data.other.entries)) : undefined),
+    [data, entries],
+  );
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace(`/decks/${id}`));
+  useToolbarBack(isNativeChrome ? { label: 'Back to deck', onPress: back } : undefined);
+  const go = (target?: string) => {
+    setPicking(false);
+    router.setParams({ compare: target });
+  };
+  const label = (value: number) => `v${value}${value === data?.current ? ' (current)' : ''}`;
+
+  return (
+    <CardProblems.Provider value={new Map()}>
+      <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
+        <ScrollView
+          contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
+          contentContainerStyle={[styles.scroll, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm }]}>
+          <View style={styles.content}>
+            <View style={styles.header}>
+              {!isNativeChrome && (
+                <Pressable accessibilityRole="button" accessibilityLabel="Back to deck" onPress={back} hitSlop={8}>
+                  <ChevronLeft size={26} color={colors.text} />
+                </Pressable>
+              )}
+              {deck && (
+                <>
+                  <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
+                    {deck.name}
+                  </Text>
+                  <ManaPips identity={identity} />
+                  <Text style={[styles.meta, { color: colors.textMuted }]}>{mainCount(deckCards)} cards</Text>
+                </>
+              )}
+            </View>
+            {deck && (
+              <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                <Text style={[styles.bannerText, { color: colors.text }]}>
+                  {data?.against !== undefined ? `Comparing ${label(number)} to ${label(data.against)}` : `Revision ${label(number)}`}
+                </Text>
+                <View style={styles.bannerActions}>
+                  <Chip label={picking ? 'Cancel' : 'Compare to…'} icon={ArrowLeftRight} onPress={() => setPicking(!picking)} />
+                  {data?.against !== undefined && <Chip label="Stop comparing" onPress={() => go(undefined)} />}
+                </View>
+                {picking && (
+                  <View style={styles.bannerActions}>
+                    {[...(data?.numbers ?? [])]
+                      .reverse()
+                      .filter((value) => value !== number)
+                      .map((value) => (
+                        <Chip
+                          key={value}
+                          label={label(value)}
+                          selected={data?.against === value}
+                          onPress={() => go(value === data?.current ? 'current' : String(value))}
+                        />
+                      ))}
+                  </View>
+                )}
+              </View>
+            )}
+
+            {error && <Body muted>Couldn’t load this revision: {error}</Body>}
+            {data && !snapshot && <Body muted>This deck doesn’t exist anymore.</Body>}
+            {snapshot && !snapshot.revision && <Body muted>This revision doesn’t exist.</Body>}
+
+            {snapshot?.revision && diff && data?.other && (
+              <>
+                <Text style={{ color: colors.textMuted }}>
+                  From {label(number)} to {label(data.against!)}: {diff.added.length} added, {diff.removed.length} removed, {diff.changed.length}{' '}
+                  with a different count, {diff.unchanged} the same.
+                </Text>
+                <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} />
+                <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} />
+                <DiffGroup
+                  title="Count changed"
+                  color={colors.textMuted}
+                  rows={diff.changed.map((card) => ({ key: card.key, name: card.name, value: `${card.from} → ${card.to}` }))}
+                />
+              </>
+            )}
+
+            {snapshot?.revision && !diff && (
+              <>
+                <ListControls
+                  filtering={active}
+                  onFilter={() => setFiltering(true)}
+                  views={[]}
+                  view="list"
+                  onView={() => {}}
+                  choosing={false}
+                  onChoose={() => {}}
+                />
+                {entries.length === 0 ? (
+                  <Card>
+                    <Body muted>This revision has no cards.</Body>
+                  </Card>
+                ) : (
+                  <DeckCards
+                    view="list"
+                    groups={[
+                      ...(commanders.length > 0
+                        ? [{ key: 'commanders', title: 'Commander', entries: commanders.map((entry) => ({ ...entry, commander: 0 as const })) }]
+                        : []),
+                      ...groups.filter((group) => group.key !== 'Commander'),
+                    ]}
+                    onOpen={(entry) => setOpenId(entry.id)}
+                    onHover={setHovered}
+                    selected={new Set()}
+                    selecting={false}
+                    onSelect={() => {}}
+                    onDragBegin={() => {}}
+                    onDragChange={() => {}}
+                  />
+                )}
+              </>
+            )}
+          </View>
+          <BottomInset />
+        </ScrollView>
+        {preview}
+        {filtering && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={() => setFiltering(false)} />}
+        {opened && (
+          <CardCover
+            key={opened.id}
+            entry={opened}
+            readOnly
+            labels={
+              opened.card
+                ? (show) => (
+                    <CardLabels
+                      show={show}
+                      name={opened.card!.name}
+                      annotation={opened.annotation ?? { statuses: [], addedRoles: [], removedRoles: [] }}
+                      roleIndex={roleIndex}
+                      roleLabels={roleLabels}
+                      customStatuses={customStatuses}
+                      noteCards={noteCards.filter((card) => card.key !== opened.id)}
+                      onOpenCard={setOpenId}
+                      onChange={async (changes) => {
+                        await annotateCard(db, id, opened.card!.oracleId, changes);
+                        reload();
+                      }}
+                    />
+                  )
+                : undefined
+            }
+            onClose={() => setOpenId(undefined)}
+          />
+        )}
+      </PageSafeArea>
+    </CardProblems.Provider>
+  );
+}
+
+/** The card dialog of a past revision: viewing only, so any attempt to edit the list does nothing. */
+function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'>) {
+  return <CardDialog {...props} onEdit={async () => {}} />;
+}
+
+function DiffGroup({ title, color, rows }: { title: string; color: string; rows: { key: string; name: string; value: string }[] }) {
+  const colors = usePalette();
+  if (rows.length === 0) return null;
+  return (
+    <View style={styles.group}>
+      <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
+        <Text style={[styles.groupCount, { color: colors.textMuted }]}>{rows.length}</Text>
+      </View>
+      {rows.map((row) => (
+        <View key={row.key} style={styles.row}>
+          <Text style={[styles.rowValue, { color }]}>{row.value}</Text>
+          <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
+  content: { width: '100%', maxWidth: 1200, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
+  title: { fontSize: 26, fontWeight: '700' },
+  meta: { fontSize: 16, fontWeight: '500' },
+  banner: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
+  bannerText: { fontSize: 18, fontWeight: '700' },
+  bannerActions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  group: { gap: 2 },
+  groupHeader: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, paddingBottom: 4, marginBottom: 4 },
+  groupTitle: { flex: 1, fontSize: 20, fontWeight: '700' },
+  groupCount: { fontSize: 17, fontWeight: '600' },
+  row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
+  rowValue: { width: 64, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  rowName: { flex: 1, fontSize: 15 },
+});

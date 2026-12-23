@@ -13,3 +13,4 @@ export * from './deck-export';
 export * from './plugin-games';
 export * from './spotlight';
 export * from './card-mentions';
+export * from './revision-diff';
