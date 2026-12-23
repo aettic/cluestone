@@ -35,7 +35,7 @@ export function Dialog({
   // On iOS and iPadOS a dialog is a native screen (see dialog-host.tsx).
   if (Platform.OS === 'ios') return <NativeDialog title={title} onClose={onClose} maxWidth={maxWidth} showTitle={showTitle} banner={banner}>{children}</NativeDialog>;
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
+    <Modal transparent animationType="fade" supportedOrientations={['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right']} onRequestClose={onClose}>
       <View style={styles.backdrop}>
         {/* The backdrop is a sibling of the panel, not its parent, so the panel's buttons aren't nested in a button. */}
         <Pressable accessibilityLabel="Close" accessibilityRole="button" style={StyleSheet.absoluteFill} onPress={onClose} {...noHover} />
