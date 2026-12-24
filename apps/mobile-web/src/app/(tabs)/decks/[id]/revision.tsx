@@ -191,7 +191,9 @@ export default function RevisionScreen() {
                     <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
                     {measures.map((block) => {
                       if (block.section === 'Color pips' && measures.some((other) => other.section === 'Mana curve')) return null;
-                      const group = <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} />;
+                      if (block.section === 'Average mana value') return null;
+                      const average = block.section === 'Mana curve' ? measures.find((other) => other.section === 'Average mana value')?.all[0] : undefined;
+                      const group = <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} average={average} />;
                       const pips = block.section === 'Mana curve' ? measures.find((other) => other.section === 'Color pips') : undefined;
                       // The curve and the color pips sit side by side when there's room.
                       return pips ? (
@@ -208,7 +210,6 @@ export default function RevisionScreen() {
                   </View>
                 )}
                 {measures && measures.every((block) => block.changes.length === 0) && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
-                <Text style={{ color: colors.textMuted }}>The deck’s bracket is one setting for the whole deck, so the header shows how Game Changers changed instead.</Text>
               </>
             )}
 
@@ -346,6 +347,8 @@ const barGrey = '#8e8e93';
 const barRadius = 5;
 /** The empty space between a bar and its green or red tip. */
 const tipGap = 3;
+/** Every vertical bar is this wide, in the curve, pips and production alike. */
+const columnWidth = 40;
 
 /** A bar piece's corners: rounded on the outside of the whole bar, square where it meets the other piece. */
 function corners(first: boolean, last: boolean, vertical: boolean) {
@@ -359,13 +362,19 @@ function corners(first: boolean, last: boolean, vertical: boolean) {
  * A measure compared across two revisions as bars: the part both have in the usual color, a gain on
  * top in green and a loss in red. The mana curve is columns, one per mana value; the rest are rows.
  */
-function MeasureGroup({ title, changes, all }: { title: string; changes: MeasureChange[]; all: MeasureChange[] }) {
+function MeasureGroup({ title, changes, all, average }: { title: string; changes: MeasureChange[]; all: MeasureChange[]; average?: MeasureChange }) {
   const colors = usePalette();
   const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
   const peak = Math.max(1, ...all.map((row) => Math.max(row.from, row.to)));
   const heading = (
     <View style={[styles.groupHeader, { borderColor: colors.border }]}>
       <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
+      {average && (
+        <Text style={[styles.groupCount, { color: colors.textMuted }]}>
+          Avg: {average.from === average.to ? format(average.to) : `${format(average.from)} → `}
+          {average.from !== average.to && <Text style={{ color: average.to > average.from ? winColor : lossColor }}>{format(average.to)}</Text>}
+        </Text>
+      )}
     </View>
   );
   const note = (row: MeasureChange) => (row.from === row.to ? format(row.to) : `${format(row.from)} → ${format(row.to)}`);
@@ -380,11 +389,12 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
             const diff = Math.abs(row.to - row.from);
             return (
               <View key={row.label} style={styles.column} accessibilityLabel={`${row.label}: ${note(row)}`}>
-                <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
-                  {row.from === row.to ? row.to : `${row.to > row.from ? '+' : '−'}${diff}`}
-                </Text>
-                <View style={[styles.columnTrack, { height: barHeight }]}>
-                  {/* The stack is as tall as the taller revision and rounds all its corners, so every bar has a rounded top. */}
+                <View style={[styles.columnTrack, { height: barHeight + 20 }]}>
+                  {/* The count floats just above its bar, as on the deck page's curve. */}
+                  <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
+                    {row.from === row.to ? row.to : `${row.to > row.from ? '+' : '−'}${diff}`}
+                  </Text>
+                  {/* The stack is as tall as the taller revision. */}
                   <View style={[styles.stack, { height: (Math.max(row.from, row.to) / peak) * barHeight }]}>
                     {diff > 0 && <View style={[corners(true, kept === 0, true), { flex: diff, backgroundColor: row.to > row.from ? winColor : lossColor }]} />}
                     {kept > 0 && <View style={[corners(diff === 0, true, true), { flex: kept, backgroundColor: manaCodes[row.label] ? pipColors[manaCodes[row.label]!] : barGrey }]} />}
@@ -400,23 +410,6 @@ function MeasureGroup({ title, changes, all }: { title: string; changes: Measure
             );
           })}
         </View>
-      </View>
-    );
-  if (title === 'Average mana value')
-    return (
-      <View style={styles.group}>
-        {heading}
-        {all.map((row) => (
-          <Text key={row.label} style={{ color: colors.text }}>
-            {row.from === row.to ? (
-              `${format(row.to)} in both`
-            ) : (
-              <>
-                {format(row.from)} → <Text style={{ color: row.to > row.from ? winColor : lossColor, fontWeight: '700' }}>{format(row.to)}</Text>
-              </>
-            )}
-          </Text>
-        ))}
       </View>
     );
   if (title === 'Bracket')
@@ -522,9 +515,9 @@ const styles = StyleSheet.create({
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
   statsTitle: { fontSize: 22, fontWeight: '700' },
-  columns: { flexDirection: 'row', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
-  column: { flex: 1, alignItems: 'center', gap: 6 },
-  columnTrack: { width: '100%', justifyContent: 'flex-end' },
+  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
+  column: { width: columnWidth, alignItems: 'center', gap: 6 },
+  columnTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'stretch' },
   stack: { gap: tipGap },
   barStack: { flexDirection: 'row', height: 16, gap: tipGap },
   recordChart: { flexDirection: 'row' },
@@ -539,7 +532,7 @@ const styles = StyleSheet.create({
   recordCount: { width: 28, textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   pairItem: { flexGrow: 1, minWidth: 300 },
-  columnCount: { fontSize: 13, fontWeight: '700' },
+  columnCount: { fontSize: 13, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
   columnLabel: { fontSize: 14, fontWeight: '600' },
   columnSmall: { fontSize: 10, minHeight: 12 },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: 5 },
