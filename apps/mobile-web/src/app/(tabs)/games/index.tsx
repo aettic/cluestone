@@ -33,7 +33,7 @@ import { usePalette } from '@/theme/use-palette';
 /** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
 const sidebarFrom = 600;
 /** Timelines narrower than this stack each game tile's text under its picture. */
-const stackedBelow = 440;
+const stackedBelow = 600;
 
 const revisionColor = '#d9b92e';
 
@@ -187,7 +187,7 @@ export default function GamesScreen() {
         {showFilter && (
           <SelectField
             label="Deck"
-            align="right"
+            align={stacked ? 'fill' : 'right'}
             value={deckFilter}
             options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
             onChange={(value) => {
