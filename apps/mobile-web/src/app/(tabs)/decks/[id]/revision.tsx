@@ -318,7 +318,7 @@ function RecordBars({ rows }: { rows: { label: string; wins: number; losses: num
             </View>
             <View style={styles.recordSide}>
               <Text style={[styles.barNote, styles.recordCount, { color: lossColor }]}>{row.losses}</Text>
-              <View style={styles.recordSpace}>
+              <View style={styles.recordSpaceLeft}>
                 <View style={[styles.recordBar, { width: `${(row.losses / peak) * 100}%`, backgroundColor: lossColor, borderTopLeftRadius: barRadius, borderBottomLeftRadius: barRadius }]} />
               </View>
             </View>
@@ -527,6 +527,7 @@ const styles = StyleSheet.create({
   recordLabel: { width: 64, gap: 1 },
   recordSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   recordSpace: { flex: 1, height: 22 },
+  recordSpaceLeft: { flex: 1, height: 22, alignItems: 'flex-end' },
   recordBar: { height: 22 },
   recordAxis: { width: 2, height: 34 },
   recordCount: { width: 28, textAlign: 'center' },
