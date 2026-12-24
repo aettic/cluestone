@@ -103,6 +103,29 @@ test('logs a game played without the tracker', async ({ page }) => {
   await expect(page.getByText(/win rate over 1 decided game/)).toBeVisible();
 });
 
+test('a deck revision keeps a note, written from the Games page', async ({ page }) => {
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deck = page.url().split('/decks/')[1]!.split(/[?/]/)[0]!;
+  await page.goto(`/games?deck=${deck}`);
+  await page.getByRole('button', { name: 'Add a note to v1' }).click();
+  const note = page.getByRole('textbox', { name: 'Note on v1' });
+  await note.fill('Fewer lands, more removal.');
+  await note.blur();
+  // Beside the stats, and on the revision in the timeline.
+  await expect(page.getByText('Fewer lands, more removal.')).toHaveCount(2);
+
+  // Still there on the revision's own page after loading again; emptying it removes it.
+  await page.goto(`/decks/${deck}/revision?n=1`);
+  await page.getByRole('button', { name: 'Edit note on v1' }).click();
+  await note.fill('');
+  await note.blur();
+  await expect(page.getByRole('button', { name: 'Add a note to v1' })).toBeVisible();
+});
+
 test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();

@@ -19,10 +19,11 @@ deck
   overview, primer: TEXT
   created_at, updated_at: TIMESTAMP
 
-deck_revision (immutable once a game has used it)
+deck_revision (its cards are immutable once a game has used it; the note isn't)
   revision_id: REQUIRED UUID
   deck_id: REQUIRED UUID
   number: INTEGER (1, 2, 3 ...)
+  note: TEXT (what the player changed, and why)
   created_at: TIMESTAMP
 
 deck_entry

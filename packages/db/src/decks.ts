@@ -220,6 +220,11 @@ export async function listRevisions(db: SqlDatabase, deckId: string): Promise<De
   return db.getAllAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number', [deckId]);
 }
 
+/** Saves the player's note on one revision; an empty one clears it. A played revision's cards are read-only, its note isn't. */
+export async function setRevisionNote(db: SqlDatabase, revisionId: string, note: string): Promise<void> {
+  await db.runAsync('UPDATE deck_revision SET note = ? WHERE id = ?', [note.trim() || null, revisionId]);
+}
+
 /** Whether a game has been played with this revision, which makes it read-only. */
 export async function isRevisionPlayed(db: SqlDatabase, revisionId: string): Promise<boolean> {
   const row = await db.getFirstAsync<{ played: number }>(
@@ -286,7 +291,7 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     if (!edits.length) return revision;
     const copies = new Map<string, string>();
     if (!onlyMaybeboard(edits, current) && (await isRevisionPlayed(tx, revision.id))) {
-      const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
+      const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, note: null, created_at: at };
       await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,
         next.deck_id,

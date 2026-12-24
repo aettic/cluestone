@@ -52,6 +52,11 @@ export function DeckRevisions({ deckId, compact }: { deckId: string; compact?: b
               <Text numberOfLines={1} style={[styles.detail, { color: colors.textMuted }]}>
                 {revision.created_at ? formatPlayedDate(revision.created_at.slice(0, 10)) : ''}
               </Text>
+              {!!revision.note && (
+                <Text numberOfLines={2} style={[styles.detail, { color: colors.text }]}>
+                  {revision.note}
+                </Text>
+              )}
             </View>
             <View style={styles.result}>
               <Text style={[styles.record, { color: colors.text }]}>

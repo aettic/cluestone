@@ -484,6 +484,15 @@ ALTER TABLE opponent_deck ADD COLUMN partner_commander TEXT;
 ALTER TABLE profile ADD COLUMN removed_at TEXT;
 `,
   },
+  {
+    version: 11,
+    name: 'Notes on deck revisions',
+    // What the player changed in this version of the list, and why. It can change after the
+    // revision has been played, unlike the cards.
+    sql: `
+ALTER TABLE deck_revision ADD COLUMN note TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

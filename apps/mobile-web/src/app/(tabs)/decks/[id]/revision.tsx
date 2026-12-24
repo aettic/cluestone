@@ -13,6 +13,7 @@ import { CardProblems, DeckCards, groupEntries, toDeckCard, tokenGroups } from '
 import { type CardFilter, FilterDialog, isFiltering, matchesFilter, noFilter } from '@/components/deck/deck-dialogs';
 import { ListControls } from '@/components/deck/list-controls';
 import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
+import { RevisionNote } from '@/components/deck/revision-note';
 import { Chip } from '@/components/games/chip';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body, Card } from '@/components/screen';
@@ -54,7 +55,7 @@ export default function RevisionScreen() {
     const [snapshot, other] = await Promise.all([loadDeckList(db, id, number), against === undefined ? null : loadDeckList(db, id, against)]);
     const record = await deckGameRecord(db, id);
     const games = await listGames(db, { deckId: id });
-    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number), records: record.revisions, games };
+    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number), revisions, records: record.revisions, games };
   }, `${id}-${n}-${compare ?? ''}`);
   const snapshot = data?.snapshot;
   const deck = snapshot?.deck;
@@ -78,6 +79,10 @@ export default function RevisionScreen() {
   const commanders = mainShown.filter((entry) => entry.commander === 1 && entry.section === 'main');
   const groups = [...groupEntries(mainShown), ...tokenGroups(mainShown)];
   const otherEntries = useMemo(() => data?.other?.entries ?? [], [data]);
+  const otherNoteCards = useMemo(
+    () => otherEntries.flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : [])),
+    [otherEntries],
+  );
   const opened = [...entries, ...otherEntries].find((entry) => entry.id === openId);
   // A card in a comparison by its Oracle card: from the newer list when it's there, else from this one.
   const entryFor = (key: string): ListEntry | undefined =>
@@ -189,6 +194,18 @@ export default function RevisionScreen() {
                       ))}
                   </View>
                 )}
+                {(data?.revisions ?? [])
+                  .filter((revision) => revision.number === number || revision.number === data?.against)
+                  .sort((a, b) => b.number - a.number)
+                  .map((revision) => (
+                    <RevisionNote
+                      key={`${revision.id}:${revision.note ?? ''}`}
+                      revision={revision}
+                      cards={revision.number === number ? noteCards : otherNoteCards}
+                      onOpenCard={setOpenId}
+                      onSaved={reload}
+                    />
+                  ))}
               </View>
             )}
 

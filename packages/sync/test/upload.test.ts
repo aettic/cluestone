@@ -25,7 +25,7 @@ describe('toServerRow', () => {
 describe('isRefusal', () => {
   it('is true for rule, data and missing-parent errors, false for network trouble', () => {
     for (const code of ['42501', '23503', '23514', '22P02', 'PGRST301']) expect(isRefusal({ code })).toBe(true);
-    for (const code of ['', '08006', '57014', undefined]) expect(isRefusal({ code })).toBe(false);
+    for (const code of ['', '08006', '57014', 'PGRST204', undefined]) expect(isRefusal({ code })).toBe(false);
     expect(isRefusal(null)).toBe(false);
   });
 });

@@ -23,7 +23,7 @@ export const syncTables: readonly SyncTable[] = [
     name: 'deck',
     columns: ['id', 'profile_id', 'name', 'status', 'theorycrafted', 'bracket_level', 'artwork', 'tags', 'color_identity', 'overview', 'primer', 'created_at', 'updated_at'],
   },
-  { name: 'deck_revision', columns: ['id', 'deck_id', 'number', 'created_at'] },
+  { name: 'deck_revision', columns: ['id', 'deck_id', 'number', 'note', 'created_at'] },
   { name: 'deck_entry', columns: ['id', 'revision_id', 'printing_id', 'quantity', 'finish', 'section', 'commander'] },
   { name: 'deck_maybeboard_category', columns: ['id', 'deck_id', 'name', 'position'] },
   { name: 'deck_card_annotation', columns: ['id', 'deck_id', 'oracle_id', 'statuses', 'added_roles', 'removed_roles', 'note', 'maybeboard_category_id'] },

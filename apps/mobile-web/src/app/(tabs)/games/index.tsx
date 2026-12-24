@@ -10,6 +10,7 @@ import { ConfirmDialog, DialogButton } from '@/components/dialog';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { toDeckCard } from '@/components/deck/deck-cards';
 import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
+import { RevisionNote } from '@/components/deck/revision-note';
 import { Chip } from '@/components/games/chip';
 import { GameTile } from '@/components/games/game-tile';
 import { ResultDialog } from '@/components/games/result-dialog';
@@ -40,7 +41,7 @@ const revisionColor = '#d9b92e';
 type Changes = { added: number; removed: number; changed: number };
 type Event =
   | { kind: 'game'; key: string; time: number; game: GameSummary }
-  | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; date: string; changes?: Changes };
+  | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; date: string; note: string | null; changes?: Changes };
 
 /**
  * Games, as a timeline: every game, newest first, with a line wherever a deck was revised. Pick a deck
@@ -150,6 +151,7 @@ export default function GamesScreen() {
         deckName: revision.deck_name,
         number: revision.number,
         date: revision.created_at.slice(0, 10),
+        note: revision.note,
         changes: data.changes.get(revision.id),
       });
     }
@@ -285,6 +287,12 @@ export default function GamesScreen() {
     return [...bySize].sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
   }, [played]);
   // The newer revision on top, like the timeline.
+  // The notes on the revision (or both) being looked at, linking the cards in that list.
+  const noted = (data?.revisions ?? [])
+    .filter((revision) => revision.deck_id === deckFilter && (revision.number === viewed || revision.number === against))
+    .sort((a, b) => b.number - a.number);
+  const noteCards = (number: number) =>
+    (listFor(number)?.entries ?? []).flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : []));
   const revisionRecordRows = [viewed, against].sort((a, b) => (b ?? 0) - (a ?? 0)).flatMap((number) => {
     if (number === undefined) return [];
     const wins = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'win').length;
@@ -335,6 +343,9 @@ export default function GamesScreen() {
             Game Changers {gameChangers(viewed)} → {gameChangers(against)}
           </Text>
         )}
+        {noted.map((revision) => (
+          <RevisionNote key={`${revision.id}:${revision.note ?? ''}`} revision={revision} cards={noteCards(revision.number)} onSaved={reload} />
+        ))}
       </View>
       <RecordBars rows={revisionRecordRows} />
       <StatWidgets sections={sections} />
@@ -462,6 +473,14 @@ function RevisionEvent({
         <Text style={[styles.cardTitle, { color: revisionColor }]}>Revision v{event.number}</Text>
         {changes && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{describeChanges(changes)}</Text>}
       </Pressable>
+      {!!event.note && (
+        <View style={styles.noteRow}>
+          <NotebookText size={15} color={colors.textMuted} />
+          <Text numberOfLines={6} style={[styles.noteText, { color: colors.text }]}>
+            {event.note}
+          </Text>
+        </View>
+      )}
       {onCompare && (
         <View style={styles.chips}>
           <Chip label={`Compare with v${event.number - 1}`} icon={ArrowLeftRight} onPress={onCompare} />

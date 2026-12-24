@@ -13,6 +13,7 @@ import {
   listSpotlightCards,
   migrate,
   saveCards,
+  setRevisionNote,
   updateDeck,
 } from '../src';
 import { openTestDatabase } from './node-database';
@@ -54,6 +55,16 @@ describe('decks', () => {
     expect(deck.status).toBe('wip');
     expect((await listRevisions(db, deck.id)).map((revision) => revision.number)).toEqual([1]);
     expect(await listDecks(db, profileId)).toMatchObject([{ id: deck.id, revision_number: 1, card_count: 0 }]);
+  });
+
+  it('keeps a note on a revision, played or not, and clears an empty one', async () => {
+    const deck = await createDeck(db, profileId, 'Moth-Eaten', ids);
+    await playWith(deck.id);
+    const revision = await currentRevision(db, deck.id);
+    await setRevisionNote(db, revision!.id, '  More removal.  ');
+    expect((await listRevisions(db, deck.id)).map((entry) => entry.note)).toEqual(['More removal.']);
+    await setRevisionNote(db, revision!.id, '   ');
+    expect((await currentRevision(db, deck.id))?.note).toBeNull();
   });
 
   it('lists each deck with its commanders and its win/loss record', async () => {
