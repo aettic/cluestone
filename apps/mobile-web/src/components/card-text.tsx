@@ -72,7 +72,7 @@ function Face({ face }: { face: CardRulesFace }) {
         {face.rules.map((line, index) => (
           <RulesLine key={index} line={line} />
         ))}
-        {face.stats && <Text style={[styles.stats, { color: colors.text }]}>{face.stats}</Text>}
+        {!!face.stats && <Text style={[styles.stats, { color: colors.text }]}>{face.stats}</Text>}
       </View>
     </View>
   );

@@ -1,7 +1,7 @@
 import type { GameSummary } from '@cluestone/db';
 import { type DiffCard, type SwapCard, type SwapChoice, diffRevisions, findCardMentions, pairSwaps, roleDefinitions, rolesForCard } from '@cluestone/domain';
 import { useRouter } from 'expo-router';
-import { ArrowLeftRight, ArrowRight, NotebookText } from 'lucide-react-native';
+import { ArrowLeftRight, ArrowRight, Crown, NotebookText } from 'lucide-react-native';
 import { type ReactNode, useMemo, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -108,8 +108,11 @@ export function useCardChanges({
       const mine = (entry: ListEntry) => entry.section === 'main' && entry.card?.oracleId === key;
       return to?.find(mine) ?? from.find(mine);
     };
-    const add = (card: Omit<ChangedCard, 'entry' | 'sign' | 'color'>) =>
-      found.set(card.key, { ...card, sign: card.gained ? '+' : '−', color: card.gained ? winColor : lossColor, entry: entryOf(card.key) });
+    const add = (card: Omit<ChangedCard, 'entry' | 'sign' | 'color' | 'commander'>) => {
+      // The commander it was, or the one it became.
+      const commander = isCommander(card.gained ? (to ?? []) : from, card.key);
+      found.set(card.key, { ...card, commander, sign: card.gained ? '+' : '−', color: card.gained ? winColor : lossColor, entry: entryOf(card.key) });
+    };
     for (const { key, name, quantity } of diff.added) add({ key, name, kind: 'added', gained: true, copies: quantity, badge: `Added in ${toLabel}` });
     for (const { key, name, quantity } of diff.removed) add({ key, name, kind: 'removed', gained: false, copies: quantity, badge: `Removed in ${toLabel}` });
     for (const card of diff.changed)
@@ -124,6 +127,33 @@ export function useCardChanges({
       });
     return found;
   }, [diff, from, to, toLabel]);
+
+  // Cards in both revisions that became the commander or stopped being it: no card came or went, but the deck changed.
+  const newRoles = useMemo(
+    () =>
+      (to ?? []).flatMap((entry): ChangedCard[] => {
+        const key = entry.card?.oracleId;
+        if (!key || entry.section !== 'main' || changed.has(key)) return [];
+        const now = isCommander(to ?? [], key);
+        if (now === isCommander(from, key)) return [];
+        return [
+          {
+            key,
+            name: entry.card!.name,
+            kind: 'role',
+            gained: now,
+            copies: 0,
+            counts: now ? 'now commander' : 'no longer commander',
+            commander: true,
+            sign: now ? '+' : '−',
+            color: now ? winColor : lossColor,
+            badge: now ? `Commander in ${toLabel}` : `No longer commander in ${toLabel}`,
+            entry,
+          },
+        ];
+      }),
+    [from, to, toLabel, changed],
+  );
 
   // Which card took whose place (`left` went out, `right` came in), and the changes left on their own.
   const { pairs, onlyRight, onlyLeft } = useMemo(() => {
@@ -156,7 +186,7 @@ export function useCardChanges({
 
   // The changed cards in the order they show, for stepping through them.
   const opened = all.find((entry) => entry.id === openId);
-  const steps = [...new Set([...pairs.flatMap((pair) => [pair.left, pair.right]), ...[...onlyRight.keys(), ...onlyLeft.keys()].map((key) => changed.get(key)!)])].filter(
+  const steps = [...new Set([...newRoles, ...pairs.flatMap((pair) => [pair.left, pair.right]), ...[...onlyRight.keys(), ...onlyLeft.keys()].map((key) => changed.get(key)!)])].filter(
     (card) => card.entry,
   );
   const index = opened ? steps.findIndex((card) => card.entry!.id === opened.id) : -1;
@@ -215,7 +245,15 @@ export function useCardChanges({
       <View style={[styles.header, { borderColor: colors.border }]}>
         <Text style={[styles.title, { color: colors.text }]}>Cards changed</Text>
       </View>
-      {changed.size === 0 && <Text style={{ color: colors.textMuted }}>Both revisions have the same cards.</Text>}
+      {changed.size + newRoles.length === 0 && <Text style={{ color: colors.textMuted }}>Both revisions have the same cards.</Text>}
+      {newRoles.length > 0 && (
+        <View style={styles.swaps}>
+          <Text style={[styles.groupTitle, { color: colors.textMuted }]}>Commander</Text>
+          {newRoles.map((card) => (
+            <View key={card.key}>{row(card, 0)}</View>
+          ))}
+        </View>
+      )}
       {pairs.length > 0 && (
         <View style={styles.swaps}>
           <Text style={[styles.groupTitle, { color: colors.textMuted }]}>Swapped · {swapped}</Text>
@@ -280,16 +318,21 @@ export function useCardChanges({
   return { diff, list, overlay, setOpenId, setHovered };
 }
 
-/** A card with a different number of copies in the two revisions. */
+const isCommander = (entries: readonly ListEntry[], key: string) =>
+  entries.some((entry) => entry.section === 'main' && entry.commander === 1 && entry.card?.oracleId === key);
+
+/** A card with a different number of copies in the two revisions, or a new part to play in them. */
 interface ChangedCard {
   key: string;
   name: string;
-  kind: 'added' | 'removed' | 'changed';
+  kind: 'added' | 'removed' | 'changed' | 'role';
   /** More copies in the second revision than in the first. */
   gained: boolean;
   /** How many copies came or went. */
   copies: number;
-  /** Both counts, for a card that is in both revisions. */
+  /** It was the commander, or became it. */
+  commander: boolean;
+  /** What changed, for a card that is in both revisions: its two counts, or its part. */
   counts?: string;
   sign: string;
   color: string;
@@ -354,7 +397,7 @@ function CardRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[`${row.kind === 'added' ? 'Added' : row.kind === 'removed' ? 'Removed' : 'Count changed:'} ${row.name}`, count].filter(Boolean).join(', ')}
+        accessibilityLabel={[`${kindLabels[row.kind]} ${row.name}`, row.commander && row.kind !== 'role' && 'commander', count].filter(Boolean).join(', ')}
         onPress={() => entry && onOpen(entry.id)}
         {...(Platform.OS === 'web'
           ? {
@@ -368,6 +411,11 @@ function CardRow({
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}>
         <Text style={[styles.rowSign, { color: row.color }]}>{row.sign}</Text>
         <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
+        {row.commander && (
+          <View style={styles.crown}>
+            <Crown size={15} color={commanderColor} />
+          </View>
+        )}
         {!!count && <Text style={[styles.rowCount, { color: colors.textMuted }]}>{count}</Text>}
       </Pressable>
       {!!note && (
@@ -412,6 +460,9 @@ function CardRow({
 /** How many copies, said only when it isn't the usual one. */
 const copies = (quantity: number) => (quantity > 1 ? `x${quantity}` : undefined);
 
+const kindLabels = { added: 'Added', removed: 'Removed', changed: 'Count changed:', role: 'Commander changed:' };
+
+const commanderColor = '#d4a72c';
 const signWidth = 14;
 
 const styles = StyleSheet.create({
@@ -431,6 +482,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingVertical: 4 },
   rowSign: { width: signWidth, fontSize: 15, fontWeight: '700' },
   rowName: { flexShrink: 1, fontSize: 15 },
+  crown: { alignSelf: 'center' },
   rowCount: { fontSize: 13, paddingLeft: 4, fontVariant: ['tabular-nums'] },
   rowNote: { fontSize: 13, paddingLeft: signWidth + spacing.sm, paddingBottom: 4 },
   mentions: { paddingLeft: signWidth + spacing.sm, paddingBottom: 6, gap: 6, alignItems: 'flex-start' },

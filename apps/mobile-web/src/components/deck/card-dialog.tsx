@@ -220,7 +220,7 @@ export function CardDialog({
 
         {labels && <Section title="Notes">{labels('note')}</Section>}
 
-        {card?.oracleText && (
+        {!!card?.oracleText && (
           <Section title="Card text">
             <CardRules name={card.name} oracleText={card.oracleText} />
             <ArtistCredit artist={card.artist} align="right" />

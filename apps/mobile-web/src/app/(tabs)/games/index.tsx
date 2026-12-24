@@ -220,7 +220,7 @@ export default function GamesScreen() {
           </Body>
         </Card>
       )}
-      {data && deckFilter && shown.length === 0 && <Body muted>No games with this deck yet.</Body>}
+      {data && !!deckFilter && shown.length === 0 && <Body muted>No games with this deck yet.</Body>}
       {events.map((event, index) => (
         <View key={event.key} style={styles.event}>
           <View style={styles.rail}>

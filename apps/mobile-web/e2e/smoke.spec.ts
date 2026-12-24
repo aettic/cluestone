@@ -285,6 +285,16 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   expect(cards!.y).toBeLessThan(record!.y);
   await page.getByRole('button', { name: 'Added Lotus Petal', exact: true }).click();
   await expect(page.getByText('Added in v2')).toBeVisible();
+
+  // The commander is marked, both when another card replaces it and when a card already in the deck does.
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Brainstorm\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=1&compare=2`);
+  await expect(page.getByRole('button', { name: 'Commander changed: Brainstorm, now commander' })).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Opt\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=1&compare=2`);
+  await expect(page.getByRole('button', { name: 'Added Opt, commander' })).toBeVisible();
 });
 
 /** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */
