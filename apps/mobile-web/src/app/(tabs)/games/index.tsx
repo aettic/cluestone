@@ -32,7 +32,7 @@ import { usePalette } from '@/theme/use-palette';
 
 /** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
 const sidebarFrom = 600;
-const sidebarWidth = 440;
+
 const revisionColor = '#d9b92e';
 
 type Changes = { added: number; removed: number; changed: number };
@@ -54,6 +54,8 @@ export default function GamesScreen() {
   const roleIndex = useCardRoleIndex();
   const { width } = useWindowDimensions();
   const beside = width >= sidebarFrom;
+  // The timeline gets about half the page, so game tiles stay readable; the widgets take the rest.
+  const timelineWidth = Math.min(520, Math.max(340, Math.round(width * 0.5)));
   // From a deck's Analysis or All games: only that deck's history. rev and compare pick revisions for the widgets.
   const { deck: deckParam, rev, compare } = useLocalSearchParams<{ deck?: string; rev?: string; compare?: string }>();
   const deckFilter = deckParam ?? '';
@@ -340,13 +342,13 @@ export default function GamesScreen() {
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       {beside ? (
         <View style={styles.row}>
-          <ScrollView style={styles.fill} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+          <ScrollView style={{ width: timelineWidth }} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
             {header}
             {timeline}
             <BottomInset />
           </ScrollView>
           <ScrollView
-            style={{ width: sidebarWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
+            style={{ flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
             contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
             contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
             {widgets}
