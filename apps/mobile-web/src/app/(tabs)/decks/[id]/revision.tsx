@@ -391,8 +391,8 @@ const tipGap = 3;
 const maxColumn = 40;
 const minColumn = 24;
 const columnGap = 10;
-/** The least width a chart beside another one gets before the two stack. */
-const pairMin = 300;
+/** The least width each of two charts side by side gets (six columns at about 28px) before they stack. */
+const pairMin = 230;
 /** The shared width of a vertical bar, set by the page from the room it has. */
 const ColumnWidth = createContext(maxColumn);
 
