@@ -20,6 +20,7 @@ export function GameTile({
   compact,
   brief,
   resultIcon,
+  stacked,
   onPress,
 }: {
   game: GameSummary;
@@ -30,6 +31,8 @@ export function GameTile({
   brief?: boolean;
   /** Show a win or loss icon where the art goes (the page is already about one deck). */
   resultIcon?: boolean;
+  /** For narrow columns: a small picture beside the result, then the date and one line per player across the whole tile. */
+  stacked?: boolean;
   onPress: () => void;
 }) {
   const colors = usePalette();
@@ -44,6 +47,38 @@ export function GameTile({
   const title = brief ? (mine?.deck_name ?? describeResult(game)) : compact && mine?.deck_name ? `${mine.deck_name} · ${said}` : describeResult(game);
   const meta = brief ? [formatPlayedDay(game.played_on), mine?.deck_name ? said : ''].filter(Boolean).join(' · ') : details;
   const small = compact || brief;
+  if (stacked) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${details}. ${title}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.tile, styles.stackedTile, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge }, pressed && styles.pressed]}>
+        <View style={styles.stackedTop}>
+          {resultIcon && outcome ? (
+            outcome === 'win' ? <Trophy size={22} color={winColor} /> : <Swords size={22} color={lossColor} />
+          ) : image ? (
+            <Image source={{ uri: image }} style={[styles.art, styles.smallArt]} contentFit="cover" cachePolicy="memory-disk" />
+          ) : (
+            <View style={[styles.art, styles.smallArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
+              <ChessKnight size={18} color={colors.textMuted} />
+            </View>
+          )}
+          <Text style={[styles.title, styles.stackedTitle, { color: colors.text }]}>{title}</Text>
+        </View>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>{meta}</Text>
+        {game.seats.map((seat) => {
+          const won = game.status === 'completed' && game.winner_seat === seat.seat;
+          return (
+            <View key={seat.seat} style={styles.stackedSeat}>
+              <View style={styles.seatMark}>{won && <Trophy size={13} color={winColor} />}</View>
+              <Text style={[styles.seatText, styles.stackedTitle, { color: seat.player_kind === 'self' ? colors.text : colors.textMuted }]}>{seatTitle(seat, seat.seat)}</Text>
+            </View>
+          );
+        })}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -108,6 +143,11 @@ const styles = StyleSheet.create({
   briefTitle: { fontSize: 14 },
   briefMeta: { fontSize: 12 },
   resultIcon: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  stackedTile: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+  stackedTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stackedTitle: { flex: 1, minWidth: 0 },
+  stackedSeat: { flexDirection: 'row', gap: 4 },
+  seatMark: { width: 14, paddingTop: 2 },
   noArt: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 2, minWidth: 0 },
   title: { fontSize: 16, fontWeight: '700' },

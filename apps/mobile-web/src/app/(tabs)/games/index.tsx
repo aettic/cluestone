@@ -32,6 +32,8 @@ import { usePalette } from '@/theme/use-palette';
 
 /** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
 const sidebarFrom = 600;
+/** Timelines narrower than this stack each game tile's text under its picture. */
+const stackedBelow = 440;
 
 const revisionColor = '#d9b92e';
 
@@ -54,8 +56,12 @@ export default function GamesScreen() {
   const roleIndex = useCardRoleIndex();
   const { width } = useWindowDimensions();
   const beside = width >= sidebarFrom;
-  // The timeline gets a third of the page; the widgets take the rest.
-  const timelineWidth = Math.round(width / 3);
+  // Measured, because the side bar on iPhone Duo takes some of the window. The timeline gets a third,
+  // within limits that keep its tiles readable, and the widgets take the rest.
+  const [pageWidth, setPageWidth] = useState<number>();
+  const available = pageWidth ?? width;
+  const timelineWidth = beside ? Math.min(420, Math.max(280, Math.round(available / 3))) : available;
+  const stacked = timelineWidth < stackedBelow;
   // From a deck's Analysis or All games: only that deck's history. rev and compare pick revisions for the widgets.
   const { deck: deckParam, rev, compare } = useLocalSearchParams<{ deck?: string; rev?: string; compare?: string }>();
   const deckFilter = deckParam ?? '';
@@ -169,12 +175,15 @@ export default function GamesScreen() {
     `log ${deckFilter}`,
   );
 
+  const logButton = !isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push(logPath as never)} />;
+  // In a narrow column the title and Log game share the first line, and the deck picker gets its own.
   const header = (
-    <View style={styles.header}>
+    <View style={[styles.header, stacked && styles.headerStacked]}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         Games
       </Text>
-      <View style={styles.headerActions}>
+      {stacked && logButton}
+      <View style={[styles.headerActions, stacked && styles.headerActionsStacked]}>
         {showFilter && (
           <SelectField
             label="Deck"
@@ -186,7 +195,7 @@ export default function GamesScreen() {
             }}
           />
         )}
-        {!isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push(logPath as never)} />}
+        {!stacked && logButton}
       </View>
     </View>
   );
@@ -217,7 +226,7 @@ export default function GamesScreen() {
                 <SwipeRow
                   onEdit={event.game.status === 'in_progress' || event.game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${event.game.id}`) : setSwiped({ game: event.game, action: 'result' }))}
                   onDelete={() => setSwiped({ game: event.game, action: 'delete' })}>
-                  <GameEvent game={event.game} art={data?.art ?? new Map()} resultIcon={!!deckFilter} onOpen={() => router.push(`/games/${event.game.id}`)} />
+                  <GameEvent game={event.game} art={data?.art ?? new Map()} resultIcon={!!deckFilter} stacked={stacked} onOpen={() => router.push(`/games/${event.game.id}`)} />
                 </SwipeRow>
               </>
             ) : deckFilter ? (
@@ -238,9 +247,9 @@ export default function GamesScreen() {
                 }}
                 style={styles.marker}>
                 <GitCommitVertical size={15} color={revisionColor} />
-                <Text numberOfLines={1} style={[styles.markerText, { color: colors.textMuted }]}>
+                <Text style={[styles.markerText, { color: colors.textMuted }]}>
                   {formatPlayedDate(event.date)} · {event.deckName} revised to v{event.number}
-                  {event.changes ? ` · +${event.changes.added} −${event.changes.removed}${event.changes.changed ? ` ±${event.changes.changed}` : ''} cards` : ''}
+                  {event.changes ? ` · ${describeChanges(event.changes)}` : ''}
                 </Text>
               </Pressable>
             )}
@@ -332,7 +341,7 @@ export default function GamesScreen() {
   ) : (
     <View style={styles.widgets}>
       {record.played > 0 && <Summary record={record} played={played} art={data?.art} />}
-      {deckRecords.length > 0 && <RecordBars title="By deck" rows={deckRecords} labelWidth={110} />}
+      {deckRecords.length > 0 && <RecordBars title="By deck" rows={deckRecords} labelWidth={available - (beside ? timelineWidth : 0) >= 500 ? 170 : 110} />}
       {tableRecords.length > 0 && <RecordBars title="By table size" rows={tableRecords} labelWidth={88} />}
     </View>
   );
@@ -340,29 +349,31 @@ export default function GamesScreen() {
   const top = (isNativeChrome ? 0 : inset) + spacing.sm;
   return (
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
-      {beside ? (
-        <View style={styles.row}>
-          <ScrollView style={{ width: timelineWidth }} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+      <View style={styles.fill} onLayout={(event) => setPageWidth(event.nativeEvent.layout.width)}>
+        {beside ? (
+          <View style={styles.row}>
+            <ScrollView style={{ width: timelineWidth, flexGrow: 0, flexShrink: 0 }} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+              {header}
+              {timeline}
+              <BottomInset />
+            </ScrollView>
+            <ScrollView
+              style={{ flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
+              contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
+              contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+              {widgets}
+              <BottomInset />
+            </ScrollView>
+          </View>
+        ) : (
+          <ScrollView style={styles.fill} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
             {header}
             {timeline}
-            <BottomInset />
-          </ScrollView>
-          <ScrollView
-            style={{ flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
-            contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
-            contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
             {widgets}
             <BottomInset />
           </ScrollView>
-        </View>
-      ) : (
-        <ScrollView style={styles.fill} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
-          {header}
-          {timeline}
-          {widgets}
-          <BottomInset />
-        </ScrollView>
-      )}
+        )}
+      </View>
       {swiped?.action === 'result' && (
         <ResultDialog
           names={Array.from({ length: swiped.game.seat_count ?? 4 }, (_, seat) => swiped.game.seats.find((entry) => entry.seat === seat)?.player_name ?? `Seat ${seat + 1}`)}
@@ -401,21 +412,21 @@ function endingOf(game: GameSummary): GameEnding | undefined {
 }
 
 /** A game on the timeline: its tile, then which revision was played and your note on it, if any. */
-function GameEvent({ game, art, resultIcon, onOpen }: { game: GameSummary; art: ReadonlyMap<string, string>; resultIcon: boolean; onOpen: () => void }) {
+function GameEvent({ game, art, resultIcon, stacked, onOpen }: { game: GameSummary; art: ReadonlyMap<string, string>; resultIcon: boolean; stacked: boolean; onOpen: () => void }) {
   const colors = usePalette();
   const mine = yourSeat(game);
   const note = mine?.journal?.trim();
   const revision = mine?.deck_id && mine.revision_number ? `Played with v${mine.revision_number}` : undefined;
   return (
     <View style={styles.gameEvent}>
-      <GameTile game={game} art={art} resultIcon={resultIcon} onPress={onOpen} />
+      <GameTile game={game} art={art} resultIcon={resultIcon} stacked={stacked} onPress={onOpen} />
       {(!!revision || !!note) && (
         <View style={styles.gameExtras}>
           {!!revision && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{revision}</Text>}
           {!!note && (
             <View style={styles.noteRow}>
               <NotebookText size={15} color={colors.textMuted} />
-              <Text numberOfLines={3} style={[styles.noteText, { color: colors.text }]}>
+              <Text numberOfLines={stacked ? 6 : 3} style={[styles.noteText, { color: colors.text }]}>
                 {note}
               </Text>
             </View>
@@ -424,6 +435,10 @@ function GameEvent({ game, art, resultIcon, onOpen }: { game: GameSummary; art: 
       )}
     </View>
   );
+}
+
+function describeChanges({ added, removed, changed }: Changes) {
+  return added + removed + changed === 0 ? 'no card changes' : `+${added} −${removed}${changed ? ` ±${changed}` : ''} cards`;
 }
 
 function RevisionEvent({
@@ -439,13 +454,12 @@ function RevisionEvent({
 }) {
   const colors = usePalette();
   const changes = event.changes;
-  const swaps = changes ? changes.added + changes.removed + changes.changed : 0;
   return (
     <View style={[styles.card, styles.revisionCard, { backgroundColor: colors.surface, borderColor: selected ? colors.tint : colors.border, borderLeftColor: revisionColor }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Revision ${event.number}`} onPress={onSelect} style={styles.cardTop}>
         <GitCommitVertical size={18} color={revisionColor} />
         <Text style={[styles.cardTitle, { color: revisionColor }]}>Revision v{event.number}</Text>
-        {changes && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{swaps === 0 ? 'no card changes' : `+${changes.added} −${changes.removed}${changes.changed ? ` ±${changes.changed}` : ''} cards`}</Text>}
+        {changes && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{describeChanges(changes)}</Text>}
       </Pressable>
       {onCompare && (
         <View style={styles.chips}>
@@ -488,7 +502,7 @@ function Summary({ record, played, art }: { record: ReturnType<typeof gameRecord
             )}
             <View style={styles.topText}>
               <Text style={[styles.topLabel, { color: colors.textMuted }]}>Top deck</Text>
-              <Text numberOfLines={1} style={[styles.topName, { color: colors.text }]}>
+              <Text numberOfLines={2} style={[styles.topName, { color: colors.text }]}>
                 {top.name}
               </Text>
               <Text style={[styles.topWins, { color: winColor }]}>
@@ -542,6 +556,8 @@ const styles = StyleSheet.create({
   scroll: { flexGrow: 1, padding: spacing.md, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, zIndex: 10 },
   headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
+  headerStacked: { justifyContent: 'space-between', columnGap: spacing.sm },
+  headerActionsStacked: { width: '100%', marginLeft: 0, zIndex: 10 },
   title: { fontSize: 32, fontWeight: '700' },
   meta: { fontSize: 16, fontWeight: '500' },
   event: { flexDirection: 'row', gap: spacing.md },
@@ -556,7 +572,7 @@ const styles = StyleSheet.create({
   revisionCard: { flexDirection: 'column' },
   cardText: { flex: 1, minWidth: 0, gap: 4 },
   gameEvent: { gap: 4 },
-  gameExtras: { gap: 4, paddingLeft: spacing.sm },
+  gameExtras: { gap: 4, paddingHorizontal: spacing.sm, paddingBottom: 4 },
   noteRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   noteText: { flex: 1, fontSize: 14 },
   noArt: { alignItems: 'center', justifyContent: 'center' },

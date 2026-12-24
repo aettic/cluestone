@@ -32,7 +32,7 @@ export function SelectField<T extends string | number>({
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         style={[styles.button, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
-        <Text style={[styles.value, { color: colors.text }]}>{current?.label ?? String(value)}</Text>
+        <Text style={[styles.value, styles.current, { color: colors.text }]}>{current?.label ?? String(value)}</Text>
         <ChevronDown size={18} color={colors.textMuted} />
       </Pressable>
       {open && (
@@ -65,7 +65,7 @@ export function SelectField<T extends string | number>({
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
-  fieldRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  fieldRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, minWidth: 0 },
   // The open list sits above what follows.
   raised: { zIndex: 10 },
   label: { fontSize: 14, fontWeight: '600' },
@@ -74,12 +74,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     alignSelf: 'flex-start',
+    flexShrink: 1,
+    minWidth: 0,
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderRadius: radius.sm,
     borderWidth: StyleSheet.hairlineWidth,
   },
   value: { fontSize: 17 },
+  // A long choice wraps in a narrow column instead of running out of it.
+  current: { flexShrink: 1 },
   menu: {
     position: 'absolute',
     top: '100%',
