@@ -296,11 +296,15 @@ export default function GamesScreen() {
     .filter((revision) => revision.deck_id === deckFilter && (revision.number === viewed || revision.number === against))
     .sort((a, b) => b.number - a.number);
   const comparing = against !== undefined && !!listFor(viewed) && !!listFor(against);
+  const deckRevisions = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter), [data, deckFilter]);
   const cardChanges = useCardChanges({
     deckId: deckFilter,
     from: listFor(viewed)?.entries ?? noEntries,
     to: comparing ? listFor(against)!.entries : undefined,
     toLabel: `v${against}`,
+    revisions: deckRevisions,
+    fromNumber: viewed,
+    toNumber: against,
     games: shown,
     onChanged: reloadLists,
   });

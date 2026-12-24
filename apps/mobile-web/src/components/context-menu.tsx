@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Dialog, DialogButton } from '@/components/dialog';
 import { TopLayer } from '@/components/top-layer';
@@ -102,7 +102,7 @@ function WebMenu({ menu, onChoose, onClose }: { menu: MenuState; onChoose: (item
       window.removeEventListener('blur', onClose);
     };
   }, [onClose]);
-  const tall = menu.items.length * rowHeight + 12;
+  const tall = Math.min(menu.items.length * rowHeight + 12, height - 16);
   // Kept on the page: flips to the left of or above the pointer when it would run off.
   const left = Math.max(8, Math.min(menu.point.x, width - menuWidth - 8));
   const top = Math.max(8, Math.min(menu.point.y, height - tall - 8));
@@ -117,7 +117,8 @@ function WebMenu({ menu, onChoose, onClose }: { menu: MenuState; onChoose: (item
       <View
         role="menu"
         aria-label={menu.title}
-        style={[styles.menu, { left, top, backgroundColor: colors.surface, borderColor: colors.border }]}>
+        style={[styles.menu, { left, top, maxHeight: height - 16, backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <ScrollView style={styles.scroll}>
         {menu.items.map((item) => {
           const ink = item.destructive ? '#e5534b' : colors.text;
           return (
@@ -145,6 +146,7 @@ function WebMenu({ menu, onChoose, onClose }: { menu: MenuState; onChoose: (item
             </View>
           );
         })}
+        </ScrollView>
       </View>
     </View>
   );
@@ -168,6 +170,8 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
   },
+  // A long menu scrolls instead of running off the page.
+  scroll: { flexGrow: 0, flexShrink: 1 },
   item: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, height: rowHeight, paddingHorizontal: spacing.md },
   itemText: { flex: 1, fontSize: 15 },
   dot: { width: 12, height: 12, borderRadius: 6 },

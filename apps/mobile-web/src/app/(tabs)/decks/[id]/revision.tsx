@@ -27,6 +27,8 @@ import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+const noRevisions: { id: string; number: number }[] = [];
+
 /**
  * A snapshot of one revision of a deck's card list (list view), or, with `compare`, what changed
  * between it and another revision. `n` is the revision number; `compare` is another number or "current".
@@ -82,6 +84,9 @@ export default function RevisionScreen() {
     from: entries,
     to: data?.other ? otherEntries : undefined,
     toLabel: data?.against === undefined ? '' : label(data.against),
+    revisions: data?.revisions ?? noRevisions,
+    fromNumber: number,
+    toNumber: data?.against,
     games: data?.games ?? [],
     onChanged: reload,
   });

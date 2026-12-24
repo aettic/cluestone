@@ -259,23 +259,42 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await expect(page.getByText('2 cards swapped, 2 added')).toBeVisible();
   await page.getByRole('button', { name: 'Compare to previous' }).click();
   await expect(page.getByRole('button', { name: 'See cards' })).toBeHidden();
-  await expect(page.getByRole('button', { name: 'Removed Dark Ritual', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Count changed: Island, 10 → 9' })).toBeVisible();
+  // A guess at each swap: a land for a land, and what is left for the spell. The other two Swamps replaced nothing.
+  const swap = (out: string) => page.getByRole('button', { name: `Change what replaced ${out}` }).locator('..');
+  await expect(swap('Island').getByRole('button', { name: 'Count changed: Island, 10 → 9' })).toBeVisible();
+  await expect(swap('Island').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Removed Dark Ritual', exact: true })).toBeVisible();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Lotus Petal', exact: true })).toBeVisible();
   // How many copies is only said when it's more than one.
-  await expect(page.getByRole('button', { name: 'Added Swamp, x3' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Added Swamp, x2' })).toBeVisible();
+  // The player knows better, and it's remembered.
+  await page.getByRole('button', { name: 'Change what replaced Dark Ritual' }).click();
+  await page.getByRole('menuitem', { name: 'Swamp' }).click();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose what Lotus Petal replaced' })).toBeVisible();
+  // The same swap, seen from the newer revision back to the older one.
+  await page.goto(`/decks/${deck}/revision?n=2&compare=1`);
+  await expect(page.getByRole('button', { name: 'Change what replaced Swamp' }).locator('..').getByRole('button', { name: 'Added Dark Ritual', exact: true })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Change what replaced Dark Ritual' }).click();
+  await page.getByRole('menuitem', { name: 'Use the guess' }).click();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Lotus Petal', exact: true })).toBeVisible();
   const [cards, record] = await Promise.all(['Cards changed', 'Record'].map((title) => page.getByText(title, { exact: true }).boundingBox()));
   expect(cards!.y).toBeLessThan(record!.y);
   await page.getByRole('button', { name: 'Added Lotus Petal', exact: true }).click();
   await expect(page.getByText('Added in v2')).toBeVisible();
 });
 
-/** Scryfall is stood in for, so tests with cards run offline: any name is an instant. */
+/** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */
 async function fakeScryfall(page: Page): Promise<void> {
   await page.route('https://api.scryfall.com/cards/collection', async (route) => {
     const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
     const data = identifiers.map(({ name }) => {
       const id = name.toLowerCase().replace(/\W+/g, '-');
-      return { id, oracle_id: `oracle-${id}`, name, type_line: 'Instant', cmc: 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
+      const land = ['Island', 'Swamp'].includes(name);
+      return { id, oracle_id: `oracle-${id}`, name, type_line: land ? `Basic Land — ${name}` : 'Instant', cmc: land ? 0 : 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
     });
     await route.fulfill({ json: { data, not_found: [] } });
   });
