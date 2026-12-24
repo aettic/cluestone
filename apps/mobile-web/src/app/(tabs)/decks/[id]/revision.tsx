@@ -190,17 +190,18 @@ export default function RevisionScreen() {
                   <View style={styles.group}>
                     <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
                     {measures.map((block) => {
-                      if (block.section === 'Color pips' && measures.some((other) => other.section === 'Mana curve')) return null;
                       if (block.section === 'Average mana value') return null;
+                      const has = (name: string) => measures.some((other) => other.section === name);
+                      // Production joins the pips on one line, when the pips are shown; they stack if the screen is narrow.
+                      if (block.section === 'Mana production' && has('Color pips')) return null;
                       const average = block.section === 'Mana curve' ? measures.find((other) => other.section === 'Average mana value')?.all[0] : undefined;
                       const group = <MeasureGroup key={block.section} title={block.section} changes={block.changes} all={block.all} average={average} />;
-                      const pips = block.section === 'Mana curve' ? measures.find((other) => other.section === 'Color pips') : undefined;
-                      // The curve and the color pips sit side by side when there's room.
-                      return pips ? (
+                      const production = block.section === 'Color pips' ? measures.find((other) => other.section === 'Mana production') : undefined;
+                      return production ? (
                         <View key={block.section} style={styles.pair}>
-                          <View style={[styles.pairItem, { flexGrow: 3 }]}>{group}</View>
-                          <View style={[styles.pairItem, { flexGrow: 2 }]}>
-                            <MeasureGroup title={pips.section} changes={pips.changes} all={pips.all} />
+                          <View style={styles.pairItem}>{group}</View>
+                          <View style={styles.pairItem}>
+                            <MeasureGroup title={production.section} changes={production.changes} all={production.all} />
                           </View>
                         </View>
                       ) : (
@@ -531,7 +532,7 @@ const styles = StyleSheet.create({
   recordAxis: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1 },
   recordCount: { width: 28, textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
-  pairItem: { flexGrow: 1, minWidth: 300 },
+  pairItem: { flexGrow: 1, flexBasis: 0, minWidth: 300 },
   columnCount: { fontSize: 13, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
   columnLabel: { fontSize: 14, fontWeight: '600' },
   columnSmall: { fontSize: 10, minHeight: 12 },
