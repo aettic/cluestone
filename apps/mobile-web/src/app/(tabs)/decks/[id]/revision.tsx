@@ -314,7 +314,7 @@ function RecordBars({ rows }: { rows: { label: string; wins: number; losses: num
               <View key={row.label} style={styles.recordLabel}>
                 <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
                 <Text style={[styles.columnSmall, { color: colors.textMuted }]}>
-                  {games === 0 ? 'No games' : `${winRate(row)}%${games < 5 ? ' · early' : ''}`}
+                  {games === 0 ? 'No games' : `${winRate(row)}%`}
                 </Text>
               </View>
             );
