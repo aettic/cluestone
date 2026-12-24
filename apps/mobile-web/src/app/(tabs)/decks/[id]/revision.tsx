@@ -1,7 +1,7 @@
-import { deckGameRecord, listRevisions } from '@cluestone/db';
-import { type DiffCard, type Pip, diffRevisions, mainCount, roleDefinitions, winRate } from '@cluestone/domain';
+import { deckGameRecord, listGames, listRevisions } from '@cluestone/db';
+import { type DiffCard, type Pip, diffRevisions, findCardMentions, mainCount, roleDefinitions, winRate } from '@cluestone/domain';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ChevronLeft } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronLeft, NotebookText } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -24,7 +24,7 @@ import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { useDatabase } from '@/data/database';
 import { type ListEntry, annotateCard, loadDeckList } from '@/data/deck-list';
-import { lossColor, winColor } from '@/data/games';
+import { formatPlayedDate, lossColor, winColor } from '@/data/games';
 import { type MeasureChange, compareMeasures, measureRevision } from '@/data/revision-compare';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -55,7 +55,8 @@ export default function RevisionScreen() {
     const against = compare === undefined ? undefined : compare === 'current' ? current : Number(compare);
     const [snapshot, other] = await Promise.all([loadDeckList(db, id, number), against === undefined ? null : loadDeckList(db, id, against)]);
     const record = await deckGameRecord(db, id);
-    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number), records: record.revisions };
+    const games = await listGames(db, { deckId: id });
+    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number), records: record.revisions, games };
   }, `${id}-${n}-${compare ?? ''}`);
   const snapshot = data?.snapshot;
   const deck = snapshot?.deck;
@@ -94,6 +95,20 @@ export default function RevisionScreen() {
     () => (data?.other ? diffRevisions(listed(entries), listed(data.other.entries)) : undefined),
     [data, entries],
   );
+
+  // Game notes (each seat's journal, for this deck) that name a card that changed, with the revision played.
+  const mentions = useMemo(() => {
+    const found = new Map<string, GameMention[]>();
+    if (!diff || !data) return found;
+    const cards = [...diff.added, ...diff.removed, ...diff.changed].map((card) => ({ key: card.key, name: card.name }));
+    for (const game of data.games)
+      for (const seat of game.seats) {
+        if (seat.deck_id !== id || !seat.journal?.trim()) continue;
+        const named = new Set(findCardMentions(seat.journal, cards).flatMap((part) => (part.key ? [part.key] : [])));
+        for (const key of named) found.set(key, [...(found.get(key) ?? []), { gameId: game.id, date: game.played_on, revision: seat.revision_number, text: seat.journal.trim() }]);
+      }
+    return found;
+  }, [diff, data, id]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/decks/${id}`));
   useToolbarBack(isNativeChrome ? { label: 'Back to deck', onPress: back } : undefined);
@@ -176,13 +191,14 @@ export default function RevisionScreen() {
                     losses: data.records.find((entry) => entry.number === value)?.record.losses ?? 0,
                   }))}
                 />
-                <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
-                <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
+                <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} entryFor={entryFor} mentionsFor={(key) => mentions.get(key) ?? []} onOpen={setOpenId} onHover={setHovered} />
+                <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} entryFor={entryFor} mentionsFor={(key) => mentions.get(key) ?? []} onOpen={setOpenId} onHover={setHovered} />
                 <DiffGroup
                   title="Count changed"
                   color={colors.textMuted}
                   rows={diff.changed.map((card) => ({ key: card.key, name: card.name, value: `${card.from} → ${card.to}` }))}
                   entryFor={entryFor}
+                  mentionsFor={(key) => mentions.get(key) ?? []}
                   onOpen={setOpenId}
                   onHover={setHovered}
                 />
@@ -454,6 +470,7 @@ function DiffGroup({
   color,
   rows,
   entryFor,
+  mentionsFor,
   onOpen,
   onHover,
 }: {
@@ -461,6 +478,8 @@ function DiffGroup({
   color: string;
   rows: { key: string; name: string; value: string }[];
   entryFor: (key: string) => ListEntry | undefined;
+  /** Game notes that name a card. */
+  mentionsFor: (key: string) => GameMention[];
   onOpen: (entryId: string) => void;
   /** Alt-hover preview on the web. */
   onHover: (hovered: Hovered | undefined) => void;
@@ -474,33 +493,110 @@ function DiffGroup({
         <Text style={[styles.groupCount, { color: colors.textMuted }]}>{rows.length}</Text>
       </View>
       {rows.map((row) => (
-        <Pressable
-          key={row.key}
-          accessibilityRole="button"
-          accessibilityLabel={`${row.value} ${row.name}`}
-          onPress={() => {
-            const entry = entryFor(row.key);
-            if (entry) onOpen(entry.id);
-          }}
-          {...(Platform.OS === 'web'
-            ? {
-                onHoverIn: (event: unknown) => {
-                  const rect = hoveredRect(event);
-                  if (rect) onHover({ image: entryFor(row.key)?.card?.images[0]?.normal, rect, kind: 'row' });
-                },
-                onHoverOut: () => onHover(undefined),
-              }
-            : {})}
-          style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}>
-          <Text style={[styles.rowValue, { color }]}>{row.value}</Text>
-          <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
-        </Pressable>
+        <CardRow key={row.key} row={row} color={color} entry={entryFor(row.key)} mentions={mentionsFor(row.key)} onOpen={onOpen} onHover={onHover} />
       ))}
     </View>
   );
 }
 
+/** A game note that names a card, and the revision that game was played with. */
+interface GameMention {
+  gameId: string;
+  date: string;
+  revision: number | null;
+  text: string;
+}
+
+/**
+ * A changed card: its row (tap to open the card, Alt-hover for a preview), the card's own note under
+ * it, and, when game notes name it, a chip that unfolds those notes by game and revision.
+ */
+function CardRow({
+  row,
+  color,
+  entry,
+  mentions,
+  onOpen,
+  onHover,
+}: {
+  row: { key: string; name: string; value: string };
+  color: string;
+  entry?: ListEntry;
+  mentions: GameMention[];
+  onOpen: (entryId: string) => void;
+  onHover: (hovered: Hovered | undefined) => void;
+}) {
+  const colors = usePalette();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const note = entry?.annotation?.note?.trim();
+  const byRevision = new Map<number | null, number>();
+  for (const mention of mentions) byRevision.set(mention.revision, (byRevision.get(mention.revision) ?? 0) + 1);
+  const summary = [...byRevision].sort((a, b) => (a[0] ?? 0) - (b[0] ?? 0)).map(([revision, count]) => `v${revision ?? '?'} ×${count}`).join(', ');
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${row.value} ${row.name}`}
+        onPress={() => entry && onOpen(entry.id)}
+        {...(Platform.OS === 'web'
+          ? {
+              onHoverIn: (event: unknown) => {
+                const rect = hoveredRect(event);
+                if (rect) onHover({ image: entry?.card?.images[0]?.normal, rect, kind: 'row' });
+              },
+              onHoverOut: () => onHover(undefined),
+            }
+          : {})}
+        style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}>
+        <Text style={[styles.rowValue, { color }]}>{row.value}</Text>
+        <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
+      </Pressable>
+      {!!note && (
+        <Text numberOfLines={2} style={[styles.rowNote, { color: colors.textMuted }]}>
+          {note}
+        </Text>
+      )}
+      {mentions.length > 0 && (
+        <View style={styles.mentions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: open }}
+            accessibilityLabel={`In ${mentions.length} game ${mentions.length === 1 ? 'note' : 'notes'}`}
+            onPress={() => setOpen(!open)}
+            style={[styles.mentionChip, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+            <NotebookText size={14} color={colors.textMuted} />
+            <Text style={[styles.mentionText, { color: colors.text }]}>
+              In {mentions.length} game {mentions.length === 1 ? 'note' : 'notes'} · {summary}
+            </Text>
+          </Pressable>
+          {open &&
+            mentions.map((mention) => (
+              <Pressable
+                key={`${mention.gameId}`}
+                accessibilityRole="button"
+                onPress={() => router.push(`/games/${mention.gameId}`)}
+                style={[styles.mentionNote, { borderColor: colors.border }]}>
+                <Text style={[styles.mentionText, { color: colors.textMuted }]}>
+                  {formatPlayedDate(mention.date)} · v{mention.revision ?? '?'}
+                </Text>
+                <Text numberOfLines={4} style={{ color: colors.text, fontSize: 14 }}>
+                  {mention.text}
+                </Text>
+              </Pressable>
+            ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  rowNote: { fontSize: 13, paddingLeft: 64 + spacing.md, paddingBottom: 4 },
+  mentions: { paddingLeft: 64 + spacing.md, paddingBottom: 6, gap: 6, alignItems: 'flex-start' },
+  mentionChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingVertical: 4, paddingHorizontal: 10 },
+  mentionText: { fontSize: 13, fontWeight: '600' },
+  mentionNote: { borderLeftWidth: 2, paddingLeft: spacing.sm, gap: 2, alignSelf: 'stretch' },
   fill: { flex: 1 },
   scroll: { flexGrow: 1, alignItems: 'center', padding: spacing.md },
   content: { width: '100%', maxWidth: 1200, gap: spacing.md },
