@@ -86,12 +86,13 @@ export function useCardChanges({
       return to?.find(mine) ?? from.find(mine);
     };
     return [
-      ...diff.added.map((card) => ({ ...card, kind: 'added' as const, value: `+${card.quantity}`, color: winColor, badge: `Added in ${toLabel}` })),
-      ...diff.removed.map((card) => ({ ...card, kind: 'removed' as const, value: `−${card.quantity}`, color: lossColor, badge: `Removed in ${toLabel}` })),
+      ...diff.added.map((card) => ({ ...card, kind: 'added' as const, sign: '+', count: copies(card.quantity), color: winColor, badge: `Added in ${toLabel}` })),
+      ...diff.removed.map((card) => ({ ...card, kind: 'removed' as const, sign: '−', count: copies(card.quantity), color: lossColor, badge: `Removed in ${toLabel}` })),
       ...diff.changed.map((card) => ({
         ...card,
         kind: 'changed' as const,
-        value: `${card.from} → ${card.to}`,
+        sign: card.to > card.from ? '+' : '−',
+        count: `${card.from} → ${card.to}`,
         color: card.to > card.from ? winColor : lossColor,
         badge: `Count ${card.from} → ${card.to}`,
       })),
@@ -194,7 +195,7 @@ function CardRow({
   onOpen,
   onHover,
 }: {
-  row: { key: string; name: string; value: string };
+  row: { key: string; name: string; kind: 'added' | 'removed' | 'changed'; sign: string; count?: string };
   color: string;
   entry?: ListEntry;
   mentions: GameMention[];
@@ -212,7 +213,7 @@ function CardRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${row.value} ${row.name}`}
+        accessibilityLabel={[`${row.kind === 'added' ? 'Added' : row.kind === 'removed' ? 'Removed' : 'Count changed:'} ${row.name}`, row.count].filter(Boolean).join(', ')}
         onPress={() => entry && onOpen(entry.id)}
         {...(Platform.OS === 'web'
           ? {
@@ -224,8 +225,9 @@ function CardRow({
             }
           : {})}
         style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [styles.row, (pressed || hovered) && { backgroundColor: colors.surfaceRaised }]}>
-        <Text style={[styles.rowValue, { color }]}>{row.value}</Text>
+        <Text style={[styles.rowSign, { color }]}>{row.sign}</Text>
         <Text style={[styles.rowName, { color: colors.text }]}>{row.name}</Text>
+        {!!row.count && <Text style={[styles.rowCount, { color: colors.textMuted }]}>{row.count}</Text>}
       </Pressable>
       {!!note && (
         <Text numberOfLines={2} style={[styles.rowNote, { color: colors.textMuted }]}>
@@ -266,8 +268,10 @@ function CardRow({
   );
 }
 
-/** Room for a change of count ("10 → 12"). */
-const valueWidth = 60;
+/** How many copies, said only when it isn't the usual one. */
+const copies = (quantity: number) => (quantity > 1 ? `x${quantity}` : undefined);
+
+const signWidth = 14;
 
 const styles = StyleSheet.create({
   section: { gap: spacing.sm, paddingBottom: spacing.sm },
@@ -277,11 +281,12 @@ const styles = StyleSheet.create({
   groups: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.md },
   group: { flexGrow: 1, flexShrink: 1, flexBasis: 230, minWidth: 0, gap: 2 },
   groupTitle: { fontSize: 14, fontWeight: '600', paddingBottom: 2 },
-  row: { flexDirection: 'row', gap: spacing.sm, paddingVertical: 4 },
-  rowValue: { width: valueWidth, fontSize: 15, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  rowName: { flex: 1, fontSize: 15 },
-  rowNote: { fontSize: 13, paddingLeft: valueWidth + spacing.sm, paddingBottom: 4 },
-  mentions: { paddingLeft: valueWidth + spacing.sm, paddingBottom: 6, gap: 6, alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingVertical: 4 },
+  rowSign: { width: signWidth, fontSize: 15, fontWeight: '700' },
+  rowName: { flexShrink: 1, fontSize: 15 },
+  rowCount: { fontSize: 13, paddingLeft: 4, fontVariant: ['tabular-nums'] },
+  rowNote: { fontSize: 13, paddingLeft: signWidth + spacing.sm, paddingBottom: 4 },
+  mentions: { paddingLeft: signWidth + spacing.sm, paddingBottom: 6, gap: 6, alignItems: 'flex-start' },
   mentionChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: StyleSheet.hairlineWidth, borderRadius: radius.lg, paddingVertical: 4, paddingHorizontal: 10 },
   mentionText: { fontSize: 13, fontWeight: '600' },
   mentionNote: { borderLeftWidth: 2, paddingLeft: spacing.sm, gap: 2, alignSelf: 'stretch' },

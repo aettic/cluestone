@@ -252,16 +252,18 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await page.getByRole('button', { name: 'Import 2 games' }).click();
   await expect(page.getByText('Imported 2 games.')).toBeVisible();
   await page.goto(deckUrl);
-  await importList('1 Brainstorm\n1 Lotus Petal\n9 Island', true);
+  await importList('1 Brainstorm\n1 Lotus Petal\n9 Island\n3 Swamp', true);
 
   await page.goto(`/games?deck=${deck}`);
   await page.getByRole('button', { name: 'Compare to previous' }).click();
   await expect(page.getByRole('button', { name: 'See cards' })).toBeHidden();
-  await expect(page.getByRole('button', { name: '−1 Dark Ritual' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '10 → 9 Island' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Removed Dark Ritual', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Count changed: Island, 10 → 9' })).toBeVisible();
+  // How many copies is only said when it's more than one.
+  await expect(page.getByRole('button', { name: 'Added Swamp, x3' })).toBeVisible();
   const [cards, record] = await Promise.all(['Cards changed', 'Record'].map((title) => page.getByText(title, { exact: true }).boundingBox()));
   expect(cards!.y).toBeLessThan(record!.y);
-  await page.getByRole('button', { name: '+1 Lotus Petal' }).click();
+  await page.getByRole('button', { name: 'Added Lotus Petal', exact: true }).click();
   await expect(page.getByText('Added in v2')).toBeVisible();
 });
 
