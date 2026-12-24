@@ -305,33 +305,37 @@ function RecordBars({ rows }: { rows: { label: string; wins: number; losses: num
         <Text style={[styles.groupTitle, { color: colors.text }]}>Record</Text>
         <Text style={[styles.groupCount, { color: colors.textMuted }]}>losses ◂ ▸ wins</Text>
       </View>
-      {rows.map((row) => {
-        const rate = winRate(row);
-        const games = row.wins + row.losses;
-        return (
-          <View key={row.label} style={styles.recordRow} accessibilityLabel={`${row.label}: ${row.wins} wins, ${row.losses} losses`}>
-            <View style={styles.recordLabel}>
-              <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
-              <Text style={[styles.columnSmall, { color: colors.textMuted }]}>
-                {games === 0 ? 'No games' : `${rate}%${games < 5 ? ' · early' : ''}`}
-              </Text>
-            </View>
-            <View style={styles.recordSide}>
+      <View style={styles.recordChart}>
+        <View style={styles.recordLabels}>
+          {rows.map((row) => {
+            const games = row.wins + row.losses;
+            return (
+              <View key={row.label} style={styles.recordLabel}>
+                <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+                <Text style={[styles.columnSmall, { color: colors.textMuted }]}>
+                  {games === 0 ? 'No games' : `${winRate(row)}%${games < 5 ? ' · early' : ''}`}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+        <View style={styles.recordPlot}>
+          {rows.map((row) => (
+            <View key={row.label} style={styles.recordRow} accessibilityLabel={`${row.label}: ${row.wins} wins, ${row.losses} losses`}>
               <Text style={[styles.barNote, styles.recordCount, { color: lossColor }]}>{row.losses}</Text>
               <View style={styles.recordSpaceLeft}>
                 <View style={[styles.recordBar, { width: `${(row.losses / peak) * 100}%`, backgroundColor: lossColor, borderTopLeftRadius: barRadius, borderBottomLeftRadius: barRadius }]} />
               </View>
-            </View>
-            <View style={[styles.recordAxis, { backgroundColor: colors.textMuted }]} />
-            <View style={styles.recordSide}>
               <View style={styles.recordSpace}>
                 <View style={[styles.recordBar, { width: `${(row.wins / peak) * 100}%`, backgroundColor: winColor, borderTopRightRadius: barRadius, borderBottomRightRadius: barRadius }]} />
               </View>
               <Text style={[styles.barNote, styles.recordCount, { color: winColor }]}>{row.wins}</Text>
             </View>
-          </View>
-        );
-      })}
+          ))}
+          {/* One axis through every row; the counts on each side are the same width, so the middle is the axis. */}
+          <View pointerEvents="none" style={[styles.recordAxis, { backgroundColor: colors.textMuted }]} />
+        </View>
+      </View>
     </View>
   );
 }
@@ -523,13 +527,15 @@ const styles = StyleSheet.create({
   columnTrack: { width: '100%', justifyContent: 'flex-end' },
   stack: { gap: tipGap },
   barStack: { flexDirection: 'row', height: 16, gap: tipGap },
-  recordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
-  recordLabel: { width: 64, gap: 1 },
-  recordSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  recordChart: { flexDirection: 'row' },
+  recordLabels: { width: 64 },
+  recordPlot: { flex: 1 },
+  recordRow: { flexDirection: 'row', alignItems: 'center', height: 44 },
+  recordLabel: { height: 44, justifyContent: 'center', gap: 1 },
   recordSpace: { flex: 1, height: 22 },
   recordSpaceLeft: { flex: 1, height: 22, alignItems: 'flex-end' },
   recordBar: { height: 22 },
-  recordAxis: { width: 2, height: 34 },
+  recordAxis: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1 },
   recordCount: { width: 28, textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   pairItem: { flexGrow: 1, minWidth: 300 },
