@@ -54,8 +54,8 @@ export default function GamesScreen() {
   const roleIndex = useCardRoleIndex();
   const { width } = useWindowDimensions();
   const beside = width >= sidebarFrom;
-  // The timeline gets about half the page, so game tiles stay readable; the widgets take the rest.
-  const timelineWidth = Math.min(520, Math.max(340, Math.round(width * 0.5)));
+  // The timeline gets a third of the page; the widgets take the rest.
+  const timelineWidth = Math.round(width / 3);
   // From a deck's Analysis or All games: only that deck's history. rev and compare pick revisions for the widgets.
   const { deck: deckParam, rev, compare } = useLocalSearchParams<{ deck?: string; rev?: string; compare?: string }>();
   const deckFilter = deckParam ?? '';
