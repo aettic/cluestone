@@ -255,6 +255,8 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await importList('1 Brainstorm\n1 Lotus Petal\n9 Island\n3 Swamp', true);
 
   await page.goto(`/games?deck=${deck}`);
+  // Four came in (a Lotus Petal and three Swamps) for the two that went out.
+  await expect(page.getByText('2 cards swapped, 2 added')).toBeVisible();
   await page.getByRole('button', { name: 'Compare to previous' }).click();
   await expect(page.getByRole('button', { name: 'See cards' })).toBeHidden();
   await expect(page.getByRole('button', { name: 'Removed Dark Ritual', exact: true })).toBeVisible();

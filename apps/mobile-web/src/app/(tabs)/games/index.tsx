@@ -463,15 +463,27 @@ function GameEvent({ game, art, resultIcon, stacked, onOpen }: { game: GameSumma
   );
 }
 
-function isEmpty({ added, removed, changed, commander }: Changes) {
-  return added + removed + changed === 0 && !commander;
+function isEmpty({ cardsIn, cardsOut, commander }: Changes) {
+  return cardsIn + cardsOut === 0 && !commander;
 }
 
+/**
+ * A revision in a few words. A finished Commander deck stays at 100 cards, so what goes in replaces
+ * what comes out: "3 cards swapped". Only a list that grew or shrank says "added" or "removed".
+ */
 function describeChanges(changes: Changes) {
-  const { added, removed, changed, commander } = changes;
   if (isEmpty(changes)) return 'no card changes';
-  const cards = added + removed + changed > 0 ? `+${added} −${removed}${changed ? ` ±${changed}` : ''} cards` : '';
-  return [cards, commander ? 'new commander' : ''].filter(Boolean).join(' · ');
+  const swapped = Math.min(changes.cardsIn, changes.cardsOut);
+  const added = changes.cardsIn - swapped;
+  const removed = changes.cardsOut - swapped;
+  const parts = [
+    { count: swapped, what: 'swapped' },
+    { count: added, what: 'added' },
+    { count: removed, what: 'removed' },
+  ].filter((part) => part.count > 0);
+  // "cards" once: "2 cards swapped, 1 added".
+  const cards = parts.map(({ count, what }, index) => (index === 0 ? `${count} ${count === 1 ? 'card' : 'cards'} ${what}` : `${count} ${what}`)).join(', ');
+  return [changes.commander ? 'new commander' : '', cards].filter(Boolean).join(' · ');
 }
 
 function RevisionEvent({

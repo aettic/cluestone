@@ -218,16 +218,15 @@ export async function importCards(
   }
 }
 
-/** What a revision changed from the one before it: how many cards, and whether the commanders differ. */
+/** What a revision changed from the one before it: how many cards (copies) came in and went out, and whether the commanders differ. */
 export interface RevisionChanges {
-  added: number;
-  removed: number;
-  changed: number;
+  cardsIn: number;
+  cardsOut: number;
   commander: boolean;
 }
 
 /**
- * How many cards each revision changed from the one before it (added, removed, count changed), by Oracle
+ * How many cards each revision swapped in and out from the one before it, by Oracle
  * card where the card is cached. Cheap enough for a timeline: no Scryfall lookups.
  */
 export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<Map<string, RevisionChanges>> {
@@ -245,7 +244,12 @@ export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<
     const led = [...new Set(list.filter((_, index) => entries[index]!.commander === 1).map((card) => card.key))].sort().join();
     if (before) {
       const diff = diffRevisions(before, list);
-      result.set(revision.id, { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length, commander: led !== ledBefore });
+      const total = (counts: number[]) => counts.reduce((sum, count) => sum + count, 0);
+      result.set(revision.id, {
+        cardsIn: total([...diff.added.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.to - card.from))]),
+        cardsOut: total([...diff.removed.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.from - card.to))]),
+        commander: led !== ledBefore,
+      });
     }
     before = list;
     ledBefore = led;
