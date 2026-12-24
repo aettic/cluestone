@@ -190,15 +190,7 @@ test('the home page leads to the rest of the app', async ({ page }) => {
 });
 
 test('the maybeboard groups cards by the player’s own categories', async ({ page }) => {
-  // Scryfall is stood in for, so this runs offline.
-  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
-    const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
-    const data = identifiers.map(({ name }) => {
-      const id = name.toLowerCase().replace(/\W+/g, '-');
-      return { id, oracle_id: `oracle-${id}`, name, type_line: 'Instant', cmc: 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
-    });
-    await route.fulfill({ json: { data, not_found: [] } });
-  });
+  await fakeScryfall(page);
   await page.goto('/decks');
   await page.getByRole('button', { name: 'New deck' }).click();
   await page.getByLabel('Name').fill('Storm Test');
@@ -233,6 +225,57 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   // A button can't hold another on the web: card buttons and their move handles are siblings.
   await expect(page.locator('button button')).toHaveCount(0);
 });
+
+test('comparing two revisions shows the cards that changed first', async ({ page }) => {
+  await fakeScryfall(page);
+  const importList = async (list: string, replace?: boolean) => {
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByLabel('Deck list').fill(list);
+    if (replace) await page.getByLabel('Replace the current list').click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+  };
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deckUrl = page.url();
+  const deck = deckUrl.split('/decks/')[1]!.split(/[?/]/)[0]!;
+  await importList('1 Brainstorm\n1 Dark Ritual\n10 Island');
+  // Two games played with it, so the next change starts a revision.
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('1 Brainstorm\n1 Lotus Petal\n9 Island', true);
+
+  await page.goto(`/games?deck=${deck}`);
+  await page.getByRole('button', { name: 'Compare to previous' }).click();
+  await expect(page.getByRole('button', { name: 'See cards' })).toBeHidden();
+  await expect(page.getByRole('button', { name: '−1 Dark Ritual' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '10 → 9 Island' })).toBeVisible();
+  const [cards, record] = await Promise.all(['Cards changed', 'Record'].map((title) => page.getByText(title, { exact: true }).boundingBox()));
+  expect(cards!.y).toBeLessThan(record!.y);
+  await page.getByRole('button', { name: '+1 Lotus Petal' }).click();
+  await expect(page.getByText('Added in v2')).toBeVisible();
+});
+
+/** Scryfall is stood in for, so tests with cards run offline: any name is an instant. */
+async function fakeScryfall(page: Page): Promise<void> {
+  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
+    const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
+    const data = identifiers.map(({ name }) => {
+      const id = name.toLowerCase().replace(/\W+/g, '-');
+      return { id, oracle_id: `oracle-${id}`, name, type_line: 'Instant', cmc: 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
+    });
+    await route.fulfill({ json: { data, not_found: [] } });
+  });
+}
 
 /** A signed-in session as Supabase returns it, with a token that looks like a real one. */
 function fakeUser(email: string) {

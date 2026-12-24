@@ -9,6 +9,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } fr
 import { ConfirmDialog, DialogButton } from '@/components/dialog';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { toDeckCard } from '@/components/deck/deck-cards';
+import { noteCardsOf, useCardChanges } from '@/components/deck/card-changes';
 import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
 import { RevisionNote } from '@/components/deck/revision-note';
 import { Chip } from '@/components/games/chip';
@@ -23,7 +24,7 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { useDatabase } from '@/data/database';
-import { type RevisionChanges as Changes, loadDeckList, revisionChanges } from '@/data/deck-list';
+import { type ListEntry, type RevisionChanges as Changes, loadDeckList, revisionChanges } from '@/data/deck-list';
 import { describeWinRate, formatPlayedDate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { compareMeasures, measureRevision } from '@/data/revision-compare';
@@ -33,6 +34,8 @@ import { usePalette } from '@/theme/use-palette';
 
 /** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
 const sidebarFrom = 600;
+/** One empty list, so an unloaded one doesn't look new on every render. */
+const noEntries: ListEntry[] = [];
 /** Timelines narrower than this stack each game tile's text under its picture. */
 const stackedBelow = 600;
 
@@ -73,7 +76,7 @@ export default function GamesScreen() {
     return { games, revisions, changes, art: await loadSeatArt(db, games) };
   }, `games-${profileId}`);
   // A deck's cards by revision, for the widgets; only when one deck is picked.
-  const { data: lists } = useQuery(async () => {
+  const { data: lists, reload: reloadLists } = useQuery(async () => {
     if (!deckFilter || !data) return [];
     const mine = data.revisions.filter((revision) => revision.deck_id === deckFilter);
     return Promise.all(mine.map(async (revision) => ({ number: revision.number, list: await loadDeckList(db, deckFilter, revision.number) })));
@@ -288,13 +291,20 @@ export default function GamesScreen() {
     }
     return [...bySize].sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
   }, [played]);
-  // The newer revision on top, like the timeline.
   // The notes on the revision (or both) being looked at, linking the cards in that list.
   const noted = (data?.revisions ?? [])
     .filter((revision) => revision.deck_id === deckFilter && (revision.number === viewed || revision.number === against))
     .sort((a, b) => b.number - a.number);
-  const noteCards = (number: number) =>
-    (listFor(number)?.entries ?? []).flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : []));
+  const comparing = against !== undefined && !!listFor(viewed) && !!listFor(against);
+  const cardChanges = useCardChanges({
+    deckId: deckFilter,
+    from: listFor(viewed)?.entries ?? noEntries,
+    to: comparing ? listFor(against)!.entries : undefined,
+    toLabel: `v${against}`,
+    games: shown,
+    onChanged: reloadLists,
+  });
+  // The newer revision on top, like the timeline.
   const revisionRecordRows = [viewed, against].sort((a, b) => (b ?? 0) - (a ?? 0)).flatMap((number) => {
     if (number === undefined) return [];
     const wins = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'win').length;
@@ -337,7 +347,7 @@ export default function GamesScreen() {
             />
           )}
           {against !== undefined && <Chip label="Stop comparing" onPress={() => select({ rev: rev ? String(against) : undefined })} />}
-          {viewed !== undefined && <Chip label="See cards" onPress={() => router.push(`/decks/${deckFilter}/revision?n=${viewed}${against !== undefined ? `&compare=${against}` : ''}`)} />}
+          {viewed !== undefined && against === undefined && <Chip label="See cards" onPress={() => router.push(`/decks/${deckFilter}/revision?n=${viewed}`)} />}
           <Chip label="Open deck" onPress={() => router.push(`/decks/${deckFilter}`)} />
         </View>
         {against !== undefined && gameChangers(viewed) !== gameChangers(against) && (
@@ -346,9 +356,10 @@ export default function GamesScreen() {
           </Text>
         )}
         {noted.map((revision) => (
-          <RevisionNote key={`${revision.id}:${revision.note ?? ''}`} revision={revision} cards={noteCards(revision.number)} onSaved={reload} />
+          <RevisionNote key={`${revision.id}:${revision.note ?? ''}`} revision={revision} cards={noteCardsOf(listFor(revision.number)?.entries ?? noEntries)} onOpenCard={cardChanges.setOpenId} onSaved={reload} />
         ))}
       </View>
+      {cardChanges.list}
       <RecordBars rows={revisionRecordRows} />
       <StatWidgets sections={sections} />
     </View>
@@ -388,6 +399,7 @@ export default function GamesScreen() {
           </ScrollView>
         )}
       </View>
+      {cardChanges.overlay}
       {swiped?.action === 'result' && (
         <ResultDialog
           names={Array.from({ length: swiped.game.seat_count ?? 4 }, (_, seat) => swiped.game.seats.find((entry) => entry.seat === seat)?.player_name ?? `Seat ${seat + 1}`)}
