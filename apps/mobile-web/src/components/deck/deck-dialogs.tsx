@@ -322,7 +322,7 @@ export function MoreMenu({
   onClose,
 }: {
   views?: { label: string; selected: boolean; onPress: () => void }[];
-  onChoose: (action: 'settings' | 'log' | 'import' | 'export' | 'delete') => void;
+  onChoose: (action: 'settings' | 'log' | 'analysis' | 'import' | 'export' | 'delete') => void;
   onClose: () => void;
 }) {
   return (
@@ -339,6 +339,7 @@ export function MoreMenu({
       </DialogActions>
       <DialogActions>
         <DialogButton label="Log game" onPress={() => onChoose('log')} />
+        <DialogButton label="Analysis" onPress={() => onChoose('analysis')} />
       </DialogActions>
       <DialogActions>
         <DialogButton label="Import" onPress={() => onChoose('import')} />

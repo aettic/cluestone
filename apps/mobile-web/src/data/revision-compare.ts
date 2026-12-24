@@ -56,8 +56,8 @@ export function measureRevision(cards: readonly DeckCard[], identity: readonly s
   };
 }
 
-/** The measures that differ between two revisions, by section; sections with no change are left out. */
-export function compareMeasures(from: Measures, to: Measures): { section: string; changes: MeasureChange[]; all: MeasureChange[] }[] {
+/** The measures that differ between two revisions, by section; sections with no change are left out unless `includeUnchanged` (one revision shown on its own). */
+export function compareMeasures(from: Measures, to: Measures, includeUnchanged = false): { section: string; changes: MeasureChange[]; all: MeasureChange[] }[] {
   return Object.keys(from).flatMap((section) => {
     const before = from[section]!;
     const after = to[section]!;
@@ -67,6 +67,6 @@ export function compareMeasures(from: Measures, to: Measures): { section: string
       .filter((row) => section === 'Mana curve' || row.from !== 0 || row.to !== 0);
     const changes = all.filter((row) => row.from !== row.to);
     // The curve and its average always show, so the comparison reads even when they match.
-    return changes.length > 0 || section === 'Mana curve' || section === 'Average mana value' ? [{ section, changes, all }] : [];
+    return changes.length > 0 || includeUnchanged || section === 'Mana curve' || section === 'Average mana value' ? [{ section, changes, all }] : [];
   });
 }

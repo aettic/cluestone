@@ -439,6 +439,7 @@ export default function DeckScreen() {
     menu: [
       { label: 'Deck settings', sfSymbol: 'gearshape', onPress: () => setEditing('settings') },
       { label: 'Log game', sfSymbol: 'square.and.pencil', onPress: () => logGame() },
+      { label: 'Analysis', sfSymbol: 'chart.xyaxis.line', onPress: () => router.push(`/decks/${id}/analysis`) },
       { label: 'Import', sfSymbol: 'square.and.arrow.down', onPress: () => setEditing('import') },
       { label: 'Export', sfSymbol: 'square.and.arrow.up', onPress: () => setEditing('export') },
       { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
@@ -842,6 +843,9 @@ export default function DeckScreen() {
             if (action === 'log') {
               close();
               logGame();
+            } else if (action === 'analysis') {
+              close();
+              router.push(`/decks/${id}/analysis`);
             } else setEditing(action);
           }}
           onClose={close}
