@@ -202,6 +202,29 @@ describe('decks', () => {
     expect(next.number).toBe(2);
   });
 
+  it('starts a revision for cards, counts and commanders, not for printings, finishes or tokens', async () => {
+    const card = (id: string, oracleId: string) => ({
+      id, oracleId, name: oracleId, colors: [], colorIdentity: [], gameChanger: false, set: 'cmm', collectorNumber: '1', language: 'en',
+      finishes: ['nonfoil' as const, 'foil' as const], promoTypes: [], typeLine: 'Artifact', manaCost: '', oracleText: '', manaValue: 1,
+      commanderLegality: 'legal' as const, images: [], universesBeyond: false,
+    });
+    await saveCards(db, [card('sol-old', 'sol'), card('sol-new', 'sol'), card('clue', 'clue'), card('signet', 'signet')] as unknown as Parameters<typeof saveCards>[1]);
+    const deck = await createDeck(db, profileId, 'Get a Clue', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-old' }, { kind: 'add', printingId: 'signet' }], ids);
+    await playWith(deck.id);
+    const [sol] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'sol-old');
+    const edit = async (...edits: Parameters<typeof editDeckList>[2][number][]) => (await editDeckList(db, deck.id, edits, ids)).number;
+    expect(await edit({ kind: 'update', entryId: sol!.id, changes: { printing_id: 'sol-new', finish: 'foil' } })).toBe(1);
+    expect(await edit({ kind: 'add', printingId: 'clue', section: 'tokens' })).toBe(1);
+    // The same list imported again, replacing what was there.
+    expect(await edit({ kind: 'remove', entryId: sol!.id }, { kind: 'add', printingId: 'sol-old' })).toBe(1);
+    const [again] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'sol-old');
+    expect(await edit({ kind: 'update', entryId: again!.id, changes: { commander: true } })).toBe(2);
+    await playWith(deck.id);
+    const [signet] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'signet');
+    expect(await edit({ kind: 'update', entryId: signet!.id, changes: { quantity: 2 } })).toBe(3);
+  });
+
   it('changes the maybeboard of a played revision in place', async () => {
     const deck = await createDeck(db, profileId, 'Maybe Later', ids);
     await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'lotus', section: 'maybeboard' }], ids);

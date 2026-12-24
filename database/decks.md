@@ -52,4 +52,4 @@ opponent_deck
   linked_deck_id: UUID (a real deck on the owner's account, once linked)
 ```
 
-A new revision is created only when the list changes after the current revision has been played in a game. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.
+A new revision is created only when the deck's cards, their counts or its commanders change after the current revision has been played in a game. Another printing or finish, tokens and the maybeboard are changed in place. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.

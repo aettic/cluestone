@@ -23,7 +23,7 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { useDatabase } from '@/data/database';
-import { loadDeckList, revisionChanges } from '@/data/deck-list';
+import { type RevisionChanges as Changes, loadDeckList, revisionChanges } from '@/data/deck-list';
 import { describeWinRate, formatPlayedDate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
 import { useSelfProfileId } from '@/data/profile';
 import { compareMeasures, measureRevision } from '@/data/revision-compare';
@@ -38,7 +38,6 @@ const stackedBelow = 600;
 
 const revisionColor = '#d9b92e';
 
-type Changes = { added: number; removed: number; changed: number };
 type Event =
   | { kind: 'game'; key: string; time: number; game: GameSummary }
   | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; date: string; note: string | null; changes?: Changes };
@@ -143,6 +142,9 @@ export default function GamesScreen() {
     }
     for (const revision of data.revisions) {
       if (deckFilter ? revision.deck_id !== deckFilter : revision.number === 1) continue;
+      // Older versions of the app also started a revision for a new printing or a token; those aren't worth a mark.
+      const change = data.changes.get(revision.id);
+      if (change && isEmpty(change) && !revision.note) continue;
       result.push({
         kind: 'revision',
         key: revision.id,
@@ -152,7 +154,7 @@ export default function GamesScreen() {
         number: revision.number,
         date: revision.created_at.slice(0, 10),
         note: revision.note,
-        changes: data.changes.get(revision.id),
+        changes: change,
       });
     }
     return result.sort((a, b) => b.time - a.time);
@@ -449,8 +451,15 @@ function GameEvent({ game, art, resultIcon, stacked, onOpen }: { game: GameSumma
   );
 }
 
-function describeChanges({ added, removed, changed }: Changes) {
-  return added + removed + changed === 0 ? 'no card changes' : `+${added} −${removed}${changed ? ` ±${changed}` : ''} cards`;
+function isEmpty({ added, removed, changed, commander }: Changes) {
+  return added + removed + changed === 0 && !commander;
+}
+
+function describeChanges(changes: Changes) {
+  const { added, removed, changed, commander } = changes;
+  if (isEmpty(changes)) return 'no card changes';
+  const cards = added + removed + changed > 0 ? `+${added} −${removed}${changed ? ` ±${changed}` : ''} cards` : '';
+  return [cards, commander ? 'new commander' : ''].filter(Boolean).join(' · ');
 }
 
 function RevisionEvent({

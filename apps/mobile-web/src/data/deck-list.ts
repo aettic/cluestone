@@ -218,14 +218,23 @@ export async function importCards(
   }
 }
 
+/** What a revision changed from the one before it: how many cards, and whether the commanders differ. */
+export interface RevisionChanges {
+  added: number;
+  removed: number;
+  changed: number;
+  commander: boolean;
+}
+
 /**
  * How many cards each revision changed from the one before it (added, removed, count changed), by Oracle
  * card where the card is cached. Cheap enough for a timeline: no Scryfall lookups.
  */
-export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<Map<string, { added: number; removed: number; changed: number }>> {
+export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<Map<string, RevisionChanges>> {
   const revisions = await listRevisions(db, deckId);
-  const result = new Map<string, { added: number; removed: number; changed: number }>();
+  const result = new Map<string, RevisionChanges>();
   let before: DiffCard[] | undefined;
+  let ledBefore = '';
   for (const revision of revisions) {
     const entries = (await listEntries(db, revision.id)).filter((entry) => entry.section === 'main');
     const cards = await getCards(db, entries.map((entry) => entry.printing_id));
@@ -233,11 +242,13 @@ export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<
       const card = cards.get(entry.printing_id);
       return { key: card?.oracleId ?? entry.printing_id, name: card?.name ?? '', quantity: entry.quantity };
     });
+    const led = [...new Set(list.filter((_, index) => entries[index]!.commander === 1).map((card) => card.key))].sort().join();
     if (before) {
       const diff = diffRevisions(before, list);
-      result.set(revision.id, { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length });
+      result.set(revision.id, { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length, commander: led !== ledBefore });
     }
     before = list;
+    ledBefore = led;
   }
   return result;
 }
