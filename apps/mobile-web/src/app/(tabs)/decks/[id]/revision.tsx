@@ -2,7 +2,7 @@ import { deckGameRecord, listGames, listRevisions } from '@cluestone/db';
 import { type DiffCard, type Pip, diffRevisions, findCardMentions, mainCount, roleDefinitions, winRate } from '@cluestone/domain';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeftRight, ChevronLeft, NotebookText } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { createContext, useContext, useMemo, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
@@ -72,6 +72,7 @@ export default function RevisionScreen() {
   const [filter, setFilter] = useState<CardFilter>(noFilter);
   const [filtering, setFiltering] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [chartSpace, setChartSpace] = useState(0);
   const [openId, setOpenId] = useState<string>();
   const { setHovered, preview } = useCardPreview();
   const active = isFiltering(filter);
@@ -223,9 +224,9 @@ export default function RevisionScreen() {
                   onHover={setHovered}
                 />
                 {measures && measures.length > 0 && (
-                  <View style={styles.group}>
+                  <View style={styles.group} onLayout={(event) => setChartSpace(event.nativeEvent.layout.width)}>
                     <Text style={[styles.statsTitle, { color: colors.text }]}>Other changes</Text>
-                    {measures.map((block) => {
+                    <ColumnWidth.Provider value={sharedColumnWidth(chartSpace)}>{measures.map((block) => {
                       if (block.section === 'Average mana value') return null;
                       const has = (name: string) => measures.some((other) => other.section === name);
                       // Production joins the pips on one line, when the pips are shown; they stack if the screen is narrow.
@@ -243,7 +244,7 @@ export default function RevisionScreen() {
                       ) : (
                         group
                       );
-                    })}
+                    })}</ColumnWidth.Provider>
                   </View>
                 )}
                 {measures && measures.every((block) => block.changes.length === 0) && <Text style={{ color: colors.textMuted }}>Card types, mana and roles are the same in both.</Text>}
@@ -386,8 +387,27 @@ const barGrey = '#8e8e93';
 const barRadius = 5;
 /** The empty space between a bar and its green or red tip. */
 const tipGap = 3;
-/** Every vertical bar is this wide, in the curve, pips and production alike. */
-const columnWidth = 40;
+/** Vertical bars are as wide as fits, between these, and all the same width across the curve, pips and production. */
+const maxColumn = 40;
+const minColumn = 24;
+const columnGap = 10;
+/** The least width a chart beside another one gets before the two stack. */
+const pairMin = 300;
+/** The shared width of a vertical bar, set by the page from the room it has. */
+const ColumnWidth = createContext(maxColumn);
+
+/**
+ * One bar width for every vertical chart: the widest that lets the mana curve (9 columns) fit on its line and,
+ * where color pips and production share a line, six columns in each half.
+ */
+function sharedColumnWidth(available: number): number {
+  if (available <= 0) return maxColumn;
+  available -= 2 * spacing.xs; // the columns' own side padding
+  const curve = (available - 8 * columnGap) / 9;
+  const sideBySide = available >= pairMin * 2 + spacing.lg;
+  const half = sideBySide ? ((available - spacing.lg) / 2 - 5 * columnGap) / 6 : Infinity;
+  return Math.max(minColumn, Math.min(maxColumn, Math.floor(Math.min(curve, half))));
+}
 
 /** A bar piece's corners: rounded on the outside of the whole bar, square where it meets the other piece. */
 function corners(first: boolean, last: boolean, vertical: boolean) {
@@ -403,6 +423,7 @@ function corners(first: boolean, last: boolean, vertical: boolean) {
  */
 function MeasureGroup({ title, changes, all, average }: { title: string; changes: MeasureChange[]; all: MeasureChange[]; average?: MeasureChange }) {
   const colors = usePalette();
+  const columnWidth = useContext(ColumnWidth);
   const format = (value: number) => (Number.isInteger(value) ? String(value) : value.toFixed(2));
   const peak = Math.max(1, ...all.map((row) => Math.max(row.from, row.to)));
   const heading = (
@@ -427,7 +448,7 @@ function MeasureGroup({ title, changes, all, average }: { title: string; changes
             const kept = Math.min(row.from, row.to);
             const diff = Math.abs(row.to - row.from);
             return (
-              <View key={row.label} style={styles.column} accessibilityLabel={`${row.label}: ${note(row)}`}>
+              <View key={row.label} style={[styles.column, { width: columnWidth }]} accessibilityLabel={`${row.label}: ${note(row)}`}>
                 <View style={[styles.columnTrack, { height: barHeight + 20 }]}>
                   {/* The count floats just above its bar, as on the deck page's curve. */}
                   <Text style={[styles.columnCount, { color: row.from === row.to ? colors.textMuted : row.to > row.from ? winColor : lossColor }]}>
@@ -634,8 +655,8 @@ const styles = StyleSheet.create({
   groupCount: { fontSize: 17, fontWeight: '600' },
   row: { flexDirection: 'row', gap: spacing.md, paddingVertical: 3 },
   statsTitle: { fontSize: 22, fontWeight: '700' },
-  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
-  column: { width: columnWidth, alignItems: 'center', gap: 6 },
+  columns: { flexDirection: 'row', flexWrap: 'wrap', gap: columnGap, paddingVertical: spacing.sm, paddingHorizontal: spacing.xs },
+  column: { alignItems: 'center', gap: 6 },
   columnTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'stretch' },
   stack: { gap: tipGap },
   barStack: { flexDirection: 'row', height: 16, gap: tipGap },
@@ -650,7 +671,7 @@ const styles = StyleSheet.create({
   recordAxis: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1 },
   recordCount: { width: 28, textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
-  pairItem: { flexGrow: 1, flexBasis: 0, minWidth: 300 },
+  pairItem: { flexGrow: 1, flexBasis: 0, minWidth: pairMin },
   columnCount: { fontSize: 13, fontWeight: '700', textAlign: 'center', marginBottom: 4 },
   columnLabel: { fontSize: 14, fontWeight: '600' },
   columnSmall: { fontSize: 10, minHeight: 12 },
