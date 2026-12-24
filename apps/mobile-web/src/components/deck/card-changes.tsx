@@ -476,13 +476,14 @@ const styles = StyleSheet.create({
   // The gap keeps a row's highlight clear of the arrow and the button.
   swap: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm + 2 },
   side: { flex: 1, minWidth: 0 },
-  arrow: { paddingTop: 6 },
+  // With the gap, 20 between the arrow and the card that came in.
+  arrow: { paddingTop: 6, paddingRight: 10 },
   swapButton: { width: 28, height: 28, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   hint: { fontSize: 13, paddingTop: 4 },
   groupTitle: { fontSize: 14, fontWeight: '600', paddingBottom: 2 },
   // Wider than its text by the padding, so the highlight has room around it while names still line up with the headings.
   row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingVertical: 4, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm, borderRadius: 6 },
-  rowSign: { width: signWidth, fontSize: 15, fontWeight: '700' },
+  rowSign: { width: signWidth, flexShrink: 0, fontSize: 15, fontWeight: '700' },
   rowName: { flexShrink: 1, fontSize: 15 },
   crown: { alignSelf: 'center' },
   rowCount: { fontSize: 13, paddingLeft: 4, fontVariant: ['tabular-nums'] },
