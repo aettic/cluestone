@@ -56,6 +56,7 @@ export function CardDialog({
   onClose,
   onStep,
   readOnly,
+  badge,
 }: {
   entry: ListEntry;
   warning?: string;
@@ -72,6 +73,8 @@ export function CardDialog({
   onStep?: (delta: 1 | -1) => void;
   /** A past revision's card: nothing here changes the list, so Edit, Move and Remove are left out. */
   readOnly?: boolean;
+  /** A tag under the name, such as Added or Removed when the card is opened from a revision comparison. */
+  badge?: { label: string; color: string };
 }) {
   const colors = usePalette();
   const { width } = useWindowDimensions();
@@ -180,6 +183,11 @@ export function CardDialog({
           </Text>
           {!isNativeChrome && <RoundButton label="Close" Icon={X} onPress={onClose} />}
         </View>
+        {badge && (
+          <View style={[styles.badge, { borderColor: badge.color }]}>
+            <Text style={[styles.badgeText, { color: badge.color }]}>{badge.label}</Text>
+          </View>
+        )}
         {card && (
           <Text style={[styles.meta, { color: colors.textMuted }]}>
             {entry.quantity}x · {card.setName} ({card.set.toUpperCase()}) #{card.collectorNumber} · {finishLabels[entry.finish]}
@@ -551,6 +559,8 @@ const styles = StyleSheet.create({
   details: { flex: 1, gap: spacing.md, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
   name: { flex: 1, fontSize: 26, fontWeight: '700' },
+  badge: { alignSelf: 'flex-start', borderWidth: 1.5, borderRadius: 999, paddingVertical: 2, paddingHorizontal: 10 },
+  badgeText: { fontSize: 14, fontWeight: '700' },
   meta: { fontSize: 16, marginTop: -8 },
   gameChanger: {
     flexDirection: 'row',

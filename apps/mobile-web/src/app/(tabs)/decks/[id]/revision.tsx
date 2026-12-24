@@ -118,6 +118,26 @@ export default function RevisionScreen() {
   };
   const label = (value: number) => `v${value}${value === data?.current ? ' (current)' : ''}`;
 
+  // The cards on the change list in the order they show (added, removed, count changed), for stepping through them.
+  const changeList = useMemo(() => {
+    if (!diff) return [];
+    const make = (kind: 'added' | 'removed' | 'changed', cards: { key: string; from?: number; to?: number }[]) =>
+      cards.flatMap((card) => {
+        const entry = [...otherEntries, ...entries].find((candidate) => candidate.card?.oracleId === card.key && candidate.section === 'main');
+        return entry ? [{ entryId: entry.id, kind, from: card.from, to: card.to }] : [];
+      });
+    return [...make('added', diff.added), ...make('removed', diff.removed), ...make('changed', diff.changed)];
+  }, [diff, entries, otherEntries]);
+  const changeIndex = opened ? changeList.findIndex((item) => item.entryId === opened.id) : -1;
+  const changeItem = changeList[changeIndex];
+  const changeBadge = changeItem
+    ? changeItem.kind === 'added'
+      ? { label: `Added in ${label(data!.against!)}`, color: winColor }
+      : changeItem.kind === 'removed'
+        ? { label: `Removed in ${label(data!.against!)}`, color: lossColor }
+        : { label: `Count ${changeItem.from} → ${changeItem.to}`, color: (changeItem.to ?? 0) > (changeItem.from ?? 0) ? winColor : lossColor }
+    : undefined;
+
   return (
     <CardProblems.Provider value={new Map()}>
       <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -274,6 +294,8 @@ export default function RevisionScreen() {
           <CardCover
             key={opened.id}
             entry={opened}
+            badge={changeBadge}
+            onStep={changeList.length > 1 && changeIndex >= 0 ? (delta) => setOpenId(changeList[(changeIndex + delta + changeList.length) % changeList.length]!.entryId) : undefined}
             readOnly
             labels={
               opened.card
