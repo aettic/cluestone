@@ -203,7 +203,7 @@ export default function RevisionScreen() {
                   with a different count, {diff.unchanged} the same.
                 </Text>
                 <RecordBars
-                  rows={[number, data.against!].map((value) => ({
+                  rows={[number, data.against!].sort((a, b) => b - a).map((value) => ({
                     label: `v${value}`,
                     wins: data.records.find((entry) => entry.number === value)?.record.wins ?? 0,
                     losses: data.records.find((entry) => entry.number === value)?.record.losses ?? 0,

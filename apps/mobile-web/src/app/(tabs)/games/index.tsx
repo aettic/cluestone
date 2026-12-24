@@ -284,7 +284,8 @@ export default function GamesScreen() {
     }
     return [...bySize].sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
   }, [played]);
-  const revisionRecordRows = [viewed, ...(against !== undefined ? [against] : [])].flatMap((number) => {
+  // The newer revision on top, like the timeline.
+  const revisionRecordRows = [viewed, against].sort((a, b) => (b ?? 0) - (a ?? 0)).flatMap((number) => {
     if (number === undefined) return [];
     const wins = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'win').length;
     const losses = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'loss').length;
