@@ -1,5 +1,5 @@
-import { listRevisions } from '@cluestone/db';
-import { type DiffCard, type Pip, diffRevisions, mainCount, roleDefinitions } from '@cluestone/domain';
+import { deckGameRecord, listRevisions } from '@cluestone/db';
+import { type DiffCard, type Pip, diffRevisions, mainCount, roleDefinitions, winRate } from '@cluestone/domain';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeftRight, ChevronLeft } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
@@ -54,7 +54,8 @@ export default function RevisionScreen() {
     const current = revisions[revisions.length - 1]?.number ?? number;
     const against = compare === undefined ? undefined : compare === 'current' ? current : Number(compare);
     const [snapshot, other] = await Promise.all([loadDeckList(db, id, number), against === undefined ? null : loadDeckList(db, id, against)]);
-    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number) };
+    const record = await deckGameRecord(db, id);
+    return { snapshot, other, against, current, numbers: revisions.map((revision) => revision.number), records: record.revisions };
   }, `${id}-${n}-${compare ?? ''}`);
   const snapshot = data?.snapshot;
   const deck = snapshot?.deck;
@@ -168,6 +169,13 @@ export default function RevisionScreen() {
                   From {label(number)} to {label(data.against!)}: {diff.added.length} added, {diff.removed.length} removed, {diff.changed.length}{' '}
                   with a different count, {diff.unchanged} the same.
                 </Text>
+                <RecordBars
+                  rows={[number, data.against!].map((value) => ({
+                    label: `v${value}`,
+                    wins: data.records.find((entry) => entry.number === value)?.record.wins ?? 0,
+                    losses: data.records.find((entry) => entry.number === value)?.record.losses ?? 0,
+                  }))}
+                />
                 <DiffGroup title="Added" color={winColor} rows={diff.added.map((card) => ({ key: card.key, name: card.name, value: `+${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
                 <DiffGroup title="Removed" color={lossColor} rows={diff.removed.map((card) => ({ key: card.key, name: card.name, value: `−${card.quantity}` }))} entryFor={entryFor} onOpen={setOpenId} onHover={setHovered} />
                 <DiffGroup
@@ -283,6 +291,50 @@ function CardCover(props: Omit<React.ComponentProps<typeof CardDialog>, 'onEdit'
 }
 
 const barHeight = 120;
+
+/**
+ * Each revision's record as a diverging bar: losses (red) grow left from a center line, wins
+ * (green) grow right, on one scale, one row per revision.
+ */
+function RecordBars({ rows }: { rows: { label: string; wins: number; losses: number }[] }) {
+  const colors = usePalette();
+  const peak = Math.max(1, ...rows.flatMap((row) => [row.wins, row.losses]));
+  return (
+    <View style={styles.group}>
+      <View style={[styles.groupHeader, { borderColor: colors.border }]}>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>Record</Text>
+        <Text style={[styles.groupCount, { color: colors.textMuted }]}>losses ◂ ▸ wins</Text>
+      </View>
+      {rows.map((row) => {
+        const rate = winRate(row);
+        const games = row.wins + row.losses;
+        return (
+          <View key={row.label} style={styles.recordRow} accessibilityLabel={`${row.label}: ${row.wins} wins, ${row.losses} losses`}>
+            <View style={styles.recordLabel}>
+              <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+              <Text style={[styles.columnSmall, { color: colors.textMuted }]}>
+                {games === 0 ? 'No games' : `${rate}%${games < 5 ? ' · early' : ''}`}
+              </Text>
+            </View>
+            <View style={styles.recordSide}>
+              <Text style={[styles.barNote, styles.recordCount, { color: lossColor }]}>{row.losses}</Text>
+              <View style={styles.recordSpace}>
+                <View style={[styles.recordBar, { width: `${(row.losses / peak) * 100}%`, backgroundColor: lossColor, borderTopLeftRadius: barRadius, borderBottomLeftRadius: barRadius }]} />
+              </View>
+            </View>
+            <View style={[styles.recordAxis, { backgroundColor: colors.textMuted }]} />
+            <View style={styles.recordSide}>
+              <View style={styles.recordSpace}>
+                <View style={[styles.recordBar, { width: `${(row.wins / peak) * 100}%`, backgroundColor: winColor, borderTopRightRadius: barRadius, borderBottomRightRadius: barRadius }]} />
+              </View>
+              <Text style={[styles.barNote, styles.recordCount, { color: winColor }]}>{row.wins}</Text>
+            </View>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
 /** The mana color a column stands for, by the name the comparison gives it. */
 const manaCodes: Record<string, Pip> = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G', Colorless: 'C' };
 /** The usual bar color: a medium grey, with green and red for gains and losses. */
@@ -471,6 +523,13 @@ const styles = StyleSheet.create({
   columnTrack: { width: '100%', justifyContent: 'flex-end' },
   stack: { gap: tipGap },
   barStack: { flexDirection: 'row', height: 16, gap: tipGap },
+  recordRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6 },
+  recordLabel: { width: 64, gap: 1 },
+  recordSide: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  recordSpace: { flex: 1, height: 22 },
+  recordBar: { height: 22 },
+  recordAxis: { width: 2, height: 34 },
+  recordCount: { width: 28, textAlign: 'center' },
   pair: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
   pairItem: { flexGrow: 1, minWidth: 300 },
   columnCount: { fontSize: 13, fontWeight: '700' },
