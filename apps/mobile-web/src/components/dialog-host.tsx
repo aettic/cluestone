@@ -108,7 +108,7 @@ export function stripSymbol(item: Pick<StripItem, 'label' | 'kind' | 'save'>): S
   if (/^back/i.test(label)) return 'chevron.left';
   if (/delete|remove/i.test(label)) return 'trash';
   if (/^(done|save|saving|ok|create|add|apply|confirm|merge)/i.test(label)) return 'checkmark';
-  if (/restore|reset|previous|try again|retry/i.test(label)) return 'arrow.counterclockwise';
+  if (/restore|revert|reset|previous|try again|retry/i.test(label)) return 'arrow.counterclockwise';
   if (/download|export/i.test(label)) return 'square.and.arrow.up';
   if (/import/i.test(label)) return 'square.and.arrow.down';
   if (/new game|new /i.test(label)) return 'plus';

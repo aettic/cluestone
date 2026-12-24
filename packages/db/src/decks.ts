@@ -383,6 +383,52 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
   });
 }
 
+/**
+ * Makes a deck's list the same as one of its revisions again. The list goes into a new revision,
+ * also when the current one hasn't been played, so nothing is lost and a revert can be reverted.
+ * The maybeboard stays as it is now, except for cards that go back into the deck. Returns the new
+ * revision, or null when the deck already has these cards.
+ */
+export async function revertToRevision(db: SqlDatabase, deckId: string, revisionId: string, ids: Ids): Promise<DeckRevisionRow | null> {
+  const at = timestamp(ids);
+  return db.transaction(async (tx) => {
+    const latest = await currentRevision(tx, deckId);
+    const target = await tx.getFirstAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE id = ? AND deck_id = ?', [revisionId, deckId]);
+    if (!latest || !target) throw new Error('This deck doesn’t have that revision.');
+    const now = await listEntries(tx, latest.id);
+    const restored = (await listEntries(tx, target.id)).filter((entry) => entry.section !== 'maybeboard');
+    const edits: EntryEdit[] = [
+      ...now.filter((entry) => entry.section !== 'maybeboard').map((entry) => ({ kind: 'remove' as const, entryId: entry.id })),
+      ...restored.map((entry) => ({
+        kind: 'add' as const,
+        printingId: entry.printing_id,
+        quantity: entry.quantity,
+        section: entry.section,
+        commander: entry.commander === 1,
+      })),
+    ];
+    if (!(await changesDeck(tx, edits, now))) return null;
+    const cards = await getCards(tx, [...now, ...restored].map((entry) => entry.printing_id));
+    const cardOf = (entry: DeckEntryRow) => cards.get(entry.printing_id)?.oracleId ?? entry.printing_id;
+    const inDeck = new Set(restored.filter((entry) => entry.section === 'main').map(cardOf));
+    const maybeboard = now.filter((entry) => entry.section === 'maybeboard' && !inDeck.has(cardOf(entry)));
+    const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: latest.number + 1, note: null, created_at: at };
+    await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [next.id, next.deck_id, next.number, next.created_at]);
+    for (const entry of [...restored, ...maybeboard])
+      await tx.runAsync('INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        ids.newId(),
+        next.id,
+        entry.printing_id,
+        entry.quantity,
+        entry.finish,
+        entry.section,
+        entry.commander,
+      ]);
+    await tx.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
+    return next;
+  });
+}
+
 /** A card in one of your decks' current lists, for the home page's Card spotlight. */
 export interface SpotlightEntry {
   entry_id: string;

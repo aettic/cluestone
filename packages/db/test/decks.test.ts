@@ -12,6 +12,7 @@ import {
   listRevisions,
   listSpotlightCards,
   migrate,
+  revertToRevision,
   saveCards,
   setRevisionNote,
   updateDeck,
@@ -184,6 +185,43 @@ describe('decks', () => {
 
     // Later edits before the next game stay in revision 2.
     expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
+  });
+
+  it('reverts to an older list as a new revision, keeping the history and the maybeboard', async () => {
+    const deck = await createDeck(db, profileId, 'Back Again', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring', commander: true }, { kind: 'add', printingId: 'island', quantity: 30, finish: 'foil' }], ids);
+    await playWith(deck.id);
+    const rows = await listEntries(db, first.id);
+    const solRing = rows.find((entry) => entry.printing_id === 'sol-ring')!;
+    const second = await editDeckList(
+      db,
+      deck.id,
+      [
+        { kind: 'remove', entryId: solRing.id },
+        { kind: 'add', printingId: 'arcane-signet' },
+        { kind: 'add', printingId: 'sol-ring', section: 'maybeboard' },
+        { kind: 'add', printingId: 'mox', section: 'maybeboard' },
+      ],
+      ids,
+    );
+    const shown = async (id: string) => (await listEntries(db, id)).map((entry) => [entry.printing_id, entry.quantity, entry.finish, entry.section, entry.commander]).sort();
+    const before = await shown(second.id);
+
+    // The second revision hasn't been played, and is kept all the same.
+    const reverted = (await revertToRevision(db, deck.id, first.id, ids))!;
+    expect(reverted.number).toBe(3);
+    expect(await shown(reverted.id)).toEqual([
+      ['island', 30, 'foil', 'main', 0],
+      ['mox', 1, 'nonfoil', 'maybeboard', 0],
+      ['sol-ring', 1, 'nonfoil', 'main', 1],
+    ]);
+    expect(await shown(second.id)).toEqual(before);
+
+    // Already the same cards: nothing to do.
+    expect(await revertToRevision(db, deck.id, first.id, ids)).toBeNull();
+    expect((await currentRevision(db, deck.id))!.id).toBe(reverted.id);
+    const other = await createDeck(db, profileId, 'Other', ids);
+    await expect(revertToRevision(db, other.id, first.id, ids)).rejects.toThrow();
   });
 
   it('skips edits that change nothing, so saving an unchanged card keeps the played revision', async () => {

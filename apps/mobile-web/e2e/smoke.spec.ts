@@ -227,6 +227,7 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
 });
 
 test('comparing two revisions shows the cards that changed first', async ({ page }) => {
+  test.slow();
   await fakeScryfall(page);
   const importList = async (list: string, replace?: boolean) => {
     await page.getByRole('button', { name: 'More' }).click();
@@ -295,6 +296,22 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await importList('Commander\n1 Opt\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
   await page.goto(`/decks/${deck}/revision?n=1&compare=2`);
   await expect(page.getByRole('button', { name: 'Added Opt, commander' })).toBeVisible();
+
+  // An old revision can be exported like the deck, and brought back as a new one.
+  await page.getByRole('button', { name: 'Stop comparing' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByText('Export as text')).toBeVisible();
+  await expect(page.getByLabel('Exported deck list')).toHaveValue(/1x Dark Ritual/);
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Revert to v1' }).click();
+  await page.getByRole('button', { name: 'Revert', exact: true }).click();
+  await page.waitForURL(new RegExp(`/decks/${deck}$`));
+  await expect(page.getByText('Dark Ritual').first()).toBeVisible();
+  await page.goto(`/decks/${deck}/revision?n=3&compare=1`);
+  await expect(page.getByText('Both revisions have the same cards.')).toBeVisible();
+  // On the current revision, Revert undoes it.
+  await page.goto(`/decks/${deck}/revision?n=3`);
+  await expect(page.getByRole('button', { name: 'Revert to v2' })).toBeVisible();
 });
 
 /** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */
