@@ -1,6 +1,6 @@
 import type { GameSummary } from '@cluestone/db';
 import { Image } from 'expo-image';
-import { ChessKnight, Trophy } from 'lucide-react-native';
+import { ChessKnight, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeLength, describeResult, formatPlayedDay, formatPlayedOn, lossColor, seatTitle, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -19,6 +19,7 @@ export function GameTile({
   art,
   compact,
   brief,
+  resultIcon,
   onPress,
 }: {
   game: GameSummary;
@@ -27,6 +28,8 @@ export function GameTile({
   compact?: boolean;
   /** Even shorter than `compact`, for the Statistics panel on small phones. */
   brief?: boolean;
+  /** Show a win or loss icon where the art goes (the page is already about one deck). */
+  resultIcon?: boolean;
   onPress: () => void;
 }) {
   const colors = usePalette();
@@ -52,7 +55,11 @@ export function GameTile({
         { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
-      {image ? (
+      {resultIcon && outcome ? (
+        <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
+          {outcome === 'win' ? <Trophy size={26} color={winColor} /> : <Swords size={26} color={lossColor} />}
+        </View>
+      ) : image ? (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
           <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         </View>

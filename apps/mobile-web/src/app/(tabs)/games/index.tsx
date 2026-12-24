@@ -105,6 +105,14 @@ export default function GamesScreen() {
   const select = (next: { rev?: string; compare?: string }) => router.setParams({ rev: next.rev, compare: next.compare });
   const listFor = (number: number | undefined) => lists?.find((entry) => entry.number === number)?.list ?? undefined;
   const deck = listFor(current)?.deck;
+  const deckArt = useMemo(() => {
+    for (const game of played) {
+      const seat = yourSeat(game);
+      const url = seat?.cover_printing_id ? data?.art.get(seat.cover_printing_id) : undefined;
+      if (url) return url;
+    }
+    return undefined;
+  }, [played, data?.art]);
   const identity = useMemo(() => readColorIdentity(deck?.color_identity ?? null), [deck]);
 
   // The timeline: games and revisions by time, newest first. A game falls between the revision it was played with and the next one.
@@ -164,8 +172,6 @@ export default function GamesScreen() {
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
         Games
       </Text>
-      {deckFilter && <ManaPips identity={identity} />}
-      {!!deck?.bracket_level && deckFilter ? <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text> : null}
       <View style={styles.headerActions}>
         {showFilter && (
           <SelectField
@@ -209,7 +215,7 @@ export default function GamesScreen() {
                 <SwipeRow
                   onEdit={event.game.status === 'in_progress' || event.game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${event.game.id}`) : setSwiped({ game: event.game, action: 'result' }))}
                   onDelete={() => setSwiped({ game: event.game, action: 'delete' })}>
-                  <GameEvent game={event.game} art={data?.art ?? new Map()} onOpen={() => router.push(`/games/${event.game.id}`)} />
+                  <GameEvent game={event.game} art={data?.art ?? new Map()} resultIcon={!!deckFilter} onOpen={() => router.push(`/games/${event.game.id}`)} />
                 </SwipeRow>
               </>
             ) : deckFilter ? (
@@ -277,8 +283,19 @@ export default function GamesScreen() {
   const widgets = deckFilter ? (
     <View style={styles.widgets}>
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={styles.deckHead}>
+          {deckArt ? <Image source={{ uri: deckArt }} style={styles.deckArt} contentFit="cover" cachePolicy="memory-disk" /> : null}
+          <View style={styles.deckHeadText}>
+            <Text numberOfLines={2} style={[styles.deckTitle, { color: colors.text }]}>
+              {deckName}
+            </Text>
+            <View style={styles.deckBadges}>
+              <ManaPips identity={identity} />
+              {!!deck?.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text>}
+            </View>
+          </View>
+        </View>
         <Text style={[styles.panelTitle, { color: colors.text }]}>
-          {deckName} ·{' '}
           {against !== undefined ? `Comparing v${viewed} → v${against}` : viewed === current ? `Current list (v${viewed})` : `Revision v${viewed}`}
         </Text>
         <View style={styles.chips}>
@@ -382,14 +399,14 @@ function endingOf(game: GameSummary): GameEnding | undefined {
 }
 
 /** A game on the timeline: its tile, then which revision was played and your note on it, if any. */
-function GameEvent({ game, art, onOpen }: { game: GameSummary; art: ReadonlyMap<string, string>; onOpen: () => void }) {
+function GameEvent({ game, art, resultIcon, onOpen }: { game: GameSummary; art: ReadonlyMap<string, string>; resultIcon: boolean; onOpen: () => void }) {
   const colors = usePalette();
   const mine = yourSeat(game);
   const note = mine?.journal?.trim();
   const revision = mine?.deck_id && mine.revision_number ? `Played with v${mine.revision_number}` : undefined;
   return (
     <View style={styles.gameEvent}>
-      <GameTile game={game} art={art} onPress={onOpen} />
+      <GameTile game={game} art={art} resultIcon={resultIcon} onPress={onOpen} />
       {(!!revision || !!note) && (
         <View style={styles.gameExtras}>
           {!!revision && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{revision}</Text>}
@@ -569,6 +586,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
+  deckHead: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
+  deckArt: { width: 96, height: 70, borderRadius: radius.sm },
+  deckHeadText: { flex: 1, gap: 6, minWidth: 0 },
+  deckTitle: { fontSize: 20, fontWeight: '700' },
+  deckBadges: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   topArt: { width: 96, height: 70, borderRadius: radius.sm },
   topText: { flex: 1, gap: 2 },
   topLabel: { fontSize: 13, fontWeight: '600' },
