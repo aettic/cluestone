@@ -207,6 +207,15 @@ export async function currentRevision(db: SqlDatabase, deckId: string): Promise<
   return db.getFirstAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number DESC LIMIT 1', [deckId]);
 }
 
+/** Every revision of the profile's decks, oldest first, with its deck's name: the deck revisions on a timeline of all play. */
+export async function listAllRevisions(db: SqlDatabase, profileId: string): Promise<(DeckRevisionRow & { deck_name: string })[]> {
+  return db.getAllAsync<DeckRevisionRow & { deck_name: string }>(
+    `SELECT revision.*, deck.name AS deck_name FROM deck_revision revision
+     JOIN deck ON deck.id = revision.deck_id WHERE deck.profile_id = ? ORDER BY revision.created_at`,
+    [profileId],
+  );
+}
+
 export async function listRevisions(db: SqlDatabase, deckId: string): Promise<DeckRevisionRow[]> {
   return db.getAllAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number', [deckId]);
 }

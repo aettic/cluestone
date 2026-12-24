@@ -16,7 +16,7 @@ import {
   saveCards,
   updateDeck,
  SqlDatabase } from '@cluestone/db';
-import { type DeckSection, type Finish, type PrintedCard, roleId, statusIdFor } from '@cluestone/domain';
+import { type DeckSection, type DiffCard, type Finish, type PrintedCard, diffRevisions, roleId, statusIdFor } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 
 import { scryfall } from '@/data/scryfall';
@@ -216,4 +216,28 @@ export async function importCards(
       removedRoles: current.removedRoles.filter((id) => !ids.has(id)),
     });
   }
+}
+
+/**
+ * How many cards each revision changed from the one before it (added, removed, count changed), by Oracle
+ * card where the card is cached. Cheap enough for a timeline: no Scryfall lookups.
+ */
+export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<Map<string, { added: number; removed: number; changed: number }>> {
+  const revisions = await listRevisions(db, deckId);
+  const result = new Map<string, { added: number; removed: number; changed: number }>();
+  let before: DiffCard[] | undefined;
+  for (const revision of revisions) {
+    const entries = (await listEntries(db, revision.id)).filter((entry) => entry.section === 'main');
+    const cards = await getCards(db, entries.map((entry) => entry.printing_id));
+    const list: DiffCard[] = entries.map((entry) => {
+      const card = cards.get(entry.printing_id);
+      return { key: card?.oracleId ?? entry.printing_id, name: card?.name ?? '', quantity: entry.quantity };
+    });
+    if (before) {
+      const diff = diffRevisions(before, list);
+      result.set(revision.id, { added: diff.added.length, removed: diff.removed.length, changed: diff.changed.length });
+    }
+    before = list;
+  }
+  return result;
 }

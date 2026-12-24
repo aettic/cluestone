@@ -16,22 +16,22 @@ const barHeight = 120;
  * Each revision's record as a diverging bar: losses (red) grow left from a center line, wins
  * (green) grow right, on one scale, one row per revision.
  */
-export function RecordBars({ rows }: { rows: { label: string; wins: number; losses: number }[] }) {
+export function RecordBars({ rows, title = 'Record', labelWidth = 64 }: { rows: { label: string; wins: number; losses: number }[]; title?: string; labelWidth?: number }) {
   const colors = usePalette();
   const peak = Math.max(1, ...rows.flatMap((row) => [row.wins, row.losses]));
   return (
     <View style={styles.group}>
       <View style={[styles.groupHeader, { borderColor: colors.border }]}>
-        <Text style={[styles.groupTitle, { color: colors.text }]}>Record</Text>
+        <Text style={[styles.groupTitle, { color: colors.text }]}>{title}</Text>
         <Text style={[styles.groupCount, { color: colors.textMuted }]}>losses ◂ ▸ wins</Text>
       </View>
       <View style={styles.recordChart}>
-        <View style={styles.recordLabels}>
+        <View style={{ width: labelWidth }}>
           {rows.map((row) => {
             const games = row.wins + row.losses;
             return (
               <View key={row.label} style={styles.recordLabel}>
-                <Text style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
+                <Text numberOfLines={1} style={[styles.columnLabel, { color: colors.text }]}>{row.label}</Text>
                 <Text style={[styles.columnSmall, { color: colors.textMuted }]}>
                   {games === 0 ? 'No games' : `${winRate(row)}%`}
                 </Text>

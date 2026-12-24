@@ -1,42 +1,76 @@
-import { type GameSummary, deleteGame, listGames, updateGame } from '@cluestone/db';
+import { type GameSummary, deleteGame, listAllRevisions, listGames, updateGame } from '@cluestone/db';
 import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useDatabase } from '@/data/database';
-import { ChessKnight, Handshake, Layers, type LucideIcon, NotebookPen, Swords, Trophy } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ArrowLeftRight, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trophy } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { ConfirmDialog, DialogButton } from '@/components/dialog';
-import { ResultDialog } from '@/components/games/result-dialog';
-import { SelectField } from '@/components/select-field';
-import { SwipeRow } from '@/components/games/swipe-row';
-import { useToolbarActions } from '@/components/toolbar-actions';
-import { isNativeChrome } from '@/components/use-small-screen';
+import { ManaPips, readColorIdentity } from '@/components/color-identity';
+import { toDeckCard } from '@/components/deck/deck-cards';
+import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
+import { Chip } from '@/components/games/chip';
 import { GameTile } from '@/components/games/game-tile';
-import { Body, Card, Screen } from '@/components/screen';
-import { describeWinRate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
+import { ResultDialog } from '@/components/games/result-dialog';
+import { SwipeRow } from '@/components/games/swipe-row';
+import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
+import { Body, Card } from '@/components/screen';
+import { SelectField } from '@/components/select-field';
+import { useToolbarActions } from '@/components/toolbar-actions';
+import { useToolbarInset } from '@/components/toolbar-inset';
+import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
+import { useCardRoleIndex } from '@/data/card-roles';
+import { useDatabase } from '@/data/database';
+import { loadDeckList, revisionChanges } from '@/data/deck-list';
+import { describeWinRate, formatPlayedDate, loadSeatArt, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
+import { useSelfProfileId } from '@/data/profile';
+import { compareMeasures, measureRevision } from '@/data/revision-compare';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
+/** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
+const sidebarFrom = 600;
+const sidebarWidth = 380;
+const revisionColor = '#d9b92e';
+
+type Changes = { added: number; removed: number; changed: number };
+type Event =
+  | { kind: 'game'; key: string; time: number; game: GameSummary }
+  | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; date: string; changes?: Changes };
+
 /**
- * The game history: your record, then every ended game, newest first. Games
- * come from the tracker when they end, or from Log game for a game played
- * without it.
+ * Games, as a timeline: every game, newest first, with a line wherever a deck was revised. Pick a deck
+ * to see just its history with the stats widgets for the list as it stands, for one revision, or for
+ * the difference between two. Games come from the tracker when they end, or from Log game.
  */
 export default function GamesScreen() {
   const db = useDatabase();
   const router = useRouter();
-  // From a deck's All games button: only that deck's games.
-  const { deck: deckParam } = useLocalSearchParams<{ deck?: string }>();
-  const [deckChoice, setDeckChoice] = useState<string>();
-  const deckFilter = deckChoice ?? deckParam ?? '';
   const colors = usePalette();
+  const inset = useToolbarInset();
+  const profileId = useSelfProfileId();
+  const roleIndex = useCardRoleIndex();
+  const { width } = useWindowDimensions();
+  const beside = width >= sidebarFrom;
+  // From a deck's Analysis or All games: only that deck's history. rev and compare pick revisions for the widgets.
+  const { deck: deckParam, rev, compare } = useLocalSearchParams<{ deck?: string; rev?: string; compare?: string }>();
+  const deckFilter = deckParam ?? '';
   const { data, error, reload } = useQuery(async () => {
-    const games = await listGames(db);
-    return { games, art: await loadSeatArt(db, games) };
-  }, 'games');
+    const [games, revisions] = await Promise.all([listGames(db), profileId ? listAllRevisions(db, profileId) : Promise.resolve([])]);
+    const changes = new Map<string, Changes>();
+    for (const deckId of new Set(revisions.map((revision) => revision.deck_id)))
+      for (const [revisionId, found] of await revisionChanges(db, deckId)) changes.set(revisionId, found);
+    return { games, revisions, changes, art: await loadSeatArt(db, games) };
+  }, `games-${profileId}`);
+  // A deck's cards by revision, for the widgets; only when one deck is picked.
+  const { data: lists } = useQuery(async () => {
+    if (!deckFilter || !data) return [];
+    const mine = data.revisions.filter((revision) => revision.deck_id === deckFilter);
+    return Promise.all(mine.map(async (revision) => ({ number: revision.number, list: await loadDeckList(db, deckFilter, revision.number) })));
+  }, `lists-${deckFilter}-${data?.revisions.length}`);
+
   // The game a swipe action is for, and which one.
   const [swiped, setSwiped] = useState<{ game: GameSummary; action: 'result' | 'delete' }>();
   const [problem, setProblem] = useState<string>();
@@ -48,43 +82,109 @@ export default function GamesScreen() {
       },
       (reason: unknown) => setProblem(reason instanceof Error ? reason.message : String(reason)),
     );
-  // The decks you've played, for the filter, by name.
+
+  // The decks you've played or revised, for the scope.
   const decks = new Map<string, string>();
   for (const game of data?.games ?? []) {
     const seat = yourSeat(game);
     if (seat?.deck_id) decks.set(seat.deck_id, seat.deck_name ?? 'Deck');
   }
+  for (const revision of data?.revisions ?? []) decks.set(revision.deck_id, revision.deck_name);
   if (deckFilter && !decks.has(deckFilter)) decks.set(deckFilter, 'This deck');
   const showFilter = decks.size > 1 || !!deckFilter;
-  const shown = deckFilter ? (data?.games.filter((game) => yourSeat(game)?.deck_id === deckFilter) ?? []) : (data?.games ?? []);
+  const deckName = decks.get(deckFilter);
+  const scoped = (game: GameSummary) => !deckFilter || yourSeat(game)?.deck_id === deckFilter;
+  const shown = useMemo(() => (data?.games ?? []).filter(scoped), [data, deckFilter]); // eslint-disable-line react-hooks/exhaustive-deps
   const played = shown.filter((game) => yourSeat(game) && game.status !== 'abandoned');
   const record = gameRecord(played.map(yourOutcome));
-  const top = topDeck(played);
+
+  const numbers = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter).map((revision) => revision.number), [data, deckFilter]);
+  const current = numbers[numbers.length - 1];
+  const viewed = rev ? Number(rev) : current;
+  const against = compare ? Number(compare) : undefined;
+  const select = (next: { rev?: string; compare?: string }) => router.setParams({ rev: next.rev, compare: next.compare });
+  const listFor = (number: number | undefined) => lists?.find((entry) => entry.number === number)?.list ?? undefined;
+  const deck = listFor(current)?.deck;
+  const identity = useMemo(() => readColorIdentity(deck?.color_identity ?? null), [deck]);
+
+  // The timeline: games and revisions by time, newest first. A game falls between the revision it was played with and the next one.
+  const events = useMemo<Event[]>(() => {
+    if (!data) return [];
+    const created = new Map(data.revisions.map((revision) => [`${revision.deck_id}:${revision.number}`, Date.parse(revision.created_at)]));
+    const result: Event[] = [];
+    for (const game of shown) {
+      const seat = yourSeat(game);
+      const base = Date.parse(game.ended_at ?? `${game.played_on}T23:59:59`);
+      let time = Number.isNaN(base) ? 0 : base;
+      if (seat?.deck_id && seat.revision_number !== null) {
+        const from = created.get(`${seat.deck_id}:${seat.revision_number}`);
+        const next = created.get(`${seat.deck_id}:${seat.revision_number + 1}`);
+        if (from !== undefined) time = Math.max(time, from + 1);
+        if (next !== undefined) time = Math.min(time, next - 1);
+      }
+      result.push({ kind: 'game', key: game.id, time, game });
+    }
+    for (const revision of data.revisions) {
+      if (deckFilter ? revision.deck_id !== deckFilter : revision.number === 1) continue;
+      result.push({
+        kind: 'revision',
+        key: revision.id,
+        time: Date.parse(revision.created_at),
+        deckId: revision.deck_id,
+        deckName: revision.deck_name,
+        number: revision.number,
+        date: revision.created_at.slice(0, 10),
+        changes: data.changes.get(revision.id),
+      });
+    }
+    return result.sort((a, b) => b.time - a.time);
+  }, [data, shown, deckFilter]);
+
+  const sections = useMemo(() => {
+    const from = listFor(viewed);
+    if (!deckFilter || !from) return [];
+    const measure = (list: NonNullable<typeof from>) => measureRevision(list.entries.map(toDeckCard), identity, roleIndex);
+    const first = measure(from);
+    const to = against !== undefined ? listFor(against) : undefined;
+    return (to ? compareMeasures(first, measure(to)) : compareMeasures(first, first, true)).filter((block) => block.section !== 'Bracket');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lists, viewed, against, identity, roleIndex, deckFilter]);
+  const gameChangers = (number: number | undefined) =>
+    listFor(number)?.entries.filter((entry) => entry.section === 'main' && entry.card?.gameChanger).reduce((total, entry) => total + entry.quantity, 0) ?? 0;
+
+  const logPath = deckFilter ? `/games/log?deck=${deckFilter}` : '/games/log';
   // On iPhone Duo Log game is the prominent button in the side bar, with the icon Notes uses to write a note.
   useToolbarActions(
-    isNativeChrome ? [{ key: 'log', label: 'Log game', Icon: NotebookPen, sfSymbol: 'square.and.pencil', primary: true, onPress: () => router.push('/games/log') }] : [],
-    'log',
+    isNativeChrome ? [{ key: 'log', label: 'Log game', Icon: NotebookPen, sfSymbol: 'square.and.pencil', primary: true, onPress: () => router.push(logPath as never) }] : [],
+    `log ${deckFilter}`,
   );
 
-  return (
-    <Screen
-      title="Games"
-      titleAction={
-        showFilter || !isNativeChrome ? (
-          <View style={styles.titleActions}>
-            {showFilter && (
-              <SelectField
-                label="Deck"
-                align="right"
-                value={deckFilter}
-                options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
-                onChange={setDeckChoice}
-              />
-            )}
-            {!isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push('/games/log')} />}
-          </View>
-        ) : undefined
-      }>
+  const header = (
+    <View style={styles.header}>
+      <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
+        Games
+      </Text>
+      {deckFilter && <ManaPips identity={identity} />}
+      {!!deck?.bracket_level && deckFilter ? <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text> : null}
+      <View style={styles.headerActions}>
+        {showFilter && (
+          <SelectField
+            label="Deck"
+            align="right"
+            value={deckFilter}
+            options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
+            onChange={(value) => {
+              router.setParams({ deck: value, rev: undefined, compare: undefined });
+            }}
+          />
+        )}
+        {!isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push(logPath as never)} />}
+      </View>
+    </View>
+  );
+
+  const timeline = (
+    <View>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (
@@ -97,53 +197,153 @@ export default function GamesScreen() {
         </Card>
       )}
       {data && deckFilter && shown.length === 0 && <Body muted>No games with this deck yet.</Body>}
-      {record.played > 0 && (
-        <Card>
-          <View style={styles.summary}>
-            <View
-              style={styles.recordSide}>
-              <View style={styles.record}>
-                <Stat Icon={ChessKnight} count={record.played} label="played" color={colors.text} />
-                <Stat Icon={Trophy} count={record.wins} label="won" color={winColor} />
-                <Stat Icon={Swords} count={record.losses} label="lost" color={lossColor} />
-                {record.other > 0 && <Stat Icon={Handshake} count={record.other} label="drawn" color={colors.textMuted} />}
-              </View>
-              <Body muted>{describeWinRate(record)}</Body>
-            </View>
-            {top && (
+      {events.map((event, index) => (
+        <View key={event.key} style={styles.event}>
+          <View style={styles.rail}>
+            <View style={[styles.dot, { borderColor: colors.textMuted, backgroundColor: event.kind === 'revision' ? colors.textMuted : colors.background }]} />
+            {index < events.length - 1 && <View style={[styles.line, { backgroundColor: colors.border }]} />}
+          </View>
+          <View style={styles.eventBody}>
+            {event.kind === 'game' ? (
+              <>
+                <SwipeRow
+                  onEdit={event.game.status === 'in_progress' || event.game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${event.game.id}`) : setSwiped({ game: event.game, action: 'result' }))}
+                  onDelete={() => setSwiped({ game: event.game, action: 'delete' })}>
+                  <GameEvent game={event.game} art={data?.art ?? new Map()} onOpen={() => router.push(`/games/${event.game.id}`)} />
+                </SwipeRow>
+              </>
+            ) : deckFilter ? (
+              <>
+                <Text style={[styles.date, { color: colors.textMuted }]}>{formatPlayedDate(event.date)}</Text>
+                <RevisionEvent
+                  event={event}
+                  selected={event.number === viewed && against === undefined}
+                  onSelect={() => select({ rev: event.number === current ? undefined : String(event.number) })}
+                  onCompare={event.number > 1 ? () => select({ rev: String(event.number - 1), compare: String(event.number) }) : undefined}
+                />
+              </>
+            ) : (
               <Pressable
-                accessibilityRole="link"
-                accessibilityLabel={`Top deck: ${top.name}, ${top.wins} ${top.wins === 1 ? 'win' : 'wins'}. Open deck`}
-                onPress={() => router.push(`/decks/${top.deckId}`)}
-                style={({ pressed }) => [styles.topDeck, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
-                {top.cover && data?.art.get(top.cover) ? (
-                  <Image source={{ uri: data.art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
-                ) : (
-                  <View style={[styles.topArt, styles.noArt]}>
-                    <Layers size={28} color={colors.textMuted} />
-                  </View>
-                )}
-                <View style={styles.topText}>
-                  <Text style={[styles.topLabel, { color: colors.textMuted }]}>Top deck</Text>
-                  <Text numberOfLines={1} style={[styles.topName, { color: colors.text }]}>
-                    {top.name}
-                  </Text>
-                  <Text style={[styles.topWins, { color: winColor }]}>
-                    {top.wins} {top.wins === 1 ? 'win' : 'wins'}
-                  </Text>
-                </View>
+                accessibilityRole="button"
+                onPress={() => {
+                  router.setParams({ deck: event.deckId, rev: String(event.number - 1), compare: String(event.number) });
+                }}
+                style={styles.marker}>
+                <GitCommitVertical size={15} color={revisionColor} />
+                <Text numberOfLines={1} style={[styles.markerText, { color: colors.textMuted }]}>
+                  {formatPlayedDate(event.date)} · {event.deckName} revised to v{event.number}
+                  {event.changes ? ` · +${event.changes.added} −${event.changes.removed}${event.changes.changed ? ` ±${event.changes.changed}` : ''} cards` : ''}
+                </Text>
               </Pressable>
             )}
           </View>
-        </Card>
-      )}
-      <View style={styles.list}>
-        {data && shown.map((game) => (
-          <SwipeRow key={game.id} onEdit={game.status === 'in_progress' || game.status === 'paused' ? undefined : () => (isNativeChrome ? router.push(`/games/result?id=${game.id}`) : setSwiped({ game, action: 'result' }))} onDelete={() => setSwiped({ game, action: 'delete' })}>
-            <GameTile game={game} art={data.art} onPress={() => router.push(`/games/${game.id}`)} />
-          </SwipeRow>
-        ))}
+        </View>
+      ))}
+    </View>
+  );
+
+  const deckRecords = useMemo(() => {
+    const byDeck = new Map<string, { label: string; wins: number; losses: number }>();
+    for (const game of played) {
+      const seat = yourSeat(game);
+      if (!seat?.deck_id) continue;
+      const entry = byDeck.get(seat.deck_id) ?? { label: seat.deck_name ?? 'Deck', wins: 0, losses: 0 };
+      const outcome = yourOutcome(game);
+      if (outcome === 'win') entry.wins++;
+      else if (outcome === 'loss') entry.losses++;
+      byDeck.set(seat.deck_id, entry);
+    }
+    return [...byDeck.values()].sort((a, b) => b.wins + b.losses - (a.wins + a.losses));
+  }, [played]);
+  const tableRecords = useMemo(() => {
+    const bySize = new Map<number, { label: string; wins: number; losses: number }>();
+    for (const game of played) {
+      const size = game.seats.length;
+      const entry = bySize.get(size) ?? { label: `${size} players`, wins: 0, losses: 0 };
+      const outcome = yourOutcome(game);
+      if (outcome === 'win') entry.wins++;
+      else if (outcome === 'loss') entry.losses++;
+      bySize.set(size, entry);
+    }
+    return [...bySize].sort((a, b) => a[0] - b[0]).map(([, entry]) => entry);
+  }, [played]);
+  const revisionRecordRows = [viewed, ...(against !== undefined ? [against] : [])].flatMap((number) => {
+    if (number === undefined) return [];
+    const wins = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'win').length;
+    const losses = played.filter((game) => yourSeat(game)?.revision_number === number && yourOutcome(game) === 'loss').length;
+    return [{ label: `v${number}`, wins, losses }];
+  });
+
+  const widgets = deckFilter ? (
+    <View style={styles.widgets}>
+      <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Text style={[styles.panelTitle, { color: colors.text }]}>
+          {deckName} ·{' '}
+          {against !== undefined ? `Comparing v${viewed} → v${against}` : viewed === current ? `Current list (v${viewed})` : `Revision v${viewed}`}
+        </Text>
+        <View style={styles.chips}>
+          {[...numbers].reverse().map((number) => (
+            <Chip key={number} label={`v${number}`} selected={number === viewed} onPress={() => select({ rev: number === current ? undefined : String(number) })} />
+          ))}
+        </View>
+        <View style={styles.chips}>
+          {against === undefined && numbers.length > 1 && (
+            <Chip
+              label="Compare to previous"
+              icon={ArrowLeftRight}
+              onPress={() => {
+                const before = numbers[numbers.indexOf(viewed ?? -1) - 1];
+                if (before !== undefined && viewed !== undefined) select({ rev: String(before), compare: String(viewed) });
+              }}
+            />
+          )}
+          {against !== undefined && <Chip label="Stop comparing" onPress={() => select({ rev: rev ? String(against) : undefined })} />}
+          {viewed !== undefined && <Chip label="See cards" onPress={() => router.push(`/decks/${deckFilter}/revision?n=${viewed}${against !== undefined ? `&compare=${against}` : ''}`)} />}
+          <Chip label="Open deck" onPress={() => router.push(`/decks/${deckFilter}`)} />
+        </View>
+        {against !== undefined && gameChangers(viewed) !== gameChangers(against) && (
+          <Text style={{ color: gameChangers(against) > gameChangers(viewed) ? winColor : lossColor, fontWeight: '600' }}>
+            Game Changers {gameChangers(viewed)} → {gameChangers(against)}
+          </Text>
+        )}
       </View>
+      <RecordBars rows={revisionRecordRows} />
+      <StatWidgets sections={sections} />
+    </View>
+  ) : (
+    <View style={styles.widgets}>
+      {record.played > 0 && <Summary record={record} played={played} art={data?.art} />}
+      {deckRecords.length > 0 && <RecordBars title="By deck" rows={deckRecords} labelWidth={110} />}
+      {tableRecords.length > 0 && <RecordBars title="By table size" rows={tableRecords} labelWidth={88} />}
+    </View>
+  );
+
+  const top = (isNativeChrome ? 0 : inset) + spacing.sm;
+  return (
+    <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
+      {beside ? (
+        <View style={styles.row}>
+          <ScrollView style={styles.fill} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+            {header}
+            {timeline}
+            <BottomInset />
+          </ScrollView>
+          <ScrollView
+            style={{ width: sidebarWidth, borderLeftWidth: StyleSheet.hairlineWidth, borderColor: colors.border }}
+            contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
+            contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+            {widgets}
+            <BottomInset />
+          </ScrollView>
+        </View>
+      ) : (
+        <ScrollView style={styles.fill} contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined} contentContainerStyle={[styles.scroll, { paddingTop: top }]}>
+          {header}
+          {timeline}
+          {widgets}
+          <BottomInset />
+        </ScrollView>
+      )}
       {swiped?.action === 'result' && (
         <ResultDialog
           names={Array.from({ length: swiped.game.seat_count ?? 4 }, (_, seat) => swiped.game.seats.find((entry) => entry.seat === seat)?.player_name ?? `Seat ${seat + 1}`)}
@@ -169,7 +369,7 @@ export default function GamesScreen() {
           onClose={() => setSwiped(undefined)}
         />
       )}
-    </Screen>
+    </PageSafeArea>
   );
 }
 
@@ -179,6 +379,108 @@ function endingOf(game: GameSummary): GameEnding | undefined {
   if (game.status === 'drawn') return { kind: 'draw' };
   if (game.status === 'abandoned') return { kind: 'abandon' };
   return undefined;
+}
+
+/** A game on the timeline: its tile, then which revision was played and your note on it, if any. */
+function GameEvent({ game, art, onOpen }: { game: GameSummary; art: ReadonlyMap<string, string>; onOpen: () => void }) {
+  const colors = usePalette();
+  const mine = yourSeat(game);
+  const note = mine?.journal?.trim();
+  const revision = mine?.deck_id && mine.revision_number ? `Played with v${mine.revision_number}` : undefined;
+  return (
+    <View style={styles.gameEvent}>
+      <GameTile game={game} art={art} onPress={onOpen} />
+      {(!!revision || !!note) && (
+        <View style={styles.gameExtras}>
+          {!!revision && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{revision}</Text>}
+          {!!note && (
+            <View style={styles.noteRow}>
+              <NotebookText size={15} color={colors.textMuted} />
+              <Text numberOfLines={3} style={[styles.noteText, { color: colors.text }]}>
+                {note}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function RevisionEvent({
+  event,
+  selected,
+  onSelect,
+  onCompare,
+}: {
+  event: Extract<Event, { kind: 'revision' }>;
+  selected: boolean;
+  onSelect: () => void;
+  onCompare?: () => void;
+}) {
+  const colors = usePalette();
+  const changes = event.changes;
+  const swaps = changes ? changes.added + changes.removed + changes.changed : 0;
+  return (
+    <View style={[styles.card, styles.revisionCard, { backgroundColor: colors.surface, borderColor: selected ? colors.tint : colors.border, borderLeftColor: revisionColor }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`Revision ${event.number}`} onPress={onSelect} style={styles.cardTop}>
+        <GitCommitVertical size={18} color={revisionColor} />
+        <Text style={[styles.cardTitle, { color: revisionColor }]}>Revision v{event.number}</Text>
+        {changes && <Text style={[styles.cardMeta, { color: colors.textMuted }]}>{swaps === 0 ? 'no card changes' : `+${changes.added} −${changes.removed}${changes.changed ? ` ±${changes.changed}` : ''} cards`}</Text>}
+      </Pressable>
+      {onCompare && (
+        <View style={styles.chips}>
+          <Chip label={`Compare with v${event.number - 1}`} icon={ArrowLeftRight} onPress={onCompare} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** Your record across the games shown, and the deck you've won the most with. */
+function Summary({ record, played, art }: { record: ReturnType<typeof gameRecord>; played: readonly GameSummary[]; art?: Map<string, string> }) {
+  const colors = usePalette();
+  const router = useRouter();
+  const top = topDeck(played);
+  return (
+    <Card>
+      <View style={styles.summary}>
+        <View style={styles.recordSide}>
+          <View style={styles.record}>
+            <Stat Icon={ChessKnight} count={record.played} label="played" color={colors.text} />
+            <Stat Icon={Trophy} count={record.wins} label="won" color={winColor} />
+            <Stat Icon={Swords} count={record.losses} label="lost" color={lossColor} />
+            {record.other > 0 && <Stat Icon={Handshake} count={record.other} label="drawn" color={colors.textMuted} />}
+          </View>
+          <Body muted>{describeWinRate(record)}</Body>
+        </View>
+        {top && (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Top deck: ${top.name}, ${top.wins} ${top.wins === 1 ? 'win' : 'wins'}. Open deck`}
+            onPress={() => router.push(`/decks/${top.deckId}`)}
+            style={({ pressed }) => [styles.topDeck, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
+            {top.cover && art?.get(top.cover) ? (
+              <Image source={{ uri: art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
+            ) : (
+              <View style={[styles.topArt, styles.noArt]}>
+                <Layers size={28} color={colors.textMuted} />
+              </View>
+            )}
+            <View style={styles.topText}>
+              <Text style={[styles.topLabel, { color: colors.textMuted }]}>Top deck</Text>
+              <Text numberOfLines={1} style={[styles.topName, { color: colors.text }]}>
+                {top.name}
+              </Text>
+              <Text style={[styles.topWins, { color: winColor }]}>
+                {top.wins} {top.wins === 1 ? 'win' : 'wins'}
+              </Text>
+            </View>
+          </Pressable>
+        )}
+      </View>
+    </Card>
+  );
 }
 
 /** One number in your record, with its icon above it. */
@@ -216,10 +518,37 @@ function topDeck(games: readonly GameSummary[]) {
 }
 
 const styles = StyleSheet.create({
-  // The deck filter sits at the right of the title line, next to Log game where that is a page button.
-  titleActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // Wrapping does the aligning, with no measuring: the Top deck box grows to fill what's left of its line, so on one line the record sits at the
-  // left and Top deck fills out to the right; once Top deck drops to a line of its own, the record is alone on its line and centers.
+  fill: { flex: 1 },
+  row: { flex: 1, flexDirection: 'row' },
+  scroll: { flexGrow: 1, padding: spacing.md, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm, zIndex: 10 },
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
+  title: { fontSize: 32, fontWeight: '700' },
+  meta: { fontSize: 16, fontWeight: '500' },
+  event: { flexDirection: 'row', gap: spacing.md },
+  rail: { width: 16, alignItems: 'center', paddingTop: 4 },
+  dot: { width: 14, height: 14, borderRadius: 7, borderWidth: 2 },
+  line: { flex: 1, width: 2, marginTop: 2 },
+  eventBody: { flex: 1, minWidth: 0, gap: 4, paddingBottom: spacing.md },
+  date: { fontSize: 13, fontWeight: '600' },
+  marker: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 2 },
+  markerText: { flex: 1, fontSize: 13 },
+  card: { flexDirection: 'row', gap: spacing.sm, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, borderLeftWidth: 4, padding: spacing.sm + 2 },
+  revisionCard: { flexDirection: 'column' },
+  cardText: { flex: 1, minWidth: 0, gap: 4 },
+  gameEvent: { gap: 4 },
+  gameExtras: { gap: 4, paddingLeft: spacing.sm },
+  noteRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  noteText: { flex: 1, fontSize: 14 },
+  noArt: { alignItems: 'center', justifyContent: 'center' },
+  pressed: { opacity: 0.75 },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
+  cardTitle: { fontSize: 16, fontWeight: '700' },
+  cardMeta: { fontSize: 13 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  widgets: { gap: spacing.md },
+  panel: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
+  panelTitle: { fontSize: 18, fontWeight: '700' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   recordSide: { gap: spacing.sm, flexGrow: 0, flexShrink: 0, alignItems: 'center' },
   record: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
@@ -233,19 +562,16 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     flexGrow: 1,
     flexShrink: 1,
-    flexBasis: 300,
-    minWidth: 220,
+    flexBasis: 200,
+    minWidth: 180,
     maxWidth: '100%',
     padding: spacing.sm,
     borderRadius: radius.md,
     borderWidth: StyleSheet.hairlineWidth,
   },
   topArt: { width: 96, height: 70, borderRadius: radius.sm },
-  noArt: { alignItems: 'center', justifyContent: 'center' },
   topText: { flex: 1, gap: 2 },
   topLabel: { fontSize: 13, fontWeight: '600' },
   topName: { fontSize: 17, fontWeight: '700' },
   topWins: { fontSize: 14, fontWeight: '600' },
-  pressed: { opacity: 0.75 },
-  list: { gap: spacing.sm },
 });
