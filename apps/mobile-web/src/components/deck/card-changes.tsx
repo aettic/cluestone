@@ -481,7 +481,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 13, paddingTop: 4 },
   groupTitle: { fontSize: 14, fontWeight: '600', paddingBottom: 2 },
   // Wider than its text by the padding, so the highlight has room around it while names still line up with the headings.
-  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingVertical: 4, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm, borderRadius: radius.md },
+  row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, paddingVertical: 4, paddingHorizontal: spacing.sm, marginHorizontal: -spacing.sm, borderRadius: 6 },
   rowSign: { width: signWidth, fontSize: 15, fontWeight: '700' },
   rowName: { flexShrink: 1, fontSize: 15 },
   crown: { alignSelf: 'center' },
