@@ -581,7 +581,8 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 16, fontWeight: '700' },
   cardMeta: { fontSize: 13 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  widgets: { gap: spacing.md },
+  // On a big screen the stats stop growing and sit in the middle of their side.
+  widgets: { gap: spacing.md, width: '100%', maxWidth: 860, alignSelf: 'center' },
   panel: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: spacing.md, gap: spacing.sm },
   panelTitle: { fontSize: 18, fontWeight: '700' },
   summary: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
