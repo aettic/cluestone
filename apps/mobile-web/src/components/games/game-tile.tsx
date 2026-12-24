@@ -56,9 +56,7 @@ export function GameTile({
         pressed && styles.pressed,
       ]}>
       {resultIcon && outcome ? (
-        <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
-          {outcome === 'win' ? <Trophy size={26} color={winColor} /> : <Swords size={26} color={lossColor} />}
-        </View>
+        <View style={styles.resultIcon}>{outcome === 'win' ? <Trophy size={24} color={winColor} /> : <Swords size={24} color={lossColor} />}</View>
       ) : image ? (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
           <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
@@ -109,6 +107,7 @@ const styles = StyleSheet.create({
   briefArt: { width: 40, height: 30 },
   briefTitle: { fontSize: 14 },
   briefMeta: { fontSize: 12 },
+  resultIcon: { width: 28, alignItems: 'center', justifyContent: 'center' },
   noArt: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 2, minWidth: 0 },
   title: { fontSize: 16, fontWeight: '700' },

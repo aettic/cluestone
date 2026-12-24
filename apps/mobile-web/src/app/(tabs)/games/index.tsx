@@ -32,7 +32,7 @@ import { usePalette } from '@/theme/use-palette';
 
 /** Room needed for the widgets to sit beside the timeline: iPhone Duo open, iPad, desktop. */
 const sidebarFrom = 600;
-const sidebarWidth = 380;
+const sidebarWidth = 440;
 const revisionColor = '#d9b92e';
 
 type Changes = { added: number; removed: number; changed: number };
