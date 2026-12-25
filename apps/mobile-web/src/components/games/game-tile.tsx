@@ -1,6 +1,6 @@
 import type { GameSummary } from '@cluestone/db';
 import { Image } from 'expo-image';
-import { ChessKnight, Trophy } from 'lucide-react-native';
+import { ChessKnight, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeLength, describeResult, formatPlayedDay, formatPlayedOn, lossColor, seatTitle, winColor, yourOutcome, yourSeat } from '@/data/games';
@@ -19,6 +19,8 @@ export function GameTile({
   art,
   compact,
   brief,
+  resultIcon,
+  stacked,
   onPress,
 }: {
   game: GameSummary;
@@ -27,6 +29,10 @@ export function GameTile({
   compact?: boolean;
   /** Even shorter than `compact`, for the Statistics panel on small phones. */
   brief?: boolean;
+  /** Show a win or loss icon where the art goes (the page is already about one deck). */
+  resultIcon?: boolean;
+  /** For narrow columns: a small picture beside the result, then the date and one line per other player across the whole tile. */
+  stacked?: boolean;
   onPress: () => void;
 }) {
   const colors = usePalette();
@@ -41,6 +47,41 @@ export function GameTile({
   const title = brief ? (mine?.deck_name ?? describeResult(game)) : compact && mine?.deck_name ? `${mine.deck_name} · ${said}` : describeResult(game);
   const meta = brief ? [formatPlayedDay(game.played_on), mine?.deck_name ? said : ''].filter(Boolean).join(' · ') : details;
   const small = compact || brief;
+  if (stacked) {
+    // The title already says who won, so the winner's line is only their deck, right under it.
+    const champion = game.status === 'completed' ? winner : undefined;
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${details}. ${title}`}
+        onPress={onPress}
+        style={({ pressed }) => [styles.tile, styles.stackedTile, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge }, pressed && styles.pressed]}>
+        <View style={styles.stackedTop}>
+          {resultIcon && outcome ? (
+            outcome === 'win' ? <Trophy size={22} color={winColor} /> : <Swords size={22} color={lossColor} />
+          ) : image ? (
+            <Image source={{ uri: image }} style={[styles.art, styles.smallArt]} contentFit="cover" cachePolicy="memory-disk" />
+          ) : (
+            <View style={[styles.art, styles.smallArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
+              <ChessKnight size={18} color={colors.textMuted} />
+            </View>
+          )}
+          <View style={styles.stackedTitle}>
+            <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+            {!!champion?.deck_name && <Text style={[styles.seatText, { color: champion.player_kind === 'self' ? colors.text : colors.textMuted }]}>{champion.deck_name}</Text>}
+          </View>
+        </View>
+        <Text style={[styles.meta, { color: colors.textMuted }]}>{meta}</Text>
+        {game.seats
+          .filter((seat) => seat !== champion)
+          .map((seat) => (
+            <Text key={seat.seat} style={[styles.seatText, { color: seat.player_kind === 'self' ? colors.text : colors.textMuted }]}>
+              {seatTitle(seat, seat.seat)}
+            </Text>
+          ))}
+      </Pressable>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="button"
@@ -52,7 +93,9 @@ export function GameTile({
         { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
-      {image ? (
+      {resultIcon && outcome ? (
+        <View style={styles.resultIcon}>{outcome === 'win' ? <Trophy size={24} color={winColor} /> : <Swords size={24} color={lossColor} />}</View>
+      ) : image ? (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
           <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         </View>
@@ -102,6 +145,10 @@ const styles = StyleSheet.create({
   briefArt: { width: 40, height: 30 },
   briefTitle: { fontSize: 14 },
   briefMeta: { fontSize: 12 },
+  resultIcon: { width: 28, alignItems: 'center', justifyContent: 'center' },
+  stackedTile: { flexDirection: 'column', alignItems: 'stretch', gap: 4 },
+  stackedTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stackedTitle: { flex: 1, minWidth: 0 },
   noArt: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: 2, minWidth: 0 },
   title: { fontSize: 16, fontWeight: '700' },

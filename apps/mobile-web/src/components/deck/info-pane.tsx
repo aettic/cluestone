@@ -39,7 +39,7 @@ import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** The bar colors from the plugin, matched to Magic's mana symbols. */
-const pipColors: Record<Pip, string> = {
+export const pipColors: Record<Pip, string> = {
   W: '#f6edc7',
   U: '#9dc7dc',
   B: '#9a8caa',

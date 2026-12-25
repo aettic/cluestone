@@ -1,5 +1,4 @@
 import { deckGameRecord, listGames } from '@cluestone/db';
-import { winRate } from '@cluestone/domain';
 import { useRouter } from 'expo-router';
 import { ChessKnight, NotebookPen } from 'lucide-react-native';
 import { useDatabase } from '@/data/database';
@@ -22,9 +21,8 @@ const compactCount = 2;
 
 /**
  * A deck's games, in its sidebar: a ring of wins and losses with the win
- * rate, the record for each revision of the list that was played, and the
- * latest games by date and opponents. The
- * ring sits to the left of the games, at any width.
+ * rate and the latest games by date and opponents (revisions have their own
+ * section, DeckRevisions). The ring sits to the left of the games, at any width.
  */
 export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; compact?: boolean; onLogGame: () => void }) {
   const db = useDatabase();
@@ -71,21 +69,6 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
           </View>
         </View>
       )}
-      {data &&
-        data.revisions.length > 1 &&
-        data.revisions.map((revision) => {
-          const rate = winRate(revision.record);
-          return (
-            <View key={revision.number} style={styles.revision}>
-              <Text style={[styles.revisionName, { color: colors.text }]}>Revision {revision.number}</Text>
-              <Text style={{ color: colors.textMuted }}>
-                {revision.record.wins}–{revision.record.losses}
-                {revision.record.other ? `–${revision.record.other}` : ''}
-                {rate === undefined ? '' : ` · ${rate}% of ${revision.record.wins + revision.record.losses}`}
-              </Text>
-            </View>
-          );
-        })}
       {!(compact && played) && actions}
     </FoldSection>
   );
@@ -114,7 +97,5 @@ const styles = StyleSheet.create({
   legendText: { fontSize: 14 },
   compactLegendText: { fontSize: 12 },
   games: { flex: 1, minWidth: 0, gap: spacing.sm },
-  revision: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
-  revisionName: { fontWeight: '600' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

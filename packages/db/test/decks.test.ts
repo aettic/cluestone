@@ -12,7 +12,9 @@ import {
   listRevisions,
   listSpotlightCards,
   migrate,
+  revertToRevision,
   saveCards,
+  setRevisionNote,
   updateDeck,
 } from '../src';
 import { openTestDatabase } from './node-database';
@@ -54,6 +56,16 @@ describe('decks', () => {
     expect(deck.status).toBe('wip');
     expect((await listRevisions(db, deck.id)).map((revision) => revision.number)).toEqual([1]);
     expect(await listDecks(db, profileId)).toMatchObject([{ id: deck.id, revision_number: 1, card_count: 0 }]);
+  });
+
+  it('keeps a note on a revision, played or not, and clears an empty one', async () => {
+    const deck = await createDeck(db, profileId, 'Moth-Eaten', ids);
+    await playWith(deck.id);
+    const revision = await currentRevision(db, deck.id);
+    await setRevisionNote(db, revision!.id, '  More removal.  ');
+    expect((await listRevisions(db, deck.id)).map((entry) => entry.note)).toEqual(['More removal.']);
+    await setRevisionNote(db, revision!.id, '   ');
+    expect((await currentRevision(db, deck.id))?.note).toBeNull();
   });
 
   it('lists each deck with its commanders and its win/loss record', async () => {
@@ -175,6 +187,43 @@ describe('decks', () => {
     expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
   });
 
+  it('reverts to an older list as a new revision, keeping the history and the maybeboard', async () => {
+    const deck = await createDeck(db, profileId, 'Back Again', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring', commander: true }, { kind: 'add', printingId: 'island', quantity: 30, finish: 'foil' }], ids);
+    await playWith(deck.id);
+    const rows = await listEntries(db, first.id);
+    const solRing = rows.find((entry) => entry.printing_id === 'sol-ring')!;
+    const second = await editDeckList(
+      db,
+      deck.id,
+      [
+        { kind: 'remove', entryId: solRing.id },
+        { kind: 'add', printingId: 'arcane-signet' },
+        { kind: 'add', printingId: 'sol-ring', section: 'maybeboard' },
+        { kind: 'add', printingId: 'mox', section: 'maybeboard' },
+      ],
+      ids,
+    );
+    const shown = async (id: string) => (await listEntries(db, id)).map((entry) => [entry.printing_id, entry.quantity, entry.finish, entry.section, entry.commander]).sort();
+    const before = await shown(second.id);
+
+    // The second revision hasn't been played, and is kept all the same.
+    const reverted = (await revertToRevision(db, deck.id, first.id, ids))!;
+    expect(reverted.number).toBe(3);
+    expect(await shown(reverted.id)).toEqual([
+      ['island', 30, 'foil', 'main', 0],
+      ['mox', 1, 'nonfoil', 'maybeboard', 0],
+      ['sol-ring', 1, 'nonfoil', 'main', 1],
+    ]);
+    expect(await shown(second.id)).toEqual(before);
+
+    // Already the same cards: nothing to do.
+    expect(await revertToRevision(db, deck.id, first.id, ids)).toBeNull();
+    expect((await currentRevision(db, deck.id))!.id).toBe(reverted.id);
+    const other = await createDeck(db, profileId, 'Other', ids);
+    await expect(revertToRevision(db, other.id, first.id, ids)).rejects.toThrow();
+  });
+
   it('skips edits that change nothing, so saving an unchanged card keeps the played revision', async () => {
     const deck = await createDeck(db, profileId, 'No Change', ids);
     await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring', quantity: 1 }], ids);
@@ -189,6 +238,29 @@ describe('decks', () => {
 
     const next = await editDeckList(db, deck.id, [{ kind: 'update', entryId: solRing!.id, changes: { ...unchanged, quantity: 2 } }], ids);
     expect(next.number).toBe(2);
+  });
+
+  it('starts a revision for cards, counts and commanders, not for printings, finishes or tokens', async () => {
+    const card = (id: string, oracleId: string) => ({
+      id, oracleId, name: oracleId, colors: [], colorIdentity: [], gameChanger: false, set: 'cmm', collectorNumber: '1', language: 'en',
+      finishes: ['nonfoil' as const, 'foil' as const], promoTypes: [], typeLine: 'Artifact', manaCost: '', oracleText: '', manaValue: 1,
+      commanderLegality: 'legal' as const, images: [], universesBeyond: false,
+    });
+    await saveCards(db, [card('sol-old', 'sol'), card('sol-new', 'sol'), card('clue', 'clue'), card('signet', 'signet')] as unknown as Parameters<typeof saveCards>[1]);
+    const deck = await createDeck(db, profileId, 'Get a Clue', ids);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-old' }, { kind: 'add', printingId: 'signet' }], ids);
+    await playWith(deck.id);
+    const [sol] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'sol-old');
+    const edit = async (...edits: Parameters<typeof editDeckList>[2][number][]) => (await editDeckList(db, deck.id, edits, ids)).number;
+    expect(await edit({ kind: 'update', entryId: sol!.id, changes: { printing_id: 'sol-new', finish: 'foil' } })).toBe(1);
+    expect(await edit({ kind: 'add', printingId: 'clue', section: 'tokens' })).toBe(1);
+    // The same list imported again, replacing what was there.
+    expect(await edit({ kind: 'remove', entryId: sol!.id }, { kind: 'add', printingId: 'sol-old' })).toBe(1);
+    const [again] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'sol-old');
+    expect(await edit({ kind: 'update', entryId: again!.id, changes: { commander: true } })).toBe(2);
+    await playWith(deck.id);
+    const [signet] = (await listEntries(db, (await currentRevision(db, deck.id))!.id)).filter((entry) => entry.printing_id === 'signet');
+    expect(await edit({ kind: 'update', entryId: signet!.id, changes: { quantity: 2 } })).toBe(3);
   });
 
   it('changes the maybeboard of a played revision in place', async () => {

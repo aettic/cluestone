@@ -1,5 +1,6 @@
 import { isSpotlightCard } from '@cluestone/domain';
 
+import { getCards } from './cards';
 import type { SqlDatabase, SqlValue } from './migrate';
 import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
 
@@ -7,9 +8,11 @@ import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
  * Your decks and their revisions, following database/decks.md.
  *
  * A deck's card list lives in its newest revision. A revision that a game has
- * used never changes: the first edit after a game copies the list into a new
- * revision and changes the copy. Edits before the next game fold into the
- * current revision, so a revision is "the list between two games".
+ * used keeps its cards: the first edit after a game that changes them (a card,
+ * a count or the commander) copies the list into a new revision and changes the
+ * copy. Edits before the next game fold into the current revision, so a revision
+ * is "the list between two games". A new printing or finish, tokens and the
+ * maybeboard don't change how the deck plays, so they are edited in place.
  */
 
 export type DeckStatus = DeckRow['status'];
@@ -207,8 +210,22 @@ export async function currentRevision(db: SqlDatabase, deckId: string): Promise<
   return db.getFirstAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number DESC LIMIT 1', [deckId]);
 }
 
+/** Every revision of the profile's decks, oldest first, with its deck's name: the deck revisions on a timeline of all play. */
+export async function listAllRevisions(db: SqlDatabase, profileId: string): Promise<(DeckRevisionRow & { deck_name: string })[]> {
+  return db.getAllAsync<DeckRevisionRow & { deck_name: string }>(
+    `SELECT revision.*, deck.name AS deck_name FROM deck_revision revision
+     JOIN deck ON deck.id = revision.deck_id WHERE deck.profile_id = ? ORDER BY revision.created_at`,
+    [profileId],
+  );
+}
+
 export async function listRevisions(db: SqlDatabase, deckId: string): Promise<DeckRevisionRow[]> {
   return db.getAllAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number', [deckId]);
+}
+
+/** Saves the player's note on one revision; an empty one clears it. A played revision's cards are read-only, its note isn't. */
+export async function setRevisionNote(db: SqlDatabase, revisionId: string, note: string): Promise<void> {
+  await db.runAsync('UPDATE deck_revision SET note = ? WHERE id = ?', [note.trim() || null, revisionId]);
 }
 
 /** Whether a game has been played with this revision, which makes it read-only. */
@@ -235,17 +252,43 @@ export type EntryEdit =
   | { kind: 'remove'; entryId: string };
 
 /**
- * Whether these edits only touch the maybeboard: adding to it, changing or
- * removing cards that are in it and stay there. Those don't change the deck
- * that was played, so they never start a new revision.
+ * Whether these edits change the deck that gets played: which cards are in the main deck, how
+ * many of each, or which are commanders. A card is its Oracle card, so another printing or finish
+ * of it is the same card; tokens and the maybeboard aren't part of the deck. (A printing this
+ * device hasn't cached counts as its own card.)
  */
-function onlyMaybeboard(edits: readonly EntryEdit[], entries: readonly DeckEntryRow[]): boolean {
-  const sectionOf = new Map(entries.map((entry) => [entry.id, entry.section]));
-  return edits.every((edit) => {
-    if (edit.kind === 'add') return edit.section === 'maybeboard';
-    if (sectionOf.get(edit.entryId) !== 'maybeboard') return false;
-    return edit.kind === 'remove' || edit.changes.section === undefined || edit.changes.section === 'maybeboard';
+async function changesDeck(db: SqlDatabase, edits: readonly EntryEdit[], entries: readonly DeckEntryRow[]): Promise<boolean> {
+  type Row = Pick<DeckEntryRow, 'printing_id' | 'quantity' | 'section' | 'commander'>;
+  const after = new Map<string, Row>(entries.map((entry) => [entry.id, entry]));
+  edits.forEach((edit, index) => {
+    if (edit.kind === 'remove') after.delete(edit.entryId);
+    else if (edit.kind === 'add')
+      after.set(`added ${index}`, { printing_id: edit.printingId, quantity: edit.quantity ?? 1, section: edit.section ?? 'main', commander: edit.commander ? 1 : 0 });
+    else {
+      const row = after.get(edit.entryId);
+      if (!row) return;
+      const { printing_id, quantity, section, commander } = edit.changes;
+      after.set(edit.entryId, {
+        printing_id: printing_id ?? row.printing_id,
+        quantity: quantity ?? row.quantity,
+        section: section ?? row.section,
+        commander: commander === undefined ? row.commander : commander ? 1 : 0,
+      });
+    }
   });
+  const cards = await getCards(db, [...entries, ...after.values()].map((row) => row.printing_id));
+  const count = (rows: Iterable<Row>) => {
+    const counts = new Map<string, number>();
+    for (const row of rows) {
+      if (row.section !== 'main') continue;
+      const key = `${cards.get(row.printing_id)?.oracleId ?? row.printing_id} ${row.commander}`;
+      counts.set(key, (counts.get(key) ?? 0) + row.quantity);
+    }
+    return counts;
+  };
+  const had = count(entries);
+  const has = count(after.values());
+  return had.size !== has.size || [...has].some(([key, quantity]) => had.get(key) !== quantity);
 }
 
 /** Whether an edit would leave the list as it is, like saving a card without changing anything. */
@@ -259,12 +302,11 @@ function changesNothing(edit: EntryEdit, entries: ReadonlyMap<string, DeckEntryR
 }
 
 /**
- * Changes a deck's card list. If the current revision has been played, the
- * list is first copied into a new revision, and the edits apply to the copy;
- * entry ids from the old revision are matched to their copies. Edits that
- * only touch the maybeboard apply in place, and edits that change nothing are
- * skipped, so neither starts a new revision. Returns the revision that was
- * changed.
+ * Changes a deck's card list. If the current revision has been played and the
+ * edits change the deck itself (see changesDeck), the list is first copied into
+ * a new revision, and the edits apply to the copy; entry ids from the old
+ * revision are matched to their copies. Other edits apply in place, and edits
+ * that change nothing are skipped. Returns the revision that was changed.
  */
 export async function editDeckList(db: SqlDatabase, deckId: string, edits: readonly EntryEdit[], ids: Ids): Promise<DeckRevisionRow> {
   const at = timestamp(ids);
@@ -276,8 +318,8 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     edits = edits.filter((edit) => !changesNothing(edit, byId));
     if (!edits.length) return revision;
     const copies = new Map<string, string>();
-    if (!onlyMaybeboard(edits, current) && (await isRevisionPlayed(tx, revision.id))) {
-      const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, created_at: at };
+    if ((await isRevisionPlayed(tx, revision.id)) && (await changesDeck(tx, edits, current))) {
+      const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: revision.number + 1, note: null, created_at: at };
       await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [
         next.id,
         next.deck_id,
@@ -338,6 +380,52 @@ export async function editDeckList(db: SqlDatabase, deckId: string, edits: reado
     }
     await tx.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
     return revision;
+  });
+}
+
+/**
+ * Makes a deck's list the same as one of its revisions again. The list goes into a new revision,
+ * also when the current one hasn't been played, so nothing is lost and a revert can be reverted.
+ * The maybeboard stays as it is now, except for cards that go back into the deck. Returns the new
+ * revision, or null when the deck already has these cards.
+ */
+export async function revertToRevision(db: SqlDatabase, deckId: string, revisionId: string, ids: Ids): Promise<DeckRevisionRow | null> {
+  const at = timestamp(ids);
+  return db.transaction(async (tx) => {
+    const latest = await currentRevision(tx, deckId);
+    const target = await tx.getFirstAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE id = ? AND deck_id = ?', [revisionId, deckId]);
+    if (!latest || !target) throw new Error('This deck doesn’t have that revision.');
+    const now = await listEntries(tx, latest.id);
+    const restored = (await listEntries(tx, target.id)).filter((entry) => entry.section !== 'maybeboard');
+    const edits: EntryEdit[] = [
+      ...now.filter((entry) => entry.section !== 'maybeboard').map((entry) => ({ kind: 'remove' as const, entryId: entry.id })),
+      ...restored.map((entry) => ({
+        kind: 'add' as const,
+        printingId: entry.printing_id,
+        quantity: entry.quantity,
+        section: entry.section,
+        commander: entry.commander === 1,
+      })),
+    ];
+    if (!(await changesDeck(tx, edits, now))) return null;
+    const cards = await getCards(tx, [...now, ...restored].map((entry) => entry.printing_id));
+    const cardOf = (entry: DeckEntryRow) => cards.get(entry.printing_id)?.oracleId ?? entry.printing_id;
+    const inDeck = new Set(restored.filter((entry) => entry.section === 'main').map(cardOf));
+    const maybeboard = now.filter((entry) => entry.section === 'maybeboard' && !inDeck.has(cardOf(entry)));
+    const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: latest.number + 1, note: null, created_at: at };
+    await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [next.id, next.deck_id, next.number, next.created_at]);
+    for (const entry of [...restored, ...maybeboard])
+      await tx.runAsync('INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, ?, ?, ?, ?, ?)', [
+        ids.newId(),
+        next.id,
+        entry.printing_id,
+        entry.quantity,
+        entry.finish,
+        entry.section,
+        entry.commander,
+      ]);
+    await tx.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [at, deckId]);
+    return next;
   });
 }
 

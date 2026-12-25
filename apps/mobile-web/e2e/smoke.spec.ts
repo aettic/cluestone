@@ -103,6 +103,29 @@ test('logs a game played without the tracker', async ({ page }) => {
   await expect(page.getByText(/win rate over 1 decided game/)).toBeVisible();
 });
 
+test('a deck revision keeps a note, written from the Games page', async ({ page }) => {
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deck = page.url().split('/decks/')[1]!.split(/[?/]/)[0]!;
+  await page.goto(`/games?deck=${deck}`);
+  await page.getByRole('button', { name: 'Add a note to v1' }).click();
+  const note = page.getByRole('textbox', { name: 'Note on v1' });
+  await note.fill('Fewer lands, more removal.');
+  await note.blur();
+  // Beside the stats, and on the revision in the timeline.
+  await expect(page.getByText('Fewer lands, more removal.')).toHaveCount(2);
+
+  // Still there on the revision's own page after loading again; emptying it removes it.
+  await page.goto(`/decks/${deck}/revision?n=1`);
+  await page.getByRole('button', { name: 'Edit note on v1' }).click();
+  await note.fill('');
+  await note.blur();
+  await expect(page.getByRole('button', { name: 'Add a note to v1' })).toBeVisible();
+});
+
 test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {
   await page.goto('/settings');
   await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
@@ -167,15 +190,7 @@ test('the home page leads to the rest of the app', async ({ page }) => {
 });
 
 test('the maybeboard groups cards by the player’s own categories', async ({ page }) => {
-  // Scryfall is stood in for, so this runs offline.
-  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
-    const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
-    const data = identifiers.map(({ name }) => {
-      const id = name.toLowerCase().replace(/\W+/g, '-');
-      return { id, oracle_id: `oracle-${id}`, name, type_line: 'Instant', cmc: 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
-    });
-    await route.fulfill({ json: { data, not_found: [] } });
-  });
+  await fakeScryfall(page);
   await page.goto('/decks');
   await page.getByRole('button', { name: 'New deck' }).click();
   await page.getByLabel('Name').fill('Storm Test');
@@ -210,6 +225,107 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   // A button can't hold another on the web: card buttons and their move handles are siblings.
   await expect(page.locator('button button')).toHaveCount(0);
 });
+
+test('comparing two revisions shows the cards that changed first', async ({ page }) => {
+  test.slow();
+  await fakeScryfall(page);
+  const importList = async (list: string, replace?: boolean) => {
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByLabel('Deck list').fill(list);
+    if (replace) await page.getByLabel('Replace the current list').click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+  };
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deckUrl = page.url();
+  const deck = deckUrl.split('/decks/')[1]!.split(/[?/]/)[0]!;
+  await importList('1 Brainstorm\n1 Dark Ritual\n10 Island');
+  // Two games played with it, so the next change starts a revision.
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('1 Brainstorm\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+
+  await page.goto(`/games?deck=${deck}`);
+  // Four came in (a Lotus Petal and three Swamps) for the two that went out.
+  await expect(page.getByText('2 cards swapped, 2 added')).toBeVisible();
+  await page.getByRole('button', { name: 'Compare to previous' }).click();
+  await expect(page.getByRole('button', { name: 'See cards' })).toBeHidden();
+  // A guess at each swap: a land for a land, and what is left for the spell. The other two Swamps replaced nothing.
+  const swap = (out: string) => page.getByRole('button', { name: `Change what replaced ${out}` }).locator('..');
+  await expect(swap('Island').getByRole('button', { name: 'Count changed: Island, 10 → 9' })).toBeVisible();
+  await expect(swap('Island').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Removed Dark Ritual', exact: true })).toBeVisible();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Lotus Petal', exact: true })).toBeVisible();
+  // How many copies is only said when it's more than one.
+  await expect(page.getByRole('button', { name: 'Added Swamp, x2' })).toBeVisible();
+  // The player knows better, and it's remembered.
+  await page.getByRole('button', { name: 'Change what replaced Dark Ritual' }).click();
+  await page.getByRole('menuitem', { name: 'Swamp' }).click();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Swamp', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Choose what Lotus Petal replaced' })).toBeVisible();
+  // The same swap, seen from the newer revision back to the older one.
+  await page.goto(`/decks/${deck}/revision?n=2&compare=1`);
+  await expect(page.getByRole('button', { name: 'Change what replaced Swamp' }).locator('..').getByRole('button', { name: 'Added Dark Ritual', exact: true })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('button', { name: 'Change what replaced Dark Ritual' }).click();
+  await page.getByRole('menuitem', { name: 'Use the guess' }).click();
+  await expect(swap('Dark Ritual').getByRole('button', { name: 'Added Lotus Petal', exact: true })).toBeVisible();
+  const [cards, record] = await Promise.all(['Cards changed', 'Record'].map((title) => page.getByText(title, { exact: true }).boundingBox()));
+  expect(cards!.y).toBeLessThan(record!.y);
+  await page.getByRole('button', { name: 'Added Lotus Petal', exact: true }).click();
+  await expect(page.getByText('Added in v2')).toBeVisible();
+
+  // The commander is marked, both when another card replaces it and when a card already in the deck does.
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Brainstorm\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=1&compare=2`);
+  await expect(page.getByRole('button', { name: 'Commander changed: Brainstorm, now commander' })).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Opt\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=1&compare=2`);
+  await expect(page.getByRole('button', { name: 'Added Opt, commander' })).toBeVisible();
+
+  // An old revision can be exported like the deck, and brought back as a new one.
+  await page.getByRole('button', { name: 'Stop comparing' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await expect(page.getByText('Export as text')).toBeVisible();
+  await expect(page.getByLabel('Exported deck list')).toHaveValue(/1x Dark Ritual/);
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: 'Revert to v1' }).click();
+  await page.getByRole('button', { name: 'Revert', exact: true }).click();
+  await page.waitForURL(new RegExp(`/decks/${deck}$`));
+  await expect(page.getByText('Dark Ritual').first()).toBeVisible();
+  await page.goto(`/decks/${deck}/revision?n=3&compare=1`);
+  await expect(page.getByText('Both revisions have the same cards.')).toBeVisible();
+  // On the current revision, Revert undoes it.
+  await page.goto(`/decks/${deck}/revision?n=3`);
+  await expect(page.getByRole('button', { name: 'Revert to v2' })).toBeVisible();
+});
+
+/** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */
+async function fakeScryfall(page: Page): Promise<void> {
+  await page.route('https://api.scryfall.com/cards/collection', async (route) => {
+    const { identifiers } = route.request().postDataJSON() as { identifiers: { name: string }[] };
+    const data = identifiers.map(({ name }) => {
+      const id = name.toLowerCase().replace(/\W+/g, '-');
+      const land = ['Island', 'Swamp'].includes(name);
+      return { id, oracle_id: `oracle-${id}`, name, type_line: land ? `Basic Land — ${name}` : 'Instant', cmc: land ? 0 : 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
+    });
+    await route.fulfill({ json: { data, not_found: [] } });
+  });
+}
 
 /** A signed-in session as Supabase returns it, with a token that looks like a real one. */
 function fakeUser(email: string) {

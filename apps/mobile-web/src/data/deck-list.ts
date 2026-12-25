@@ -12,10 +12,11 @@ import {
   getCards,
   getDeck,
   listEntries,
+  listRevisions,
   saveCards,
   updateDeck,
  SqlDatabase } from '@cluestone/db';
-import { type DeckSection, type Finish, type PrintedCard, roleId, statusIdFor } from '@cluestone/domain';
+import { type DeckSection, type DiffCard, type Finish, type PrintedCard, diffRevisions, roleId, statusIdFor } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 
 import { scryfall } from '@/data/scryfall';
@@ -32,10 +33,12 @@ export interface ListEntry extends DeckEntryRow {
 const ids = { newId: randomUUID };
 
 /** A deck with its current revision's cards. Cards missing from the cache are fetched from Scryfall when online. */
-export async function loadDeckList(db: SqlDatabase, deckId: string) {
+export async function loadDeckList(db: SqlDatabase, deckId: string, revisionNumber?: number) {
   const deck = await getDeck(db, deckId);
   if (!deck) return null;
-  const revision = await currentRevision(db, deckId);
+  // A past revision's snapshot when a number is given; otherwise the current one.
+  const revision =
+    revisionNumber === undefined ? await currentRevision(db, deckId) : ((await listRevisions(db, deckId)).find((row) => row.number === revisionNumber) ?? null);
   const rows = revision ? await listEntries(db, revision.id) : [];
   let cards = await getCards(
     db,
@@ -213,4 +216,43 @@ export async function importCards(
       removedRoles: current.removedRoles.filter((id) => !ids.has(id)),
     });
   }
+}
+
+/** What a revision changed from the one before it: how many cards (copies) came in and went out, and whether the commanders differ. */
+export interface RevisionChanges {
+  cardsIn: number;
+  cardsOut: number;
+  commander: boolean;
+}
+
+/**
+ * How many cards each revision swapped in and out from the one before it, by Oracle
+ * card where the card is cached. Cheap enough for a timeline: no Scryfall lookups.
+ */
+export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<Map<string, RevisionChanges>> {
+  const revisions = await listRevisions(db, deckId);
+  const result = new Map<string, RevisionChanges>();
+  let before: DiffCard[] | undefined;
+  let ledBefore = '';
+  for (const revision of revisions) {
+    const entries = (await listEntries(db, revision.id)).filter((entry) => entry.section === 'main');
+    const cards = await getCards(db, entries.map((entry) => entry.printing_id));
+    const list: DiffCard[] = entries.map((entry) => {
+      const card = cards.get(entry.printing_id);
+      return { key: card?.oracleId ?? entry.printing_id, name: card?.name ?? '', quantity: entry.quantity };
+    });
+    const led = [...new Set(list.filter((_, index) => entries[index]!.commander === 1).map((card) => card.key))].sort().join();
+    if (before) {
+      const diff = diffRevisions(before, list);
+      const total = (counts: number[]) => counts.reduce((sum, count) => sum + count, 0);
+      result.set(revision.id, {
+        cardsIn: total([...diff.added.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.to - card.from))]),
+        cardsOut: total([...diff.removed.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.from - card.to))]),
+        commander: led !== ledBefore,
+      });
+    }
+    before = list;
+    ledBefore = led;
+  }
+  return result;
 }

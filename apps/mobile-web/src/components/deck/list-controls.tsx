@@ -16,7 +16,7 @@ export function ListControls<View extends string>({
   views,
   view,
   onView,
-  choosing,
+  choosing = false,
   onChoose,
 }: {
   filtering: boolean;
@@ -24,14 +24,15 @@ export function ListControls<View extends string>({
   views: readonly SwitchOption<View>[];
   view: View;
   onView: (view: View) => void;
-  choosing: boolean;
-  onChoose: () => void;
+  choosing?: boolean;
+  /** Left out where cards can't be selected, like a past revision. */
+  onChoose?: () => void;
 }) {
   return (
     <ViewRow>
       <PillButton label="Filter" Icon={ListFilter} selected={filtering} onPress={onFilter} />
-      <SegmentedSwitch options={views} value={view} onChange={onView} />
-      <PillButton label={choosing ? 'Done selecting' : 'Select'} Icon={SquareDashedMousePointer} selected={choosing} onPress={onChoose} />
+      {views.length > 0 && <SegmentedSwitch options={views} value={view} onChange={onView} />}
+      {onChoose && <PillButton label={choosing ? 'Done selecting' : 'Select'} Icon={SquareDashedMousePointer} selected={choosing} onPress={onChoose} />}
     </ViewRow>
   );
 }

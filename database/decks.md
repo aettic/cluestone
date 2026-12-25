@@ -19,10 +19,11 @@ deck
   overview, primer: TEXT
   created_at, updated_at: TIMESTAMP
 
-deck_revision (immutable once a game has used it)
+deck_revision (its cards are immutable once a game has used it; the note isn't)
   revision_id: REQUIRED UUID
   deck_id: REQUIRED UUID
   number: INTEGER (1, 2, 3 ...)
+  note: TEXT (what the player changed, and why)
   created_at: TIMESTAMP
 
 deck_entry
@@ -51,4 +52,4 @@ opponent_deck
   linked_deck_id: UUID (a real deck on the owner's account, once linked)
 ```
 
-A new revision is created only when the list changes after the current revision has been played in a game. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.
+A new revision is created only when the deck's cards, their counts or its commanders change after the current revision has been played in a game. Another printing or finish, tokens and the maybeboard are changed in place. If nothing changes between games, the revision stays the same; edits made before the next game fold into the current revision.

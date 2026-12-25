@@ -68,6 +68,7 @@ import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs'
 import { CategoryDialog, type DropTarget, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
+import { DeckRevisions } from '@/components/deck/deck-revisions';
 import { DeckGames } from '@/components/games/deck-games';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { useStatusChoices } from '@/components/deck/filter-choices';
@@ -438,6 +439,7 @@ export default function DeckScreen() {
     menu: [
       { label: 'Deck settings', sfSymbol: 'gearshape', onPress: () => setEditing('settings') },
       { label: 'Log game', sfSymbol: 'square.and.pencil', onPress: () => logGame() },
+      { label: 'Analysis', sfSymbol: 'chart.xyaxis.line', onPress: () => router.push(`/games?deck=${id}`) },
       { label: 'Import', sfSymbol: 'square.and.arrow.down', onPress: () => setEditing('import') },
       { label: 'Export', sfSymbol: 'square.and.arrow.up', onPress: () => setEditing('export') },
       { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
@@ -529,7 +531,12 @@ export default function DeckScreen() {
       filter={filter}
       onFilter={setFilter}
       compact={beside}
-      games={<DeckGames deckId={id} compact={beside} onLogGame={logGame} />}
+      games={
+        <>
+          <DeckGames deckId={id} compact={beside} onLogGame={logGame} />
+          <DeckRevisions deckId={id} compact={beside} />
+        </>
+      }
     />
   );
 
@@ -672,7 +679,12 @@ export default function DeckScreen() {
               overview={deck.overview}
               filter={filter}
               onFilter={setFilter}
-              games={<DeckGames deckId={id} onLogGame={logGame} />}
+              games={
+                <>
+                  <DeckGames deckId={id} onLogGame={logGame} />
+                  <DeckRevisions deckId={id} />
+                </>
+              }
             />
             <BottomInset />
           </ScrollView>
@@ -831,6 +843,9 @@ export default function DeckScreen() {
             if (action === 'log') {
               close();
               logGame();
+            } else if (action === 'analysis') {
+              close();
+              router.push(`/games?deck=${id}`);
             } else setEditing(action);
           }}
           onClose={close}

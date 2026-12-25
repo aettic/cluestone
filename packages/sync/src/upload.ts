@@ -41,10 +41,13 @@ interface Failure {
  * Whether a failure is the server refusing this change for good (a rule, a missing parent, bad
  * data) as opposed to a network problem worth retrying. A refused change is dropped so it can't
  * hold up every change behind it; the sync status then says some changes couldn't be saved.
+ *
+ * PGRST204 (the server has no such column) is not a refusal: the app is newer than the server's
+ * tables, so the change waits until the server's migration has run instead of being lost.
  */
 export function isRefusal(error: Failure | null | undefined): boolean {
   const code = error?.code ?? '';
-  return /^(22|23|42)/.test(code) || code.startsWith('PGRST');
+  return /^(22|23|42)/.test(code) || (code.startsWith('PGRST') && code !== 'PGRST204');
 }
 
 /** Sends one change. Throws if it should be retried; returns an error if the server refused it for good. */

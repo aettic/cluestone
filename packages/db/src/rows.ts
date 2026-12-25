@@ -39,6 +39,8 @@ export interface DeckRevisionRow {
   id: string;
   deck_id: string;
   number: number;
+  /** The player's note on this version. */
+  note: string | null;
   created_at: string;
 }
 
