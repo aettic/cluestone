@@ -76,6 +76,14 @@ The cards and quantities that make up a deck at a particular point in time.
 
 An immutable historical version of a deck list and any versioned deck properties. Games should be associated with the revision that was used when the game was played so later edits do not change historical context.
 
+Every revision is shown to the player, so one is only made when it means something:
+
+* a new deck starts with its first revision;
+* the first change to the cards, their counts or the commanders after a game was played with the current revision;
+* the player reverts the deck to an earlier revision.
+
+Another printing or finish, tokens, the maybeboard and deck settings such as its status never make a revision. Undoing all of a new revision's changes removes it again, unless it has been played or has a note.
+
 ### Deck Entry
 
 A card and its quantity within a particular deck revision. A deck entry may also hold deck-specific information such as tags or ownership status if those properties are intended to vary by revision.

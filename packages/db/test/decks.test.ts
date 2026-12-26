@@ -211,6 +211,17 @@ describe('decks', () => {
     expect(now.some((entry) => entry.id === moved.id)).toBe(true);
   });
 
+  it('drops the revision when a card deleted by accident is added back', async () => {
+    const deck = await createDeck(db, profileId, 'Oops', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'island', quantity: 30 }], ids);
+    await playWith(deck.id);
+    const solRing = (await listEntries(db, first.id)).find((entry) => entry.printing_id === 'sol-ring')!;
+    expect((await editDeckList(db, deck.id, [{ kind: 'remove', entryId: solRing.id }], ids)).number).toBe(2);
+    expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids)).id).toBe(first.id);
+    expect(await listRevisions(db, deck.id)).toHaveLength(1);
+    expect((await listEntries(db, first.id)).map((entry) => [entry.printing_id, entry.quantity]).sort()).toEqual([['island', 30], ['sol-ring', 1]]);
+  });
+
   it('removes an unchanged revision only when nothing would be lost', async () => {
     const deck = await createDeck(db, profileId, 'Leftover', ids);
     const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);

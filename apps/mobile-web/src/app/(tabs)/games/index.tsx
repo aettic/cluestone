@@ -145,10 +145,8 @@ export default function GamesScreen() {
     }
     for (const revision of data.revisions) {
       if (deckFilter ? revision.deck_id !== deckFilter : revision.number === 1) continue;
-      // Older versions of the app also started a revision for a new printing or a token; those aren't
-      // worth a mark, except on a deck's current list, whose number shows beside the timeline.
-      const change = data.changes.get(revision.id);
-      if (change && isEmpty(change) && !revision.note && !(deckFilter && revision.number === current)) continue;
+      // Every revision shows, also one from an older version of the app where no card changed: what
+      // may start a revision is decided where it's made (editDeckList), not here.
       result.push({
         kind: 'revision',
         key: revision.id,
@@ -158,11 +156,11 @@ export default function GamesScreen() {
         number: revision.number,
         date: revision.created_at.slice(0, 10),
         note: revision.note,
-        changes: change,
+        changes: data.changes.get(revision.id),
       });
     }
     return result.sort((a, b) => b.time - a.time);
-  }, [data, shown, deckFilter, current]);
+  }, [data, shown, deckFilter]);
 
   const sections = useMemo(() => {
     const from = listFor(viewed);

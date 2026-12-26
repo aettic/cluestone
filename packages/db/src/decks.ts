@@ -332,7 +332,13 @@ function changesNothing(edit: EntryEdit, entries: ReadonlyMap<string, DeckEntryR
 }
 
 /**
- * Changes a deck's card list. If the current revision has been played and the
+ * Changes a deck's card list.
+ *
+ * Every revision shows on the deck's timeline, so only three things may make one: a new deck, a
+ * change to the deck itself after a game was played with it (here), and a revert the player asked
+ * for (revertToRevision). Printings, finishes, tokens, the maybeboard and deck settings never do.
+ *
+ * If the current revision has been played and the
  * edits change the deck itself (see changesDeck), the list is first copied into
  * a new revision, and the edits apply to the copy; entry ids from the old
  * revision are matched to their copies. Other edits apply in place, and edits

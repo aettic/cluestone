@@ -326,6 +326,8 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await note.fill('');
   await note.blur();
   await expect(page.getByRole('button', { name: 'Add a note to v3' })).toBeVisible();
+  await page.goto('/games');
+  await expect(page.getByText(/Moth-Eaten revised to v3 · no card changes/)).toBeVisible();
   await page.goto(`/games?deck=${deck}`);
   await expect(page.getByText('no card changes')).toBeVisible();
   await page.getByRole('button', { name: 'Remove v3' }).click();
