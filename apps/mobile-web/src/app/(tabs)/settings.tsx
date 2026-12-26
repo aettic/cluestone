@@ -172,6 +172,15 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
       <Card>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Privacy policy"
+          onPress={() => Linking.openURL('https://cluestoneapp.com/privacy')}
+          style={styles.linkButton}>
+          <Text style={[styles.link, { color: colors.tint }]}>Privacy policy</Text>
+        </Pressable>
+      </Card>
+      <Card>
         <Body muted>Icons by Lucide, used under the ISC License.</Body>
         <Pressable
           accessibilityRole="link"
