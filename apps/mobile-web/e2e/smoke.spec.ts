@@ -226,6 +226,49 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   await expect(page.locator('button button')).toHaveCount(0);
 });
 
+test('a game opens beside the timeline where there is room, and on its own page where there is not', async ({ page }) => {
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  await page.setViewportSize({ width: 868, height: 760 });
+  await page.goto('/games');
+  const tiles = page.getByRole('button', { name: /2026.*\. / });
+  const timeline = page.getByRole('heading', { name: 'Games', exact: true });
+  await expect(tiles).toHaveCount(2);
+  await expect(page.getByText('By table size')).toBeVisible();
+  await tiles.first().click();
+  await expect(page.getByRole('button', { name: 'Back to stats' })).toBeVisible();
+  await expect(page.getByLabel(/^Result: /)).toBeVisible();
+  await expect(page.getByText('By table size')).toBeHidden();
+  await expect(timeline).toBeVisible();
+
+  // Too narrow for both: the open game gets the page. Wide again: back beside the timeline.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await expect(page).toHaveURL(/\/games\/[\w-]+\?/);
+  await expect(page.getByRole('button', { name: 'Back to Games' })).toBeVisible();
+  await page.setViewportSize({ width: 868, height: 760 });
+  await expect(page.getByRole('button', { name: 'Back to stats' })).toBeVisible();
+  await expect(timeline).toBeVisible();
+
+  // Deleting it brings the stats back, and the timeline follows.
+  await page.getByRole('button', { name: 'Delete game' }).click();
+  await page.getByRole('button', { name: 'Delete game' }).last().click();
+  await expect(page.getByText('By table size')).toBeVisible();
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().click();
+  await page.getByRole('button', { name: 'Back to stats' }).click();
+  await expect(page.getByText('By table size')).toBeVisible();
+
+  // On a phone a game is its own page, with the timeline behind Back.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await tiles.first().click();
+  await page.getByRole('button', { name: 'Back to Games' }).click();
+  await expect(timeline).toBeVisible();
+});
+
 test('comparing two revisions shows the cards that changed first', async ({ page }) => {
   test.slow();
   await fakeScryfall(page);
@@ -312,6 +355,45 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   // On the current revision, Revert undoes it.
   await page.goto(`/decks/${deck}/revision?n=3`);
   await expect(page.getByRole('button', { name: 'Revert to v2' })).toBeVisible();
+
+  // With a note it stays, even when its changes are undone. Without one, the player can remove it.
+  const note = page.getByRole('textbox', { name: 'Note on v3' });
+  await page.getByRole('button', { name: 'Add a note to v3' }).click();
+  await note.fill('Trying the old list.');
+  await note.blur();
+  await expect(page.getByText('Trying the old list.')).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Opt\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=3`);
+  await page.getByRole('button', { name: 'Edit note on v3' }).click();
+  await note.fill('');
+  await note.blur();
+  await expect(page.getByRole('button', { name: 'Add a note to v3' })).toBeVisible();
+  await page.goto('/games');
+  await expect(page.getByText(/Moth-Eaten revised to v3 · no card changes/)).toBeVisible();
+  await page.goto(`/games?deck=${deck}`);
+  await expect(page.getByText('no card changes')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete v3' }).first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Current list (v2)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revision 3' })).toBeHidden();
+  // Trying a list and going back, from the Games page: the history keeps both.
+  await page.getByRole('button', { name: 'v1', exact: true }).click();
+  // Games were played with v1, so it can't be deleted.
+  await expect(page.getByRole('button', { name: 'Revert to v1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete v1' })).toBeHidden();
+  await page.getByRole('button', { name: 'Revert to v1' }).click();
+  await page.getByRole('button', { name: 'Revert', exact: true }).click();
+  await expect(page.getByText('Current list (v3)')).toBeVisible();
+  await expect(page.getByText(/^back to v1 · new commander/)).toBeVisible();
+  await page.getByRole('button', { name: 'Delete v3' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Current list (v2)')).toBeVisible();
+  // Undoing the changes otherwise drops the version by itself.
+  await page.goto(deckUrl);
+  await importList('1 Brainstorm\n1 Dark Ritual\n10 Island', true);
+  await page.goto(`/games?deck=${deck}`);
+  await expect(page.getByText('Current list (v1)')).toBeVisible();
 });
 
 /** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */

@@ -21,6 +21,7 @@ export function GameTile({
   brief,
   resultIcon,
   stacked,
+  selected,
   onPress,
 }: {
   game: GameSummary;
@@ -33,6 +34,8 @@ export function GameTile({
   resultIcon?: boolean;
   /** For narrow columns: a small picture beside the result, then the date and one line per other player across the whole tile. */
   stacked?: boolean;
+  /** Outlined, while the game is open beside the list (only with `stacked`). */
+  selected?: boolean;
   onPress: () => void;
 }) {
   const colors = usePalette();
@@ -54,8 +57,9 @@ export function GameTile({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${details}. ${title}`}
+        accessibilityState={{ selected }}
         onPress={onPress}
-        style={({ pressed }) => [styles.tile, styles.stackedTile, { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge }, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.tile, styles.stackedTile, { backgroundColor: colors.surface, borderColor: selected ? colors.tint : colors.border, borderLeftColor: edge }, pressed && styles.pressed]}>
         <View style={styles.stackedTop}>
           {resultIcon && outcome ? (
             outcome === 'win' ? <Trophy size={22} color={winColor} /> : <Swords size={22} color={lossColor} />

@@ -1,8 +1,7 @@
-import { deckGameRecord, listGames, listRevisions, revertToRevision } from '@cluestone/db';
+import { deckGameRecord, listGames, listRevisions } from '@cluestone/db';
 import { mainCount } from '@cluestone/domain';
-import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ChevronLeft, Download, Undo2 } from 'lucide-react-native';
+import { ArrowLeftRight, ChevronLeft, Download } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -13,8 +12,8 @@ import { type CardFilter, FilterDialog, isFiltering, matchesFilter, noFilter } f
 import { ExportDialog } from '@/components/deck/deck-text-dialogs';
 import { ListControls } from '@/components/deck/list-controls';
 import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
+import { useRevisionActions } from '@/components/deck/revision-actions';
 import { RevisionNote } from '@/components/deck/revision-note';
-import { ConfirmDialog, NoticeDialog } from '@/components/dialog';
 import { Chip } from '@/components/games/chip';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body, Card } from '@/components/screen';
@@ -61,8 +60,7 @@ export default function RevisionScreen() {
   const [filter, setFilter] = useState<CardFilter>(noFilter);
   const [filtering, setFiltering] = useState(false);
   const [picking, setPicking] = useState(false);
-  const [asking, setAsking] = useState<'export' | 'revert'>();
-  const [notice, setNotice] = useState<{ title: string; message: string }>();
+  const [exporting, setExporting] = useState(false);
   const active = isFiltering(filter);
   const shown = active ? entries.filter((_, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
@@ -84,18 +82,7 @@ export default function RevisionScreen() {
   };
   const label = (value: number) => `v${value}${value === data?.current ? ' (current)' : ''}`;
 
-  // What Revert goes back to: this revision, or on the current one the revision before it, which undoes it.
-  const target = data && (number === data.current ? data.revisions[data.revisions.findIndex((revision) => revision.number === number) - 1] : data.revisions.find((revision) => revision.number === number));
-  const revert = async () => {
-    setAsking(undefined);
-    if (!target) return;
-    try {
-      if (await revertToRevision(db, id, target.id, { newId: randomUUID })) router.dismissTo(`/decks/${id}`);
-      else setNotice({ title: 'Nothing to revert', message: `The deck already has the same cards as v${target.number}.` });
-    } catch {
-      setNotice({ title: 'Couldn’t revert', message: 'The deck was left as it was. Try again.' });
-    }
-  };
+  const actions = useRevisionActions({ deckId: id, revisions: data?.revisions ?? noRevisions, number, onDone: () => router.dismissTo(`/decks/${id}`) });
 
   const changes = useCardChanges({
     deckId: id,
@@ -147,8 +134,8 @@ export default function RevisionScreen() {
                 <View style={styles.bannerActions}>
                   <Chip label={picking ? 'Cancel' : 'Compare to…'} icon={ArrowLeftRight} onPress={() => setPicking(!picking)} />
                   {data?.against !== undefined && <Chip label="Stop comparing" onPress={() => go(undefined)} />}
-                  {data?.against === undefined && entries.length > 0 && <Chip label="Export" icon={Download} onPress={() => setAsking('export')} />}
-                  {data?.against === undefined && target && <Chip label={`Revert to v${target.number}`} icon={Undo2} onPress={() => setAsking('revert')} />}
+                  {data?.against === undefined && entries.length > 0 && <Chip label="Export" icon={Download} onPress={() => setExporting(true)} />}
+                  {data?.against === undefined && actions.chips}
                 </View>
                 {picking && (
                   <View style={styles.bannerActions}>
@@ -246,19 +233,8 @@ export default function RevisionScreen() {
         </ScrollView>
         {filtering && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={() => setFiltering(false)} />}
         {changes.overlay}
-        {deck && asking === 'export' && <ExportDialog deckName={`${deck.name} v${number}`} entries={entries} onClose={() => setAsking(undefined)} />}
-        {data && target && asking === 'revert' && (
-          <ConfirmDialog
-            title={`Revert to v${target.number}?`}
-            message={`The deck gets the same cards as v${target.number} again, saved as a new revision, v${data.current + 1}.`}
-            detail={`v${data.current} and its games stay in the deck’s history. Your maybeboard is kept.`}
-            confirmLabel="Revert"
-            destructive={false}
-            onConfirm={revert}
-            onClose={() => setAsking(undefined)}
-          />
-        )}
-        {notice && <NoticeDialog {...notice} onClose={() => setNotice(undefined)} />}
+        {deck && exporting && <ExportDialog deckName={`${deck.name} v${number}`} entries={entries} onClose={() => setExporting(false)} />}
+        {actions.dialogs}
       </PageSafeArea>
     </CardProblems.Provider>
   );

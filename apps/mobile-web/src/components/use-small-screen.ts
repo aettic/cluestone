@@ -12,6 +12,9 @@ export function useSmallScreen() {
   return Math.min(width, height) < 700;
 }
 
+/** How wide a window must be for the Games timeline to be a sidebar with its page beside it: iPhone Duo open, iPad, desktop. */
+export const besideFrom = 600;
+
 /**
  * Whether this is iPhone Duo, folded or open, either way up. There Cluestone uses Apple's
  * side bar: the system's clock, Wi-Fi and battery with the app's own buttons as native bar
