@@ -33,7 +33,7 @@ Part 1 is the audit: what is already done, what blocks a submission, and what ca
 | B8 | **App Store listing is unwritten**: description (with the Fan Content disclaimer), keywords, category, age rating, screenshots, App Privacy answers, review notes. | Required to submit. | Taylor, using the text below |
 | B9 | **Reviewer access.** Reviewers cannot receive an email code, and cannot use your Apple ID. | If review cannot get past a login wall they reject, but Cluestone works without signing in. Explain that in the review notes (guide step 8). | Taylor |
 
-**B1 note (small code change, not done here because it needs the production project's values).** The cleanest fix is in `apps/mobile-web/eas.json`: add an `env` block to the `production` profile with `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY` and `EXPO_PUBLIC_POWERSYNC_URL` (the code already reads these). The values are public, so they can live in the file. Once you have them, send them to me and I'll make the change. The same three variables, set in your web host, point the web app at production.
+**B1 note: done (2026-12-26).** The three production values are in the `production` profile of `apps/mobile-web/eas.json` (they are public values). Set the same three `EXPO_PUBLIC_…` variables in your web host so the web app also points at production.
 
 Also note there are two `eas.json` files. EAS reads the one in `apps/mobile-web/`, which has the `development` profile you use; the one at the repository root looks like an older copy and can be deleted when convenient.
 
