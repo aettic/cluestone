@@ -4,15 +4,16 @@ import {
   createDeck,
   currentRevision,
   deleteDeck,
+  deleteRevision,
   editDeckList,
   ensureSelfProfile,
   getDeck,
   listDecks,
   listEntries,
+  listPlayedRevisions,
   listRevisions,
   listSpotlightCards,
   migrate,
-  removeUnchangedRevision,
   revertToRevision,
   saveCards,
   setRevisionNote,
@@ -222,23 +223,46 @@ describe('decks', () => {
     expect((await listEntries(db, first.id)).map((entry) => [entry.printing_id, entry.quantity]).sort()).toEqual([['island', 30], ['sol-ring', 1]]);
   });
 
-  it('removes an unchanged revision only when nothing would be lost', async () => {
-    const deck = await createDeck(db, profileId, 'Leftover', ids);
-    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);
-    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
-    const leftover = async (number: number, note: string | null) => {
-      await db.runAsync("INSERT INTO deck_revision (id, deck_id, number, note, created_at) VALUES (?, ?, ?, ?, 'x')", [`r${number}`, deck.id, number, note]);
-      await db.runAsync("INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, 'sol-ring', 1, 'foil', 'main', 0)", [ids.newId(), `r${number}`]);
-    };
-    await leftover(2, null);
-    expect(await removeUnchangedRevision(db, deck.id)).toBe(true);
-    expect((await listEntries(db, first.id)).map((entry) => entry.finish)).toEqual(['foil']);
-    await leftover(2, 'Why I kept it');
-    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
-    await setRevisionNote(db, 'r2', '');
+  it('deletes a revision that was not played, going back to the one before it', async () => {
+    const deck = await createDeck(db, profileId, 'Tried It', ids);
+    const shown = async (id: string) => (await listEntries(db, id)).map((entry) => [entry.printing_id, entry.quantity, entry.section]).sort();
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'old-idea', section: 'maybeboard' }], ids);
+    await expect(deleteRevision(db, deck.id, first.id)).rejects.toThrow('needs a revision');
     await playWith(deck.id);
-    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
-    expect(await listRevisions(db, deck.id)).toHaveLength(2);
+    const [solRing] = (await listEntries(db, first.id)).filter((entry) => entry.section === 'main');
+    const second = await editDeckList(
+      db,
+      deck.id,
+      [
+        { kind: 'update', entryId: solRing!.id, changes: { section: 'maybeboard' } },
+        { kind: 'add', printingId: 'mox' },
+        { kind: 'add', printingId: 'new-idea', section: 'maybeboard' },
+      ],
+      ids,
+    );
+    expect([...(await listPlayedRevisions(db, deck.id))]).toEqual([first.id]);
+    await expect(deleteRevision(db, deck.id, first.id)).rejects.toThrow('Games were played');
+
+    await deleteRevision(db, deck.id, second.id);
+    expect((await listRevisions(db, deck.id)).map((revision) => revision.id)).toEqual([first.id]);
+    expect(await shown(first.id)).toEqual([
+      ['new-idea', 1, 'maybeboard'],
+      ['old-idea', 1, 'maybeboard'],
+      ['sol-ring', 1, 'main'],
+    ]);
+    expect(await listEntries(db, second.id)).toEqual([]);
+  });
+
+  it('deletes a revision from the middle without changing the deck or the other numbers', async () => {
+    const deck = await createDeck(db, profileId, 'Middle', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);
+    await playWith(deck.id);
+    const second = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'mox' }], ids);
+    const third = (await revertToRevision(db, deck.id, first.id, ids))!;
+    const before = await listEntries(db, third.id);
+    await deleteRevision(db, deck.id, second.id);
+    expect((await listRevisions(db, deck.id)).map((revision) => revision.number)).toEqual([1, 3]);
+    expect(await listEntries(db, third.id)).toEqual(before);
   });
 
   it('reverts to an older list as a new revision, keeping the history and the maybeboard', async () => {

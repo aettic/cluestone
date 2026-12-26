@@ -1,4 +1,4 @@
-import { type GameSummary, deleteGame, listAllRevisions, listGames, removeUnchangedRevision, updateGame } from '@cluestone/db';
+import { type GameSummary, deleteGame, listAllRevisions, listGames, updateGame } from '@cluestone/db';
 import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -11,6 +11,7 @@ import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { toDeckCard } from '@/components/deck/deck-cards';
 import { noteCardsOf, useCardChanges } from '@/components/deck/card-changes';
 import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
+import { useRevisionActions } from '@/components/deck/revision-actions';
 import { RevisionNote } from '@/components/deck/revision-note';
 import { Chip } from '@/components/games/chip';
 import { GameTile } from '@/components/games/game-tile';
@@ -43,7 +44,7 @@ const revisionColor = '#d9b92e';
 
 type Event =
   | { kind: 'game'; key: string; time: number; game: GameSummary }
-  | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; date: string; note: string | null; changes?: Changes };
+  | { kind: 'revision'; key: string; time: number; deckId: string; deckName: string; number: number; before?: number; date: string; note: string | null; changes?: Changes };
 
 /**
  * Games, as a timeline: every game, newest first, with a line wherever a deck was revised. Pick a deck
@@ -109,7 +110,7 @@ export default function GamesScreen() {
   const played = shown.filter((game) => yourSeat(game) && game.status !== 'abandoned');
   const record = gameRecord(played.map(yourOutcome));
 
-  const numbers = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter).map((revision) => revision.number), [data, deckFilter]);
+  const numbers = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter).map((revision) => revision.number).sort((a, b) => a - b), [data, deckFilter]);
   const current = numbers[numbers.length - 1];
   const viewed = rev ? Number(rev) : current;
   const against = compare ? Number(compare) : undefined;
@@ -126,10 +127,28 @@ export default function GamesScreen() {
   }, [played, data?.art]);
   const identity = useMemo(() => readColorIdentity(deck?.color_identity ?? null), [deck]);
 
+  const deckRevisions = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter).sort((a, b) => a.number - b.number), [data, deckFilter]);
+  const actions = useRevisionActions({
+    deckId: deckFilter,
+    revisions: deckRevisions,
+    number: viewed,
+    onDone: () => {
+      select({});
+      reload();
+    },
+  });
+
   // The timeline: games and revisions by time, newest first. A game falls between the revision it was played with and the next one.
   const events = useMemo<Event[]>(() => {
     if (!data) return [];
     const created = new Map(data.revisions.map((revision) => [`${revision.deck_id}:${revision.number}`, Date.parse(revision.created_at)]));
+    // A deck's revisions in order. Numbers can skip one that was deleted.
+    const order = new Map<string, number[]>();
+    for (const revision of data.revisions) order.set(revision.deck_id, [...(order.get(revision.deck_id) ?? []), revision.number].sort((a, b) => a - b));
+    const beside = (deckId: string, number: number, step: 1 | -1) => {
+      const mine = order.get(deckId) ?? [];
+      return mine[mine.indexOf(number) + step];
+    };
     const result: Event[] = [];
     for (const game of shown) {
       const seat = yourSeat(game);
@@ -137,14 +156,15 @@ export default function GamesScreen() {
       let time = Number.isNaN(base) ? 0 : base;
       if (seat?.deck_id && seat.revision_number !== null) {
         const from = created.get(`${seat.deck_id}:${seat.revision_number}`);
-        const next = created.get(`${seat.deck_id}:${seat.revision_number + 1}`);
+        const next = created.get(`${seat.deck_id}:${beside(seat.deck_id, seat.revision_number, 1)}`);
         if (from !== undefined) time = Math.max(time, from + 1);
         if (next !== undefined) time = Math.min(time, next - 1);
       }
       result.push({ kind: 'game', key: game.id, time, game });
     }
     for (const revision of data.revisions) {
-      if (deckFilter ? revision.deck_id !== deckFilter : revision.number === 1) continue;
+      const before = beside(revision.deck_id, revision.number, -1);
+      if (deckFilter ? revision.deck_id !== deckFilter : before === undefined) continue;
       // Every revision shows, also one from an older version of the app where no card changed: what
       // may start a revision is decided where it's made (editDeckList), not here.
       result.push({
@@ -154,6 +174,7 @@ export default function GamesScreen() {
         deckId: revision.deck_id,
         deckName: revision.deck_name,
         number: revision.number,
+        before,
         date: revision.created_at.slice(0, 10),
         note: revision.note,
         changes: data.changes.get(revision.id),
@@ -243,21 +264,16 @@ export default function GamesScreen() {
                   selected={event.number === viewed && against === undefined}
                   onSelect={() => select({ rev: event.number === current ? undefined : String(event.number) })}
                   onRemove={
-                    event.number === current && event.changes && isEmpty(event.changes) && !event.note && !shown.some((game) => yourSeat(game)?.revision_number === current)
-                      ? () => {
-                          select({});
-                          void finish(removeUnchangedRevision(db, deckFilter).then(() => {}));
-                        }
-                      : undefined
+                    event.changes && isEmpty(event.changes) && actions.canDelete(event.number) ? () => actions.askDelete(event.number) : undefined
                   }
-                  onCompare={event.number > 1 && !(event.changes && isEmpty(event.changes)) ? () => select({ rev: String(event.number - 1), compare: String(event.number) }) : undefined}
+                  onCompare={event.before !== undefined && !(event.changes && isEmpty(event.changes)) ? () => select({ rev: String(event.before), compare: String(event.number) }) : undefined}
                 />
               </>
             ) : (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => {
-                  router.setParams({ deck: event.deckId, rev: String(event.number - 1), compare: String(event.number) });
+                  router.setParams({ deck: event.deckId, rev: String(event.before), compare: String(event.number) });
                 }}
                 style={styles.marker}>
                 <GitCommitVertical size={15} color={revisionColor} />
@@ -303,7 +319,6 @@ export default function GamesScreen() {
     .filter((revision) => revision.deck_id === deckFilter && (revision.number === viewed || revision.number === against))
     .sort((a, b) => b.number - a.number);
   const comparing = against !== undefined && !!listFor(viewed) && !!listFor(against);
-  const deckRevisions = useMemo(() => (data?.revisions ?? []).filter((revision) => revision.deck_id === deckFilter), [data, deckFilter]);
   const cardChanges = useCardChanges({
     deckId: deckFilter,
     from: listFor(viewed)?.entries ?? noEntries,
@@ -360,6 +375,7 @@ export default function GamesScreen() {
           {against !== undefined && <Chip label="Stop comparing" onPress={() => select({ rev: rev ? String(against) : undefined })} />}
           {viewed !== undefined && against === undefined && <Chip label="See cards" onPress={() => router.push(`/decks/${deckFilter}/revision?n=${viewed}`)} />}
           <Chip label="Open deck" onPress={() => router.push(`/decks/${deckFilter}`)} />
+          {against === undefined && actions.chips}
         </View>
         {against !== undefined && gameChangers(viewed) !== gameChangers(against) && (
           <Text style={{ color: gameChangers(against) > gameChangers(viewed) ? winColor : lossColor, fontWeight: '600' }}>
@@ -411,6 +427,7 @@ export default function GamesScreen() {
         )}
       </View>
       {cardChanges.overlay}
+      {actions.dialogs}
       {swiped?.action === 'result' && (
         <ResultDialog
           names={Array.from({ length: swiped.game.seat_count ?? 4 }, (_, seat) => swiped.game.seats.find((entry) => entry.seat === seat)?.player_name ?? `Seat ${seat + 1}`)}
@@ -483,6 +500,7 @@ function isEmpty({ cardsIn, cardsOut, commander }: Changes) {
  * what comes out: "3 cards swapped". Only a list that grew or shrank says "added" or "removed".
  */
 function describeChanges(changes: Changes) {
+  const back = changes.backTo === undefined ? '' : `back to v${changes.backTo}`;
   if (isEmpty(changes)) return 'no card changes';
   const swapped = Math.min(changes.cardsIn, changes.cardsOut);
   const added = changes.cardsIn - swapped;
@@ -494,7 +512,7 @@ function describeChanges(changes: Changes) {
   ].filter((part) => part.count > 0);
   // "cards" once: "2 cards swapped, 1 added".
   const cards = parts.map(({ count, what }, index) => (index === 0 ? `${count} ${count === 1 ? 'card' : 'cards'} ${what}` : `${count} ${what}`)).join(', ');
-  return [changes.commander ? 'new commander' : '', cards].filter(Boolean).join(' · ');
+  return [back, changes.commander ? 'new commander' : '', cards].filter(Boolean).join(' · ');
 }
 
 function RevisionEvent({
@@ -508,7 +526,7 @@ function RevisionEvent({
   selected: boolean;
   onSelect: () => void;
   onCompare?: () => void;
-  /** For a current revision without changes: goes back to the one before it. */
+  /** Deletes it, offered here when no card changed in it. */
   onRemove?: () => void;
 }) {
   const colors = usePalette();
@@ -530,12 +548,12 @@ function RevisionEvent({
       )}
       {onRemove && (
         <View style={styles.chips}>
-          <Chip label={`Remove v${event.number}`} icon={Trash2} onPress={onRemove} />
+          <Chip label={`Delete v${event.number}`} icon={Trash2} onPress={onRemove} />
         </View>
       )}
       {onCompare && (
         <View style={styles.chips}>
-          <Chip label={`Compare with v${event.number - 1}`} icon={ArrowLeftRight} onPress={onCompare} />
+          <Chip label={`Compare with v${event.before}`} icon={ArrowLeftRight} onPress={onCompare} />
         </View>
       )}
     </View>

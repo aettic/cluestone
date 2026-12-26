@@ -298,10 +298,20 @@ async function changesDeck(db: SqlDatabase, edits: readonly EntryEdit[], entries
 }
 
 /**
+ * Takes the current revision away and gives its rows to the one before it, for when both are the
+ * same deck: new printings, tokens and the maybeboard are kept, as are the rows' ids.
+ */
+async function giveToRevisionBefore(tx: SqlDatabase, latestId: string, beforeId: string): Promise<void> {
+  // In this order, so that each change can also be sent to the account on its own.
+  await tx.runAsync('DELETE FROM deck_entry WHERE revision_id = ?', [beforeId]);
+  await tx.runAsync('UPDATE deck_entry SET revision_id = ? WHERE revision_id = ?', [beforeId, latestId]);
+  await tx.runAsync('DELETE FROM deck_revision WHERE id = ?', [latestId]);
+}
+
+/**
  * Drops the current revision when it's the same deck as the one before it, as when a change was
- * undone again. The revision before takes over its rows, so new printings, tokens and the
- * maybeboard are kept, as are the rows' ids. A revision that was played or has a note stays.
- * Returns the revision before, or null when there was nothing to drop.
+ * undone again. A revision that was played or has a note stays. Returns the revision before, or
+ * null when there was nothing to drop.
  */
 async function foldUnchangedRevision(tx: SqlDatabase, deckId: string): Promise<DeckRevisionRow | null> {
   const [latest, before] = await tx.getAllAsync<DeckRevisionRow>('SELECT * FROM deck_revision WHERE deck_id = ? ORDER BY number DESC LIMIT 2', [deckId]);
@@ -309,16 +319,54 @@ async function foldUnchangedRevision(tx: SqlDatabase, deckId: string): Promise<D
   const now = await listEntries(tx, latest.id);
   // Two empty lists say nothing, such as while a deck is still downloading.
   if (!now.some((entry) => entry.section === 'main') || !(await sameDeck(tx, await listEntries(tx, before.id), now))) return null;
-  // In this order, so that each change can also be sent to the account on its own.
-  for (const entry of await listEntries(tx, before.id)) await tx.runAsync('DELETE FROM deck_entry WHERE id = ?', [entry.id]);
-  for (const entry of now) await tx.runAsync('UPDATE deck_entry SET revision_id = ? WHERE id = ?', [before.id, entry.id]);
-  await tx.runAsync('DELETE FROM deck_revision WHERE id = ?', [latest.id]);
+  await giveToRevisionBefore(tx, latest.id, before.id);
   return before;
 }
 
-/** Removes a deck's current revision if no card changed in it (see foldUnchangedRevision). Returns whether it did. */
-export async function removeUnchangedRevision(db: SqlDatabase, deckId: string): Promise<boolean> {
-  return db.transaction(async (tx) => (await foldUnchangedRevision(tx, deckId)) !== null);
+/** The maybeboard rows of a list that are still ideas next to these cards: not the ones that are in the deck. */
+async function maybeboardBeside(db: SqlDatabase, deck: readonly DeckEntryRow[], list: readonly DeckEntryRow[]): Promise<DeckEntryRow[]> {
+  const cards = await getCards(db, [...deck, ...list].map((entry) => entry.printing_id));
+  const cardOf = (entry: DeckEntryRow) => cards.get(entry.printing_id)?.oracleId ?? entry.printing_id;
+  const inDeck = new Set(deck.filter((entry) => entry.section === 'main').map(cardOf));
+  return list.filter((entry) => entry.section === 'maybeboard' && !inDeck.has(cardOf(entry)));
+}
+
+/** The ids of a deck's revisions that a game was played with (live games too), which can't be deleted. */
+export async function listPlayedRevisions(db: SqlDatabase, deckId: string): Promise<Set<string>> {
+  const rows = await db.getAllAsync<{ id: string }>(
+    'SELECT DISTINCT revision.id FROM deck_revision revision JOIN game_seat seat ON seat.deck_revision_id = revision.id WHERE revision.deck_id = ?',
+    [deckId],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+/**
+ * Deletes one revision with its card list and note. Deleting the current one puts the deck back on
+ * the revision before it, with the maybeboard as it is now. A revision that a game was played with
+ * can't be deleted, because the game would no longer know its deck, and neither can a deck's only one.
+ * The others keep their numbers.
+ */
+export async function deleteRevision(db: SqlDatabase, deckId: string, revisionId: string, ids: Pick<Ids, 'now'> = {}): Promise<void> {
+  await db.transaction(async (tx) => {
+    const revisions = await listRevisions(tx, deckId);
+    const index = revisions.findIndex((revision) => revision.id === revisionId);
+    if (index < 0) throw new Error('This deck doesn’t have that revision.');
+    if (revisions.length === 1) throw new Error('A deck needs a revision.');
+    if (await isRevisionPlayed(tx, revisionId)) throw new Error('Games were played with this revision.');
+    const before = index === revisions.length - 1 ? revisions[index - 1] : undefined;
+    if (before) {
+      const now = await listEntries(tx, revisionId);
+      const old = await listEntries(tx, before.id);
+      if (await sameDeck(tx, old, now)) await giveToRevisionBefore(tx, revisionId, before.id);
+      else {
+        await tx.runAsync("DELETE FROM deck_entry WHERE revision_id = ? AND section = 'maybeboard'", [before.id]);
+        for (const entry of await maybeboardBeside(tx, old, now)) await tx.runAsync('UPDATE deck_entry SET revision_id = ? WHERE id = ?', [before.id, entry.id]);
+      }
+    }
+    await tx.runAsync('DELETE FROM deck_entry WHERE revision_id = ?', [revisionId]);
+    await tx.runAsync('DELETE FROM deck_revision WHERE id = ?', [revisionId]);
+    await tx.runAsync('UPDATE deck SET updated_at = ? WHERE id = ?', [timestamp({ newId: () => '', now: ids.now }), deckId]);
+  });
 }
 
 /** Whether an edit would leave the list as it is, like saving a card without changing anything. */
@@ -445,10 +493,7 @@ export async function revertToRevision(db: SqlDatabase, deckId: string, revision
       })),
     ];
     if (!(await changesDeck(tx, edits, now))) return null;
-    const cards = await getCards(tx, [...now, ...restored].map((entry) => entry.printing_id));
-    const cardOf = (entry: DeckEntryRow) => cards.get(entry.printing_id)?.oracleId ?? entry.printing_id;
-    const inDeck = new Set(restored.filter((entry) => entry.section === 'main').map(cardOf));
-    const maybeboard = now.filter((entry) => entry.section === 'maybeboard' && !inDeck.has(cardOf(entry)));
+    const maybeboard = await maybeboardBeside(tx, restored, now);
     const next: DeckRevisionRow = { id: ids.newId(), deck_id: deckId, number: latest.number + 1, note: null, created_at: at };
     await tx.runAsync('INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES (?, ?, ?, ?)', [next.id, next.deck_id, next.number, next.created_at]);
     for (const entry of [...restored, ...maybeboard])

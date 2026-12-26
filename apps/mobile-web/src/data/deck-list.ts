@@ -8,11 +8,13 @@ import {
   saveAnnotation,
   type EntryEdit,
   currentRevision,
+  deleteRevision,
   editDeckList,
   getCards,
   getDeck,
   listEntries,
   listRevisions,
+  revertToRevision,
   saveCards,
   updateDeck,
  SqlDatabase } from '@cluestone/db';
@@ -99,6 +101,19 @@ export function moveToCategory(db: SqlDatabase, deckId: string, entries: readonl
 
 export async function changeDeckList(db: SqlDatabase, deckId: string, edits: EntryEdit[]) {
   await editDeckList(db, deckId, edits, ids);
+  await refreshColorIdentity(db, deckId);
+}
+
+/** Brings a revision's cards back as a new revision. Returns whether the deck changed (it may have these cards already). */
+export async function revertDeck(db: SqlDatabase, deckId: string, revisionId: string): Promise<boolean> {
+  const revision = await revertToRevision(db, deckId, revisionId, ids);
+  if (revision) await refreshColorIdentity(db, deckId);
+  return !!revision;
+}
+
+/** Deletes a revision no game was played with; deleting the current one goes back to the one before it. */
+export async function deleteDeckRevision(db: SqlDatabase, deckId: string, revisionId: string): Promise<void> {
+  await deleteRevision(db, deckId, revisionId);
   await refreshColorIdentity(db, deckId);
 }
 
@@ -223,6 +238,8 @@ export interface RevisionChanges {
   cardsIn: number;
   cardsOut: number;
   commander: boolean;
+  /** The earlier revision (not the one right before) whose cards came back, as after a revert. */
+  backTo?: number;
 }
 
 /**
@@ -234,6 +251,9 @@ export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<
   const result = new Map<string, RevisionChanges>();
   let before: DiffCard[] | undefined;
   let ledBefore = '';
+  // The newest revision with each list, and the list of the one before.
+  const seen = new Map<string, number>();
+  let listBefore = '';
   for (const revision of revisions) {
     const entries = (await listEntries(db, revision.id)).filter((entry) => entry.section === 'main');
     const cards = await getCards(db, entries.map((entry) => entry.printing_id));
@@ -242,6 +262,9 @@ export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<
       return { key: card?.oracleId ?? entry.printing_id, name: card?.name ?? '', quantity: entry.quantity };
     });
     const led = [...new Set(list.filter((_, index) => entries[index]!.commander === 1).map((card) => card.key))].sort().join();
+    const counts = new Map<string, number>();
+    for (const card of list) counts.set(card.key, (counts.get(card.key) ?? 0) + card.quantity);
+    const whole = list.length > 0 ? `${[...counts].map(([key, count]) => `${count} ${key}`).sort().join()} | ${led}` : '';
     if (before) {
       const diff = diffRevisions(before, list);
       const total = (counts: number[]) => counts.reduce((sum, count) => sum + count, 0);
@@ -249,10 +272,13 @@ export async function revisionChanges(db: SqlDatabase, deckId: string): Promise<
         cardsIn: total([...diff.added.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.to - card.from))]),
         cardsOut: total([...diff.removed.map((card) => card.quantity), ...diff.changed.map((card) => Math.max(0, card.from - card.to))]),
         commander: led !== ledBefore,
+        backTo: whole && whole !== listBefore ? seen.get(whole) : undefined,
       });
     }
     before = list;
     ledBefore = led;
+    listBefore = whole;
+    if (whole) seen.set(whole, revision.number);
   }
   return result;
 }

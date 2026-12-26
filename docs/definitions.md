@@ -84,6 +84,8 @@ Every revision is shown to the player, so one is only made when it means somethi
 
 Another printing or finish, tokens, the maybeboard and deck settings such as its status never make a revision. Undoing all of a new revision's changes removes it again, unless it has been played or has a note.
 
+The player has two ways back. Reverting brings an earlier list back as a new revision and keeps everything in between, with its notes. Deleting removes a revision for good, and is only possible when no game was played with it. The other revisions keep their numbers.
+
 ### Deck Entry
 
 A card and its quantity within a particular deck revision. A deck entry may also hold deck-specific information such as tags or ownership status if those properties are intended to vary by revision.

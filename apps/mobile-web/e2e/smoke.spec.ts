@@ -330,9 +330,22 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   await expect(page.getByText(/Moth-Eaten revised to v3 · no card changes/)).toBeVisible();
   await page.goto(`/games?deck=${deck}`);
   await expect(page.getByText('no card changes')).toBeVisible();
-  await page.getByRole('button', { name: 'Remove v3' }).click();
+  await page.getByRole('button', { name: 'Delete v3' }).first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByText('Current list (v2)')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Revision 3' })).toBeHidden();
+  // Trying a list and going back, from the Games page: the history keeps both.
+  await page.getByRole('button', { name: 'v1', exact: true }).click();
+  // Games were played with v1, so it can't be deleted.
+  await expect(page.getByRole('button', { name: 'Revert to v1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete v1' })).toBeHidden();
+  await page.getByRole('button', { name: 'Revert to v1' }).click();
+  await page.getByRole('button', { name: 'Revert', exact: true }).click();
+  await expect(page.getByText('Current list (v3)')).toBeVisible();
+  await expect(page.getByText(/^back to v1 · new commander/)).toBeVisible();
+  await page.getByRole('button', { name: 'Delete v3' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByText('Current list (v2)')).toBeVisible();
   // Undoing the changes otherwise drops the version by itself.
   await page.goto(deckUrl);
   await importList('1 Brainstorm\n1 Dark Ritual\n10 Island', true);
