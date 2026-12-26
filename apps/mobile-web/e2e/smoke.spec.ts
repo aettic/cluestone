@@ -226,6 +226,49 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
   await expect(page.locator('button button')).toHaveCount(0);
 });
 
+test('a game opens beside the timeline where there is room, and on its own page where there is not', async ({ page }) => {
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  await page.setViewportSize({ width: 868, height: 760 });
+  await page.goto('/games');
+  const tiles = page.getByRole('button', { name: /2026.*\. / });
+  const timeline = page.getByRole('heading', { name: 'Games', exact: true });
+  await expect(tiles).toHaveCount(2);
+  await expect(page.getByText('By table size')).toBeVisible();
+  await tiles.first().click();
+  await expect(page.getByRole('button', { name: 'Back to stats' })).toBeVisible();
+  await expect(page.getByLabel(/^Result: /)).toBeVisible();
+  await expect(page.getByText('By table size')).toBeHidden();
+  await expect(timeline).toBeVisible();
+
+  // Too narrow for both: the open game gets the page. Wide again: back beside the timeline.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await expect(page).toHaveURL(/\/games\/[\w-]+\?/);
+  await expect(page.getByRole('button', { name: 'Back to Games' })).toBeVisible();
+  await page.setViewportSize({ width: 868, height: 760 });
+  await expect(page.getByRole('button', { name: 'Back to stats' })).toBeVisible();
+  await expect(timeline).toBeVisible();
+
+  // Deleting it brings the stats back, and the timeline follows.
+  await page.getByRole('button', { name: 'Delete game' }).click();
+  await page.getByRole('button', { name: 'Delete game' }).last().click();
+  await expect(page.getByText('By table size')).toBeVisible();
+  await expect(tiles).toHaveCount(1);
+  await tiles.first().click();
+  await page.getByRole('button', { name: 'Back to stats' }).click();
+  await expect(page.getByText('By table size')).toBeVisible();
+
+  // On a phone a game is its own page, with the timeline behind Back.
+  await page.setViewportSize({ width: 420, height: 800 });
+  await tiles.first().click();
+  await page.getByRole('button', { name: 'Back to Games' }).click();
+  await expect(timeline).toBeVisible();
+});
+
 test('comparing two revisions shows the cards that changed first', async ({ page }) => {
   test.slow();
   await fakeScryfall(page);

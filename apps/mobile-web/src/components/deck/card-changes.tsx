@@ -47,6 +47,7 @@ export function useCardChanges({
   fromNumber,
   toNumber,
   games,
+  onOpenGame,
   onChanged,
 }: {
   deckId: string;
@@ -60,6 +61,8 @@ export function useCardChanges({
   toNumber?: number;
   /** Games whose notes may name a changed card. */
   games: readonly GameSummary[];
+  /** Opens a game whose note names a card; its own page unless given. */
+  onOpenGame?: (gameId: string) => void;
   /** After a card's statuses, roles or note change. */
   onChanged: () => void;
 }) {
@@ -219,7 +222,7 @@ export function useCardChanges({
   };
 
   const row = (card: ChangedCard, count: number) => (
-    <CardRow row={card} count={card.counts ?? copies(count)} mentions={mentions.get(card.key) ?? []} onOpen={setOpenId} onHover={setHovered} />
+    <CardRow row={card} count={card.counts ?? copies(count)} mentions={mentions.get(card.key) ?? []} onOpenGame={onOpenGame} onOpen={setOpenId} onHover={setHovered} />
   );
   const group = (title: string, cards: Map<string, number>, canPair: boolean) =>
     cards.size > 0 && (
@@ -375,6 +378,7 @@ function CardRow({
   row,
   count,
   mentions,
+  onOpenGame,
   onOpen,
   onHover,
 }: {
@@ -382,6 +386,7 @@ function CardRow({
   /** Said beside the name: the copies, or the change in them. */
   count?: string;
   mentions: GameMention[];
+  onOpenGame?: (gameId: string) => void;
   onOpen: (entryId: string) => void;
   onHover: (hovered: Hovered | undefined) => void;
 }) {
@@ -441,7 +446,7 @@ function CardRow({
               <Pressable
                 key={`${mention.gameId}`}
                 accessibilityRole="button"
-                onPress={() => router.push(`/games/${mention.gameId}`)}
+                onPress={() => (onOpenGame ? onOpenGame(mention.gameId) : router.push(`/games/${mention.gameId}`))}
                 style={[styles.mentionNote, { borderColor: colors.border }]}>
                 <Text style={[styles.mentionText, { color: colors.textMuted }]}>
                   {formatPlayedDate(mention.date)} · v{mention.revision ?? '?'}
