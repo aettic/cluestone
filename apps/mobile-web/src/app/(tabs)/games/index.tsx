@@ -1,8 +1,8 @@
-import { type GameSummary, deleteGame, listAllRevisions, listGames, updateGame } from '@cluestone/db';
+import { type GameSummary, deleteGame, listAllRevisions, listGames, removeUnchangedRevision, updateGame } from '@cluestone/db';
 import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trophy } from 'lucide-react-native';
+import { ArrowLeftRight, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trash2, Trophy } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -145,9 +145,10 @@ export default function GamesScreen() {
     }
     for (const revision of data.revisions) {
       if (deckFilter ? revision.deck_id !== deckFilter : revision.number === 1) continue;
-      // Older versions of the app also started a revision for a new printing or a token; those aren't worth a mark.
+      // Older versions of the app also started a revision for a new printing or a token; those aren't
+      // worth a mark, except on a deck's current list, whose number shows beside the timeline.
       const change = data.changes.get(revision.id);
-      if (change && isEmpty(change) && !revision.note) continue;
+      if (change && isEmpty(change) && !revision.note && !(deckFilter && revision.number === current)) continue;
       result.push({
         kind: 'revision',
         key: revision.id,
@@ -161,7 +162,7 @@ export default function GamesScreen() {
       });
     }
     return result.sort((a, b) => b.time - a.time);
-  }, [data, shown, deckFilter]);
+  }, [data, shown, deckFilter, current]);
 
   const sections = useMemo(() => {
     const from = listFor(viewed);
@@ -243,7 +244,15 @@ export default function GamesScreen() {
                   event={event}
                   selected={event.number === viewed && against === undefined}
                   onSelect={() => select({ rev: event.number === current ? undefined : String(event.number) })}
-                  onCompare={event.number > 1 ? () => select({ rev: String(event.number - 1), compare: String(event.number) }) : undefined}
+                  onRemove={
+                    event.number === current && event.changes && isEmpty(event.changes) && !event.note && !shown.some((game) => yourSeat(game)?.revision_number === current)
+                      ? () => {
+                          select({});
+                          void finish(removeUnchangedRevision(db, deckFilter).then(() => {}));
+                        }
+                      : undefined
+                  }
+                  onCompare={event.number > 1 && !(event.changes && isEmpty(event.changes)) ? () => select({ rev: String(event.number - 1), compare: String(event.number) }) : undefined}
                 />
               </>
             ) : (
@@ -495,11 +504,14 @@ function RevisionEvent({
   selected,
   onSelect,
   onCompare,
+  onRemove,
 }: {
   event: Extract<Event, { kind: 'revision' }>;
   selected: boolean;
   onSelect: () => void;
   onCompare?: () => void;
+  /** For a current revision without changes: goes back to the one before it. */
+  onRemove?: () => void;
 }) {
   const colors = usePalette();
   const changes = event.changes;
@@ -516,6 +528,11 @@ function RevisionEvent({
           <Text numberOfLines={6} style={[styles.noteText, { color: colors.text }]}>
             {event.note}
           </Text>
+        </View>
+      )}
+      {onRemove && (
+        <View style={styles.chips}>
+          <Chip label={`Remove v${event.number}`} icon={Trash2} onPress={onRemove} />
         </View>
       )}
       {onCompare && (

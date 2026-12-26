@@ -312,6 +312,30 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   // On the current revision, Revert undoes it.
   await page.goto(`/decks/${deck}/revision?n=3`);
   await expect(page.getByRole('button', { name: 'Revert to v2' })).toBeVisible();
+
+  // With a note it stays, even when its changes are undone. Without one, the player can remove it.
+  const note = page.getByRole('textbox', { name: 'Note on v3' });
+  await page.getByRole('button', { name: 'Add a note to v3' }).click();
+  await note.fill('Trying the old list.');
+  await note.blur();
+  await expect(page.getByText('Trying the old list.')).toBeVisible();
+  await page.goto(deckUrl);
+  await importList('Commander\n1 Opt\n\nDeck\n1 Lotus Petal\n9 Island\n3 Swamp', true);
+  await page.goto(`/decks/${deck}/revision?n=3`);
+  await page.getByRole('button', { name: 'Edit note on v3' }).click();
+  await note.fill('');
+  await note.blur();
+  await expect(page.getByRole('button', { name: 'Add a note to v3' })).toBeVisible();
+  await page.goto(`/games?deck=${deck}`);
+  await expect(page.getByText('no card changes')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove v3' }).click();
+  await expect(page.getByText('Current list (v2)')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Revision 3' })).toBeHidden();
+  // Undoing the changes otherwise drops the version by itself.
+  await page.goto(deckUrl);
+  await importList('1 Brainstorm\n1 Dark Ritual\n10 Island', true);
+  await page.goto(`/games?deck=${deck}`);
+  await expect(page.getByText('Current list (v1)')).toBeVisible();
 });
 
 /** Scryfall is stood in for, so tests with cards run offline: a basic land is a land, and any other name an instant. */

@@ -12,6 +12,7 @@ import {
   listRevisions,
   listSpotlightCards,
   migrate,
+  removeUnchangedRevision,
   revertToRevision,
   saveCards,
   setRevisionNote,
@@ -185,6 +186,48 @@ describe('decks', () => {
 
     // Later edits before the next game stay in revision 2.
     expect((await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'command-tower' }], ids)).number).toBe(2);
+  });
+
+  it('drops a revision again when its changes are undone, keeping what changed beside the deck', async () => {
+    const deck = await createDeck(db, profileId, 'Second Thoughts', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }, { kind: 'add', printingId: 'island', quantity: 30 }], ids);
+    await playWith(deck.id);
+    const solRing = (await listEntries(db, first.id)).find((entry) => entry.printing_id === 'sol-ring')!;
+    const second = await editDeckList(db, deck.id, [{ kind: 'update', entryId: solRing.id, changes: { section: 'maybeboard' } }], ids);
+    expect(second.number).toBe(2);
+    await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'mox', section: 'maybeboard' }], ids);
+    const moved = (await listEntries(db, second.id)).find((entry) => entry.printing_id === 'sol-ring')!;
+
+    const back = await editDeckList(db, deck.id, [{ kind: 'update', entryId: moved.id, changes: { section: 'main' } }], ids);
+    expect(back.id).toBe(first.id);
+    expect((await listRevisions(db, deck.id)).map((revision) => revision.number)).toEqual([1]);
+    const now = await listEntries(db, first.id);
+    expect(now.map((entry) => [entry.printing_id, entry.quantity, entry.section]).sort()).toEqual([
+      ['island', 30, 'main'],
+      ['mox', 1, 'maybeboard'],
+      ['sol-ring', 1, 'main'],
+    ]);
+    // The row on screen is still the same row.
+    expect(now.some((entry) => entry.id === moved.id)).toBe(true);
+  });
+
+  it('removes an unchanged revision only when nothing would be lost', async () => {
+    const deck = await createDeck(db, profileId, 'Leftover', ids);
+    const first = await editDeckList(db, deck.id, [{ kind: 'add', printingId: 'sol-ring' }], ids);
+    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
+    const leftover = async (number: number, note: string | null) => {
+      await db.runAsync("INSERT INTO deck_revision (id, deck_id, number, note, created_at) VALUES (?, ?, ?, ?, 'x')", [`r${number}`, deck.id, number, note]);
+      await db.runAsync("INSERT INTO deck_entry (id, revision_id, printing_id, quantity, finish, section, commander) VALUES (?, ?, 'sol-ring', 1, 'foil', 'main', 0)", [ids.newId(), `r${number}`]);
+    };
+    await leftover(2, null);
+    expect(await removeUnchangedRevision(db, deck.id)).toBe(true);
+    expect((await listEntries(db, first.id)).map((entry) => entry.finish)).toEqual(['foil']);
+    await leftover(2, 'Why I kept it');
+    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
+    await setRevisionNote(db, 'r2', '');
+    await playWith(deck.id);
+    expect(await removeUnchangedRevision(db, deck.id)).toBe(false);
+    expect(await listRevisions(db, deck.id)).toHaveLength(2);
   });
 
   it('reverts to an older list as a new revision, keeping the history and the maybeboard', async () => {
