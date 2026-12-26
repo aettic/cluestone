@@ -112,7 +112,7 @@ In the PowerSync dashboard, open your `Cluestone` project and select the **Produ
 
 In production Supabase, do everything from [getting-started.md steps 5, 8 (Supabase part) and 9](getting-started.md#5-make-the-sign-in-emails-show-a-code):
 
-* Email templates showing the code (Confirm sign up and Magic link).
+* Email templates showing the code (Confirm sign up and Magic link). **Do step 4 first**, since templates need custom SMTP turned on.
 * Authentication › Providers: Apple (client IDs `com.aettic.cluestone.web,com.aettic.cluestone`; the secret from Apple's key, regenerated in Firefox if Safari fails), Google (same client IDs and secret as dev), and **Allow manual linking**.
 * URL Configuration: Site URL `https://cluestoneapp.com`; redirect URLs `https://cluestoneapp.com/**` and `cluestone://**`.
 * In the Apple developer site, edit the Services ID `com.aettic.cluestone.web` and add the **production** Supabase address as a domain and its `/auth/v1/callback` as a return URL (keep the dev ones). In Google Cloud, add the production callback to the web client's redirect URIs.
@@ -121,14 +121,24 @@ In production Supabase, do everything from [getting-started.md steps 5, 8 (Supab
   npx supabase functions deploy delete-account --no-verify-jwt
   ```
 
-### Step 4. Email sending from cluestoneapp.com (Resend)
+### Step 4. Email sending from cluestoneapp.com (Resend), then the code email
+
+Do this **before** the email templates in step 3: Supabase only lets you edit the templates after custom SMTP is on.
 
 1. Create a free Resend account, **Domains › Add domain** `cluestoneapp.com`. Resend lists a few DNS records; add them where you registered the domain and click **Verify** (can take up to an hour).
-2. In Resend, create an API key (sending access).
-3. In production Supabase, **Authentication › SMTP Settings**: enable custom SMTP with host `smtp.resend.com`, port `465`, username `resend`, password = the API key, sender `noreply@cluestoneapp.com`, sender name `Cluestone`.
-4. Do the same in the dev project if you want to test from other addresses.
-5. In Apple's **Sign in with Apple for Email Communication**, add `cluestoneapp.com` so private-relay people get their codes.
-6. *Check:* sign in with an email that is not yours (a friend's, or a second address) and make sure the code arrives, not in spam.
+2. In Resend, **API Keys › Create API Key** with *Sending access* for that domain. Copy it right away; Resend shows it once.
+3. In the Supabase project, open **Authentication › Notifications › Email** (older dashboards: **Authentication › Emails › SMTP Settings**) and turn on **Enable custom SMTP**:
+   * **Sender email:** `noreply@cluestoneapp.com` (any address on the verified domain)
+   * **Sender name:** `Cluestone`
+   * **Host:** `smtp.resend.com`
+   * **Port:** `465`
+   * **Username:** `resend`
+   * **Password:** the Resend API key
+   Click **Save**. Supabase may then raise its sending limit; the default under custom SMTP is low (about 30 emails an hour), and you can raise it under **Authentication › Rate Limits**.
+4. Now the templates tab is editable. Open **Confirm sign up**, set the Subject to `Your Cluestone code`, and replace the body with the contents of [`supabase/templates/code-email.html`](../supabase/templates/code-email.html). Do the same for **Magic link**. The only essential part is `{{ .Token }}` in the body, which is the code; if it is missing, people get a link instead and the app has no box for it. Also check **Authentication › Sign In / Providers › Email** has *Confirm email* on and the code length shows as 6 (or 8; the app accepts either).
+5. Repeat steps 3 and 4 in the dev project too if you want to test with other addresses.
+6. In Apple's **Sign in with Apple for Email Communication**, add `cluestoneapp.com` so people using Hide My Email get their codes.
+7. *Check:* sign in with an email that is not yours and make sure the code arrives in the inbox, not spam. If it doesn't arrive, look at Resend's **Emails** log: it shows whether Resend accepted or rejected it.
 
 ### Step 5. Tell the production build where production is
 
