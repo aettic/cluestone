@@ -6,7 +6,6 @@ import {
   changeLife,
   endGame,
   endingOffer,
-  highestCommanderDamage,
   isSeatOut,
   newGame,
   pauseGame,
@@ -22,7 +21,7 @@ import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJourn
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { readSelfProfile, useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
@@ -48,7 +47,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, NewGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -245,12 +244,9 @@ function Tracker({
   // side strip), where the tabs can't cover them. Full screen has no bar, so they stay on the page.
   const over = !playing && !paused;
   const barButtons = duo && !fullScreen;
-  /** The deck the next game was asked for with, while the tracker asks about the game it replaces. */
+  /** The deck the Home Screen widget asked for a new game with, while the tracker asks whether to start it. */
   const [nextDeck, setNextDeck] = useState<string>();
-  const close = () => {
-    setDialog(undefined);
-    setNextDeck(undefined);
-  };
+  const close = () => setDialog(undefined);
   /** `deckId`: your deck for the new game, in your seat. */
   const startNewGame = (seatCount: SeatCount = game.seatCount, deckId?: string) => {
     // The same table keeps its Partner toggles; a different number of players starts fresh.
@@ -279,6 +275,7 @@ function Tracker({
       }).catch((error: unknown) => console.warn('Could not seat the deck', error));
     }
     close();
+    setNextDeck(undefined);
     setPanel(undefined);
     setDamageFor(undefined);
   };
@@ -298,18 +295,23 @@ function Tracker({
   );
   // Home's Add menu asks for a fresh game (/tracker?new=…), once. A game still being played asks
   // before it is replaced; one that has ended just starts the next. The Home Screen widget also
-  // names the deck to play (/tracker?new=…&deck=…), and skips the question for an untouched game.
+  // names the deck to play (/tracker?new=…&deck=…), and always asks, whatever is on the table.
   const { new: freshRequest, deck: requestedDeck } = useLocalSearchParams<{ new?: string; deck?: string }>();
-  const router = useRouter();
+  const navigation = useNavigation<{ setParams: (params: { new?: string; deck?: string }) => void }>();
   useEffect(() => {
     if (!freshRequest) return;
-    router.setParams({ new: undefined, deck: undefined });
-    const untouched = game.turn === 1 && game.life.every((life, seat) => life === game.startingLife && highestCommanderDamage(game, seat) === 0);
-    if ((game.status === 'in_progress' || game.status === 'paused') && !(requestedDeck && untouched)) {
+    // On this page's own route: the router's setParams would change whichever screen is in front, such
+    // as a dialog on iPhone and iPad, and the request would stay here and hide the next one.
+    navigation.setParams({ new: undefined, deck: undefined });
+    if (requestedDeck) {
+      // Whatever was open belongs to the game this would replace.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
+      close();
+      setMenuAt(undefined);
+      setPanel(undefined);
       setNextDeck(requestedDeck);
-      setDialog('reset');
-    } else startNewGame(game.seatCount, requestedDeck);
+    } else if (game.status === 'in_progress' || game.status === 'paused') setDialog('reset');
+    else startNewGame();
     // Only the request itself should trigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freshRequest]);
@@ -653,7 +655,14 @@ function Tracker({
         />
       )}
       {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
-      {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame(game.seatCount, nextDeck)} onClose={close} />}
+      {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
+      {nextDeck && (
+        <NewGameDialog
+          unfinished={playing || paused}
+          onStart={() => startNewGame(game.seatCount, nextDeck)}
+          onClose={() => setNextDeck(undefined)}
+        />
+      )}
       {dialog === 'end' && (
         <EndGameDialog
           game={game}

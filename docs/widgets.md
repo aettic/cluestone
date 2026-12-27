@@ -18,7 +18,7 @@ Both sizes:
 The 2x4's ring and counts fill the right side from top to bottom. The 4x4 adds:
 
 * Up to three recent games with the deck (fewer where the widget is shorter): result, date and opponents. Each opens that game (`cluestone://games/<id>`).
-* A New game button (`cluestone://tracker?new=widget&deck=<id>`). The tracker starts a game with this deck in your seat, keeping the last table's other players. If a game is being played it asks before replacing it.
+* A New game button (`cluestone://tracker?new=widget&deck=<id>`). The tracker starts a game with this deck in your seat, keeping the last table's other players. It always asks first, whatever is on the table. `src/app/+native-intent.ts` gives each tap its own `new` value, so a repeated tap always counts.
 
 ## How the data gets there
 

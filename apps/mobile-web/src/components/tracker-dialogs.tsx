@@ -118,6 +118,24 @@ export function ResetDialog({ startingLife, onReset, onClose }: { startingLife: 
 
 // ---------------------------------------------------------------------------
 
+/** Asks before the Home Screen widget's New game replaces what's on the table. `unfinished`: that game would be lost. */
+export function NewGameDialog({ unfinished, onStart, onClose }: { unfinished: boolean; onStart: () => void; onClose: () => void }) {
+  return (
+    <ConfirmDialog
+      title="Start a new game?"
+      message={
+        unfinished
+          ? 'The current game isn’t finished, so it won’t be saved. The deck from your widget takes your seat in the new one.'
+          : 'The deck from your widget takes your seat.'
+      }
+      confirmLabel="New game"
+      destructive={unfinished}
+      onConfirm={onStart}
+      onClose={onClose}
+    />
+  );
+}
+
 /** Choose the winner, a draw, or abandon, then confirm. */
 export function EndGameDialog({
   game,
