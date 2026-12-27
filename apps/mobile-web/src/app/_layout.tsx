@@ -12,6 +12,7 @@ import { useDuoBarOptions } from '@/components/duo-bar';
 import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TentSlideshow } from '@/components/tent-slideshow';
+import { WidgetSync } from '@/components/widget-sync';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
 import { isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
@@ -74,6 +75,7 @@ export default function RootLayout() {
                         <TrackerStatusProvider>
                           <RootStack />
                           <TentSlideshow />
+                          <WidgetSync />
                         </TrackerStatusProvider>
                       </TrackerSettingsProvider>
                     </ToolbarActionsProvider>
