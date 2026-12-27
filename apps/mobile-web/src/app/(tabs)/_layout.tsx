@@ -18,11 +18,11 @@ export default function TabsLayout() {
 function TopBarTabs() {
   return (
     <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
-      <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
-      <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
+      <Tabs.Screen name="(home)" options={{ title: 'Cluestone' }} />
+      <Tabs.Screen name="(tracker)" options={{ title: 'Tracker' }} />
       <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
       <Tabs.Screen name="games" options={{ title: 'Games' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+      <Tabs.Screen name="(settings)" options={{ title: 'Settings' }} />
     </Tabs>
   );
 }
@@ -73,7 +73,7 @@ function TabsMenuButton() {
   const colors = usePalette();
   const segments = useSegments() as string[];
   const tabIndex = segments.indexOf('(tabs)');
-  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
+  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? '(home)';
   const current = tabButtons.find((tab) => tab.route === route) ?? tabButtons[0]!;
   return (
     <Stack.Toolbar placement="bottom">

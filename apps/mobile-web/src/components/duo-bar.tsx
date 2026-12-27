@@ -23,7 +23,7 @@ import { usePalette } from '@/theme/use-palette';
  * Where iOS uses horizontal bars instead, the same buttons sit in a native bar along the top
  * and the tab bar along the bottom.
  *
- * These are the options for the root stack's tabs screen. The header is always there on Duo
+ * These are the options for each tab's own stack (so the navigation bar sits inside the tab controller, and iPadOS puts the tab bar in the same row as the buttons, as in Photos). The header is always there on Duo
  * (empty on pages with no buttons), so pages start at the same height, buttons appear without
  * the header having to change, and nothing flashes when pages move; only the tracker's
  * full screen hides it.
@@ -37,10 +37,10 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
 
   // Inside the tabs group, the first segment after it names the tab; none is Home.
   const tabIndex = segments.indexOf('(tabs)');
-  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
+  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? '(home)';
 
   // The title is always empty, so the route's name "(tabs)" never shows while the header moves.
-  if (!isNativeChrome || (route === 'tracker' && trackerFullScreen)) return { headerShown: false, title: '' };
+  if (!isNativeChrome || (route === '(tracker)' && trackerFullScreen)) return { headerShown: false, title: '' };
 
   const backItems: NativeStackHeaderItem[] = back
     ? [
@@ -92,6 +92,8 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
     headerShown: true,
     title: '',
     headerShadowVisible: false,
+    // The page's own Back item (above) is the only one; a pushed page in a tab's stack gets no second.
+    headerBackVisible: false,
     // Leading items go first in the strip (Back), then the trailing ones.
     unstable_headerLeftItems: () => backItems,
     unstable_headerRightItems: () => items,

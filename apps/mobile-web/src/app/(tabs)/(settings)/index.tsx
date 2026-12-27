@@ -14,7 +14,7 @@ import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
 import { isIPhoneDuo } from '@/components/use-small-screen';
-import { useHinge } from '../../../modules/duo-hinge';
+import { useHinge } from '../../../../modules/duo-hinge';
 import { tentMinAngle } from '@/components/tent-pose';
 import { useProppedUp } from '@/components/propped-up';
 import { usePalette } from '@/theme/use-palette';

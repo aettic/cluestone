@@ -16,11 +16,11 @@ import { usePalette } from '@/theme/use-palette';
 // `path` is the tab's main page: pressing the tab you're already on goes back to it.
 // `sfSymbol` stands in for the icon in the native menu on iPhone Duo (see duo-bar.tsx).
 export const tabButtons: { route: string; path: Href; label: string; Icon: LucideIcon; sfSymbol: SFSymbol }[] = [
-  { route: 'index', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
+  { route: '(home)', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
   { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers, sfSymbol: 'square.stack.3d.up' },
   { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight, sfSymbol: 'trophy' },
-  { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse, sfSymbol: 'waveform.path.ecg' },
-  { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings, sfSymbol: 'gearshape' },
+  { route: '(tracker)', path: '/tracker', label: 'Tracker', Icon: HeartPulse, sfSymbol: 'waveform.path.ecg' },
+  { route: '(settings)', path: '/settings', label: 'Settings', Icon: Settings, sfSymbol: 'gearshape' },
 ];
 
 /** Button size for a window: 44 on big screens, down to 34 on a phone in landscape. */
@@ -56,7 +56,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   // status bar. Where the system still draws its clock and battery over the top
   // right (Expo Go can't hide them on iPhone Duo; a development build can), the
   // status text keeps clear of that corner. The sizes come from Duo screenshots.
-  const fullScreen = focused === 'tracker';
+  const fullScreen = focused === '(tracker)';
   // The space to the top, left and right of the bar, all the same. On a wide window it leaves room for a
   // page's scroll bar to sit visibly beside the bar; the tracker and small screens keep it tight.
   const edge = window.width < 700 ? spacing.sm : toolbarEdge;
