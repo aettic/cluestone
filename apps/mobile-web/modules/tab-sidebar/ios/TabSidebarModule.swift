@@ -165,18 +165,45 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   /// The buttons under the list. They stay in view however long the list is and whichever sections are folded.
   private func bottomBar(for controller: UITabBarController) -> UIView {
+    // The color of the tab icons above.
+    let tint = controller.tabBar.tintColor
     let bar = UIStackView(arrangedSubviews: buttons.map { item in
       var look = UIButton.Configuration.plain()
       look.title = item.title
-      look.image = UIImage(systemName: item.symbol)
-      look.imagePadding = 8
+      look.image = Self.icon(item.symbol)
+      look.imagePadding = 11
+      look.baseForegroundColor = tint
+      look.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12)
       let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.onButton(item.id) })
       button.contentHorizontalAlignment = .leading
-      button.tintColor = controller.tabBar.tintColor
+      button.tintColor = tint
       return button
     })
     bar.axis = .vertical
-    return bar
+    // Lines up with the rows above, and keeps clear of the screen's corner and the home indicator.
+    let container = UIView()
+    container.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 21, bottom: 28, trailing: 16)
+    bar.translatesAutoresizingMaskIntoConstraints = false
+    container.addSubview(bar)
+    NSLayoutConstraint.activate([
+      bar.topAnchor.constraint(equalTo: container.layoutMarginsGuide.topAnchor),
+      bar.bottomAnchor.constraint(equalTo: container.layoutMarginsGuide.bottomAnchor),
+      bar.leadingAnchor.constraint(equalTo: container.layoutMarginsGuide.leadingAnchor),
+      bar.trailingAnchor.constraint(equalTo: container.layoutMarginsGuide.trailingAnchor),
+    ])
+    return container
+  }
+
+  /// A symbol centered in a box of one size, so every button's title starts at the same place, as the rows' do.
+  private static func icon(_ name: String) -> UIImage? {
+    guard let symbol = UIImage(systemName: name) else { return nil }
+    let size = CGSize(width: 25, height: 22)
+    return UIGraphicsImageRenderer(size: size).image { _ in
+      let box = symbol.size
+      let scale = min(1, min(size.width / box.width, size.height / box.height))
+      let drawn = CGSize(width: box.width * scale, height: box.height * scale)
+      symbol.draw(in: CGRect(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2, width: drawn.width, height: drawn.height))
+    }.withRenderingMode(.alwaysTemplate)
   }
 
   private func group(for section: SidebarSectionRecord) -> UITabGroup {
@@ -185,7 +212,7 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
     let group = groups[identifier] ?? {
       let made = UITabGroup(title: section.title, image: nil, identifier: identifier, children: children) { _ in UIViewController() }
       made.sidebarAppearance = .rootSection
-      made.collapsedByDefault = section.collapsed
+      made.isCollapsedByDefault = section.collapsed
       made.preferredPlacement = .sidebarOnly
       groups[identifier] = made
       return made
