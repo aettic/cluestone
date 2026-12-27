@@ -88,10 +88,11 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   private func apply() {
     guard let controller = findController() else {
-      // The tabs may not be on screen yet when JavaScript first sends the sections.
-      guard retries < 50 else { return }
+      // The tabs may not be on screen yet when JavaScript first sends the sections (a development build
+      // shows its launcher first). Look every tenth of a second for five seconds, then every second.
+      guard retries < 170 else { return }
       retries += 1
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.apply() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + (retries <= 50 ? 0.1 : 1)) { [weak self] in self?.apply() }
       return
     }
     attach(to: controller)
@@ -136,7 +137,8 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
   }
 
   private func find(in parent: UIViewController) -> UITabBarController? {
-    if let tabs = parent as? UITabBarController, !tabs.tabs.isEmpty { return tabs }
+    // Only the one on screen: a development build's launcher keeps a hidden tab bar controller of its own.
+    if let tabs = parent as? UITabBarController, !tabs.tabs.isEmpty, tabs.viewIfLoaded?.window != nil { return tabs }
     for child in parent.children {
       if let found = find(in: child) { return found }
     }
