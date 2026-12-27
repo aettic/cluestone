@@ -18,7 +18,7 @@ import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -35,11 +35,12 @@ import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
-import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
+import { isIPad, isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { scryfall } from '@/data/scryfall';
+import { readPinnedDecks, togglePinnedDeck } from '@/data/pinned-decks';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { mixColors, radius, spacing } from '@/theme/colors';
@@ -68,7 +69,7 @@ export default function DecksScreen() {
     const art = new Map(decks.map((deck) => [deck.id, cards.get(deck.cover_printing_id ?? '')?.artCrop]));
     // Recent games you played with one of your decks, for the Statistics panel.
     const games = (await listGames(db, { limit: 50 })).filter((game) => yourSeat(game)?.deck_id);
-    return { decks, art, games, gameArt: await loadSeatArt(db, games) };
+    return { decks, art, games, gameArt: await loadSeatArt(db, games), pinned: await readPinnedDecks(db) };
   }, profileId ?? '');
   const decks = data?.decks;
   /** The New deck form, open with the status of the section it was opened from. */
@@ -132,6 +133,11 @@ export default function DecksScreen() {
   /** Right click or press and hold on a deck tile. */
   const openDeckMenu = (deck: DeckSummary, point: MenuPoint) => {
     const items: MenuItem[] = [];
+    // The iPad's sidebar has a Pinned section (see sidebar-sections.tsx).
+    if (isIPad) {
+      const pinned = data?.pinned.includes(deck.id);
+      items.push({ label: pinned ? 'Unpin from sidebar' : 'Pin to sidebar', Icon: pinned ? PinOff : Pin, onPress: () => void togglePinnedDeck(db, deck.id) });
+    }
     if (deck.status !== 'ready') items.push({ label: 'Move to Ready', Icon: CircleCheck, onPress: () => setStatus(deck, 'ready') });
     if (deck.status !== 'wip') items.push({ label: 'Move to Work in progress', Icon: Wrench, onPress: () => setStatus(deck, 'wip') });
     if (deck.status !== 'archived') items.push({ label: 'Archive', Icon: Archive, onPress: () => setStatus(deck, 'archived') });

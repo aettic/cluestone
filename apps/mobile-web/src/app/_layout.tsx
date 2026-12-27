@@ -8,12 +8,13 @@ import { DatabaseProvider } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
+import { useDuoBarOptions } from '@/components/duo-bar';
 import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TentSlideshow } from '@/components/tent-slideshow';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
-import { isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
+import { isIPad, isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -105,9 +106,11 @@ export default function RootLayout() {
  * the toolbar shares with pages sit above this, so the header can read the page's actions.
  */
 function RootStack() {
+  const duoBar = useDuoBarOptions();
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
+      {/* On iPad each tab's own stack has the bar instead (see tab-stack.tsx). */}
+      <Stack.Screen name="(tabs)" options={isIPad ? undefined : duoBar} />
       {/* Dialogs on iOS and iPadOS: real full-screen screens with their buttons in the navigation bar. */}
       <Stack.Screen name="dialog" options={{ presentation: 'fullScreenModal', headerShown: true, animation: 'slide_from_bottom' }} />
     </Stack>

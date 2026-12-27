@@ -1,8 +1,6 @@
-import { Stack } from 'expo-router';
-
-import { useDuoBarOptions } from '@/components/duo-bar';
+import { TabStack } from '@/components/tab-stack';
 
 /** The game history, a game's own page, and logging a game by hand. */
 export default function GamesLayout() {
-  return <Stack screenOptions={useDuoBarOptions()} />;
+  return <TabStack />;
 }

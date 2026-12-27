@@ -22,8 +22,8 @@ const iPhoneRadius: Record<string, number> = {
 /** Measured on an iPhone Duo and a 15 Pro, the table's values ran a point or two tight; every iPhone gets this much extra. */
 const iPhoneExtra = 2;
 
-/** The iPad Pro (M4 and later) display corner radius. */
-const iPadProMRadius = 34;
+/** The iPad Pro (M4 and later) display's corner radius, measured on a screenshot of the 13-inch (M5) simulator. */
+const iPadProMRadius = 30;
 
 function lookUp(): number {
   if (Platform.OS !== 'ios') return 0;
@@ -33,8 +33,7 @@ function lookUp(): number {
   if (known) return known + iPhoneExtra;
   // A model newer than this table (or the simulator): its generation's radius, else a typical recent iPhone's.
   if (id.startsWith('iPhone')) return 55 + iPhoneExtra;
-  // The M4 and later iPad Pros (11 and 13 inch) have noticeably rounder corners than other iPads. Measured by eye
-  // against the iPad Pro 13-inch (M5) simulator, so it can be corrected here.
+  // The M4 and later iPad Pros (11 and 13 inch) have rounder corners than other iPads.
   if ((Device.modelName ?? '').startsWith('iPad Pro') && /\((M[4-9]|M\d\d)\)/.test(Device.modelName ?? '')) return iPadProMRadius;
   // Other iPads' corners are only slightly rounded.
   return 18;
