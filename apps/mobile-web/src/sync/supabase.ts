@@ -4,7 +4,10 @@ import { type SupabaseClient, createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
 import { readSyncConfig } from './config';
+import { installCryptoPolyfill } from './crypto-polyfill';
 import { sessionStorage } from './session-storage';
+
+installCryptoPolyfill();
 
 let client: SupabaseClient | null | undefined;
 
