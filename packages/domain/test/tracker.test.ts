@@ -25,6 +25,7 @@ import {
   setStartingSeat,
   setSyncCommanderDamage,
   snapshotAt,
+  seatRows,
   turnOrder,
 } from '../src';
 
@@ -48,7 +49,7 @@ describe('newGame', () => {
       [[0, 0], [0, 0], [0, 0]],
     ]);
     expect(created).toMatchObject({ turn: 1, round: 1, activeSeat: 1, startingSeat: 1, status: 'in_progress' });
-    expect(created.colors).toEqual(['red', 'blue', 'green']);
+    expect(created.colors).toEqual(['blue', 'red', 'green']);
     expect(created.history[1]).toMatchObject({ turn: 1, activeSeat: 1, life: [30, 30, 30] });
   });
 
@@ -67,22 +68,28 @@ describe('newGame', () => {
 });
 
 describe('turn order', () => {
-  it('goes clockwise around the screen layout', () => {
-    expect(turnOrder(4)).toEqual([0, 1, 3, 2]);
-    expect(turnOrder(5)).toEqual([0, 1, 4, 3, 2]);
-    expect(turnOrder(2)).toEqual([0, 1]);
+  it('goes up by seat number', () => {
+    expect(turnOrder(4)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('seats player 1 in the near row and the rest clockwise from there', () => {
+    expect(seatRows(2)).toEqual([[1], [0]]);
+    expect(seatRows(3)).toEqual([[1], [0, 2]]);
+    expect(seatRows(4)).toEqual([[1, 2], [0, 3]]);
+    expect(seatRows(5)).toEqual([[2, 3], [1, 0, 4]]);
+    expect(seatRows(6)).toEqual([[2, 3, 4], [1, 0, 5]]);
   });
 
   it('advances the player and starts a new round after the last seat', () => {
     const start = game();
     expect(turns(start, 1)).toMatchObject({ turn: 2, round: 1, activeSeat: 1 });
-    expect(turns(start, 3)).toMatchObject({ turn: 4, round: 1, activeSeat: 2 });
+    expect(turns(start, 3)).toMatchObject({ turn: 4, round: 1, activeSeat: 3 });
     expect(turns(start, 4)).toMatchObject({ turn: 5, round: 2, activeSeat: 0 });
   });
 
   it('counts rounds from a starting seat in the middle of the order', () => {
     const start = game({ startingSeat: 3 });
-    expect(turns(start, 3)).toMatchObject({ round: 1, activeSeat: 1 });
+    expect(turns(start, 3)).toMatchObject({ round: 1, activeSeat: 2 });
     expect(turns(start, 4)).toMatchObject({ round: 2, activeSeat: 3 });
   });
 
@@ -94,14 +101,14 @@ describe('turn order', () => {
 
   it('skips seats that are out', () => {
     const start = changeLife(game(), 1, -40);
-    expect(nextSeat(start)).toBe(3);
-    expect(advanceTurn(start).activeSeat).toBe(3);
+    expect(nextSeat(start)).toBe(2);
+    expect(advanceTurn(start).activeSeat).toBe(2);
   });
 
   it('still starts a new round when the starting seat is out', () => {
     let current = changeLife(game(), 0, -40);
     current = turns(current, 3);
-    expect(current).toMatchObject({ activeSeat: 2, round: 1 });
+    expect(current).toMatchObject({ activeSeat: 3, round: 1 });
     current = advanceTurn(current);
     expect(current).toMatchObject({ activeSeat: 1, round: 2 });
   });
@@ -269,9 +276,9 @@ describe('ending, pausing and colors', () => {
   });
 
   it('swaps colors so every seat keeps a unique color', () => {
-    const changed = changeSeatColor(game(), 0, 'blue');
-    expect(changed.colors).toEqual(['blue', 'red', 'green', 'yellow']);
-    expect(changeSeatColor(game(), 0, 'orange').colors).toEqual(['orange', 'blue', 'green', 'yellow']);
+    const changed = changeSeatColor(game(), 0, 'red');
+    expect(changed.colors).toEqual(['red', 'blue', 'green', 'yellow']);
+    expect(changeSeatColor(game(), 0, 'orange').colors).toEqual(['orange', 'red', 'green', 'yellow']);
   });
 });
 

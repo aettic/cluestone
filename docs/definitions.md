@@ -190,7 +190,7 @@ One participant's tracked turn. An extra turn is a distinct turn even when the s
 
 ### Turn Order
 
-The ordered sequence in which participants normally become the active player. Eliminated participants are skipped without being removed from the game record. Turns typically progress in clockwise fashion.
+The ordered sequence in which participants normally become the active player. Eliminated participants are skipped without being removed from the game record. Turns typically progress in clockwise fashion. The tracker numbers seats in turn order: Seat 1 is the device owner's, on the near side of the screen (its left end with up to four players, its middle with five or six), and the numbers go up clockwise from there.
 
 ### Round
 

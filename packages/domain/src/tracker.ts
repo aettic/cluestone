@@ -19,7 +19,8 @@ export type SeatCount = (typeof seatCounts)[number];
 /** The fixed seat palette. */
 export const seatColors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'] as const;
 export type SeatColor = (typeof seatColors)[number];
-export const defaultSeatColors: readonly SeatColor[] = ['red', 'blue', 'green', 'yellow', 'purple', 'orange'];
+/** Seat 1, the device owner's, is blue: more ally than enemy. */
+export const defaultSeatColors: readonly SeatColor[] = ['blue', 'red', 'green', 'yellow', 'purple', 'orange'];
 
 export const defaultStartingLife = 40;
 /** Damage from one commander that takes a player out. */
@@ -104,15 +105,23 @@ export function rollDie(sides: number, random: Random = Math.random): number {
   return randomIndex(sides, random) + 1;
 }
 
-/**
- * Seat numbers in turn order. Seats are numbered around the screen: the first
- * half left to right along the top, the rest right to left along the bottom,
- * so play goes clockwise. Same order as the plugin.
- */
+/** Seat numbers in turn order: ascending, as seats are numbered clockwise around the screen (see seatRows). */
 export function turnOrder(seatCount: number): number[] {
-  const seats = Array.from({ length: seatCount }, (_, index) => index);
+  return Array.from({ length: seatCount }, (_, index) => index);
+}
+
+/**
+ * Where the seats sit on the screen: the far row (upside down on a device
+ * lying on the table) and the near row, each left to right. Seat 1 is the
+ * device owner's, so it is in the near row: at its left end with up to 4
+ * players, and in its middle with 5 or 6. The others follow it clockwise.
+ */
+export function seatRows(seatCount: number): [far: number[], near: number[]] {
+  const seats = turnOrder(seatCount);
   const far = Math.floor(seatCount / 2);
-  return [...seats.slice(0, far), ...seats.slice(far).reverse()];
+  // Seats in the near row to the left of seat 1.
+  const left = seatCount >= 5 ? 1 : 0;
+  return [seats.slice(left + 1, left + 1 + far), [...seats.slice(0, left + 1).reverse(), ...seats.slice(left + 1 + far).reverse()]];
 }
 
 // ---------------------------------------------------------------------------

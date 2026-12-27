@@ -12,6 +12,7 @@ import {
   pauseGame,
   resumeGame,
   rewindTo,
+  seatRows,
   setActiveSeat,
   setPartner,
   setSyncCommanderDamage,
@@ -233,9 +234,7 @@ function Tracker({
   const paused = game.status === 'paused';
   // The damage view only lasts while the game is being played.
   const damageSeat = swipes && playing && damageFor !== undefined && damageFor < game.seatCount ? damageFor : undefined;
-  const order = turnOrder(game.seatCount);
-  const far = Math.floor(game.seatCount / 2);
-  const rows = [order.slice(0, far), order.slice(far).reverse()];
+  const rows = seatRows(game.seatCount);
   const columns = Math.max(...rows.map((row) => row.length));
   const seatWidth = (boardSize.width - spacing.sm * (columns - 1)) / columns;
   const seatHeight = (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length;

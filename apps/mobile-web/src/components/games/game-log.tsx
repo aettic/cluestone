@@ -1,5 +1,5 @@
 import type { GameDetail, GameSeatDetail } from '@cluestone/db';
-import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, turnOrder } from '@cluestone/domain';
+import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, seatRows } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { ChevronLeft, ChevronRight, Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
@@ -86,10 +86,8 @@ export function SeatGrid({
   const step = steps[index];
   const snapshot = step?.snapshot ?? game.final;
   const seatCount = game.seat_count ?? game.final?.life.length ?? 4;
-  const order = turnOrder(seatCount);
-  const far = Math.floor(seatCount / 2);
-  // Seats sit as at the table: the far side left to right, the near side right to left.
-  const rows = [order.slice(0, far), order.slice(far).reverse()];
+  // Seats sit as at the table: the far side, then the near side.
+  const rows = seatRows(seatCount);
   const bySeat = new Map(game.seats.map((seat) => [seat.seat, seat]));
 
   return (
