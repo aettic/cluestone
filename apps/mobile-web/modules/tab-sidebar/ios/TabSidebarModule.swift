@@ -4,18 +4,20 @@ import UIKit
 struct SidebarItemRecord: Record {
   @Field var id: String = ""
   @Field var title: String = ""
+  @Field var subtitle: String?
   @Field var image: String?
-  @Field var pinned: Bool = false
+  @Field var pinned: Bool?
 }
 
 struct SidebarSectionRecord: Record {
   @Field var id: String = ""
   @Field var title: String = ""
+  @Field var collapsed: Bool = false
   @Field var items: [SidebarItemRecord] = []
 }
 
 /**
- Adds sections of links (Pinned, Decks) under the tabs in the iPad's system sidebar. The tabs
+ Adds sections of links (Pinned, Recent games, Decks) under the tabs, and a button at the bottom, in the iPad's system sidebar. The tabs
  themselves belong to react-native-screens, which has no way to add anything else, so this finds its
  tab bar controller and appends `UITabGroup`s that show only in the sidebar.
 
@@ -28,9 +30,9 @@ public class TabSidebarModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("TabSidebar")
-    Events("onSelect", "onTogglePin")
+    Events("onSelect", "onTogglePin", "onButton")
 
-    AsyncFunction("setSections") { (sections: [SidebarSectionRecord]) in
+    AsyncFunction("setSections") { (sections: [SidebarSectionRecord], buttonTitle: String) in
       // react-native-screens uses UITab from iOS 26.1; before that the two ways of setting tabs can't mix.
       guard #available(iOS 26.1, *) else { return }
       let current: SidebarTabs
@@ -38,12 +40,13 @@ public class TabSidebarModule: Module {
         current = existing
       } else {
         current = SidebarTabs(
-          onSelect: { [weak self] id in self?.sendEvent("onSelect", ["id": id]) },
-          onTogglePin: { [weak self] id in self?.sendEvent("onTogglePin", ["id": id]) }
+          onSelect: { [weak self] section, id in self?.sendEvent("onSelect", ["section": section, "id": id]) },
+          onTogglePin: { [weak self] id in self?.sendEvent("onTogglePin", ["id": id]) },
+          onButton: { [weak self] in self?.sendEvent("onButton") }
         )
         self.tabs = current
       }
-      current.update(sections)
+      current.update(sections, buttonTitle: buttonTitle)
     }.runOnQueue(.main)
   }
 }
@@ -54,16 +57,20 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
   private static let thumbnailSize: CGFloat = 28
 
   private struct Link {
+    let section: String
     let id: String
-    let pinned: Bool
+    /// Nil for a link that can't be pinned, such as a game.
+    let pinned: Bool?
   }
 
-  private let onSelect: (String) -> Void
+  private let onSelect: (String, String) -> Void
   private let onTogglePin: (String) -> Void
+  private let onButton: () -> Void
   private weak var controller: UITabBarController?
   /// The delegate react-native-screens set (the controller itself).
   private weak var original: UITabBarControllerDelegate?
   private var sections: [SidebarSectionRecord] = []
+  private var buttonTitle = ""
   private var groups: [String: UITabGroup] = [:]
   private var links: [String: UITab] = [:]
   private var details: [String: Link] = [:]
@@ -73,13 +80,15 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
   private var applying = false
   private var retries = 0
 
-  init(onSelect: @escaping (String) -> Void, onTogglePin: @escaping (String) -> Void) {
+  init(onSelect: @escaping (String, String) -> Void, onTogglePin: @escaping (String) -> Void, onButton: @escaping () -> Void) {
     self.onSelect = onSelect
     self.onTogglePin = onTogglePin
+    self.onButton = onButton
   }
 
-  func update(_ sections: [SidebarSectionRecord]) {
+  func update(_ sections: [SidebarSectionRecord], buttonTitle: String) {
     self.sections = sections
+    self.buttonTitle = buttonTitle
     retries = 0
     apply()
   }
@@ -126,6 +135,7 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
       controller.delegate = self
     }
     controller.sidebar.delegate = self
+    if controller.sidebar.bottomBarView == nil { controller.sidebar.bottomBarView = button(for: controller) }
   }
 
   private func findController() -> UITabBarController? {
@@ -147,12 +157,25 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   // MARK: Building
 
+  /// The button under the list. It stays in view however long the list is and whichever sections are folded.
+  private func button(for controller: UITabBarController) -> UIView {
+    var look = UIButton.Configuration.plain()
+    look.title = buttonTitle
+    look.image = UIImage(systemName: "plus")
+    look.imagePadding = 8
+    let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.onButton() })
+    button.contentHorizontalAlignment = .leading
+    button.tintColor = controller.tabBar.tintColor
+    return button
+  }
+
   private func group(for section: SidebarSectionRecord) -> UITabGroup {
     let identifier = Self.prefix + section.id
-    let children = section.items.map { link(for: $0, in: identifier) }
+    let children = section.items.map { link(for: $0, in: section.id) }
     let group = groups[identifier] ?? {
       let made = UITabGroup(title: section.title, image: nil, identifier: identifier, children: children) { _ in UIViewController() }
       made.sidebarAppearance = .rootSection
+      made.collapsedByDefault = section.collapsed
       made.preferredPlacement = .sidebarOnly
       groups[identifier] = made
       return made
@@ -163,8 +186,8 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
   }
 
   private func link(for item: SidebarItemRecord, in section: String) -> UITab {
-    let identifier = section + "." + item.id
-    details[identifier] = Link(id: item.id, pinned: item.pinned)
+    let identifier = Self.prefix + section + "." + item.id
+    details[identifier] = Link(section: section, id: item.id, pinned: item.pinned)
     let tab = links[identifier] ?? {
       let made = UITab(title: item.title, image: UIImage(systemName: "rectangle.stack"), identifier: identifier) { _ in UIViewController() }
       made.preferredPlacement = .sidebarOnly
@@ -172,6 +195,7 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
       return made
     }()
     if tab.title != item.title { tab.title = item.title }
+    if tab.subtitle != item.subtitle { tab.subtitle = item.subtitle }
     if shown[identifier] != item.image {
       shown[identifier] = item.image
       showThumbnail(item.image, on: tab)
@@ -224,7 +248,7 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   func tabBarController(_ tabBarController: UITabBarController, shouldSelectTab tab: UITab) -> Bool {
     if isOurs(tab) {
-      if let link = details[tab.identifier] { onSelect(link.id) }
+      if let link = details[tab.identifier] { onSelect(link.section, link.id) }
       return false
     }
     return original?.tabBarController?(tabBarController, shouldSelectTab: tab) ?? true
@@ -253,9 +277,9 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
     sidebar: UITabBarController.Sidebar,
     contextMenuConfigurationFor tab: UITab
   ) -> UIContextMenuConfiguration? {
-    guard let link = details[tab.identifier] else { return nil }
+    guard let link = details[tab.identifier], let pinned = link.pinned else { return nil }
     return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
-      let pin = UIAction(title: link.pinned ? "Unpin" : "Pin", image: UIImage(systemName: link.pinned ? "pin.slash" : "pin")) { _ in
+      let pin = UIAction(title: pinned ? "Unpin" : "Pin", image: UIImage(systemName: pinned ? "pin.slash" : "pin")) { _ in
         self?.onTogglePin(link.id)
       }
       return UIMenu(children: [pin])
