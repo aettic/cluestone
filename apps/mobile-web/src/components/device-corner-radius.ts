@@ -1,5 +1,5 @@
 import * as Device from 'expo-device';
-import { Platform } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
 
 /**
  * The display's corner radius in points, by iPhone model identifier. Neither iOS nor React Native offers
@@ -22,6 +22,21 @@ const iPhoneRadius: Record<string, number> = {
 /** Measured on an iPhone Duo and a 15 Pro, the table's values ran a point or two tight; every iPhone gets this much extra. */
 const iPhoneExtra = 2;
 
+/** The iPad Pro (M4 and later) display's corner radius, measured on a screenshot of the 13-inch (M5) simulator. */
+const iPadProMRadius = 30;
+
+/**
+ * The iPad Pros from the M4 on. expo-device can't name them: its list spells their identifiers differently
+ * from what iPadOS reports, and a simulator only says "arm64". So go by identifier, or by the screen's size
+ * in points, which no other iPad shares.
+ */
+function isIPadProM(id: string): boolean {
+  if (/^iPad(16,[3-6]|17,[1-4])\b/.test(id)) return true;
+  const { width, height } = Dimensions.get('screen');
+  const size = `${Math.min(width, height)}x${Math.max(width, height)}`;
+  return size === '1032x1376' || size === '834x1210';
+}
+
 function lookUp(): number {
   if (Platform.OS !== 'ios') return 0;
   const id = Device.modelId ?? '';
@@ -30,7 +45,9 @@ function lookUp(): number {
   if (known) return known + iPhoneExtra;
   // A model newer than this table (or the simulator): its generation's radius, else a typical recent iPhone's.
   if (id.startsWith('iPhone')) return 55 + iPhoneExtra;
-  // iPads' corners are only slightly rounded.
+  // The M4 and later iPad Pros (11 and 13 inch) have rounder corners than other iPads.
+  if (isIPadProM(id)) return iPadProMRadius;
+  // Other iPads' corners are only slightly rounded.
   return 18;
 }
 

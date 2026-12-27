@@ -14,7 +14,7 @@ import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TentSlideshow } from '@/components/tent-slideshow';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
-import { isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
+import { isIPad, isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -109,7 +109,8 @@ function RootStack() {
   const duoBar = useDuoBarOptions();
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" options={duoBar} />
+      {/* On iPad each tab's own stack has the bar instead (see tab-stack.tsx). */}
+      <Stack.Screen name="(tabs)" options={isIPad ? undefined : duoBar} />
       {/* Dialogs on iOS and iPadOS: real full-screen screens with their buttons in the navigation bar. */}
       <Stack.Screen name="dialog" options={{ presentation: 'fullScreenModal', headerShown: true, animation: 'slide_from_bottom' }} />
     </Stack>

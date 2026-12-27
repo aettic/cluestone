@@ -27,6 +27,9 @@ export const besideFrom = 600;
  */
 export const isNativeChrome = Platform.OS === 'ios';
 
+/** Any iPad: the system tab bar runs along the top, or turns into the sidebar. */
+export const isIPad = Platform.OS === 'ios' && Platform.isPad;
+
 export const isIPhoneDuo = Platform.OS === 'ios' && (Device.modelName ?? '').startsWith('iPhone Duo');
 
 /**

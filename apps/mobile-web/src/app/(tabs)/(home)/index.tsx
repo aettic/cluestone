@@ -40,7 +40,7 @@ export default function HomeScreen() {
   // row. Closed upright keeps two rows of two.
   const oneRow = isIPhoneDuo && width > height && width < 900;
   const dark = useColorScheme() !== 'light';
-  const [fontsLoaded] = useFonts({ GalataSans: require('../../../assets/fonts/GalataSans.ttf') });
+  const [fontsLoaded] = useFonts({ GalataSans: require('../../../../assets/fonts/GalataSans.ttf') });
   const { data } = useQuery(async () => {
     const games = (await listGames(db, { limit: 20 })).filter((game) => yourSeat(game)).slice(0, recentGames);
     return { games, art: await loadSeatArt(db, games) };
