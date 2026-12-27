@@ -16,7 +16,6 @@ import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider } from '@/components/tracker-status';
 import { isIPad, isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
-import { logoGlowCss } from '@/components/home/logo-glow';
 import { cardGrowCss } from '@/components/deck/card-flip';
 import { SyncProvider } from '@/sync/sync-provider';
 import { palette } from '@/theme/colors';
@@ -31,7 +30,6 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
     user-select: none;
   }
   ${hoverCss}
-  ${logoGlowCss}
   ${cardGrowCss}`;
   document.head.appendChild(style);
 
