@@ -14,6 +14,30 @@ test('opens the tracker and changes life', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a new game asked for with a deck seats that deck', async ({ page }) => {
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deck = page.url().split('/decks/')[1]!.split(/[?/]/)[0]!;
+
+  // As the Home Screen widget's New game button does. An untouched game is replaced without asking.
+  await page.goto(`/tracker?new=widget&deck=${deck}`);
+  await expect(page.getByText(/· Moth-Eaten/).first()).toBeVisible();
+  await expect(page.getByText('Reset game?')).toHaveCount(0);
+
+  // A game being played asks first, and the deck still gets its seat, once.
+  await page.getByLabel('Seat 4 lose 1 life').click();
+  await expect(page.getByLabel('Seat 4 life')).toHaveText('39');
+  // Changes are saved shortly after they happen, and page.goto reloads the app.
+  await page.waitForTimeout(1000);
+  await page.goto(`/tracker?new=widget&deck=${deck}`);
+  await page.getByRole('button', { name: 'Reset game', exact: true }).click();
+  await expect(page.getByLabel('Seat 4 life')).toHaveText('40');
+  await expect(page.locator('[data-testid^="seat-"]').getByText(/· Moth-Eaten/)).toHaveCount(1);
+});
+
 test('each half of a seat is a tap zone', async ({ page }) => {
   await page.goto('/tracker');
   const life = page.getByLabel('Seat 2 life');

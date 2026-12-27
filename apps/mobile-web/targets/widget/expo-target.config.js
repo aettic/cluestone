@@ -22,6 +22,8 @@ module.exports = (config) => ({
     'pip-C': '../../assets/widget/pip-C.png',
     'icon-trophy': '../../assets/widget/icon-trophy.png',
     'icon-swords': '../../assets/widget/icon-swords.png',
+    'icon-handshake': '../../assets/widget/icon-handshake.png',
+    'icon-flag': '../../assets/widget/icon-flag.png',
     'icon-nib': '../../assets/widget/icon-nib.png',
   },
 });

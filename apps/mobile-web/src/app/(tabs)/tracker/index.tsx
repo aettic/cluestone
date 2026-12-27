@@ -6,6 +6,7 @@ import {
   changeLife,
   endGame,
   endingOffer,
+  highestCommanderDamage,
   isSeatOut,
   newGame,
   pauseGame,
@@ -21,7 +22,7 @@ import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { Maximize } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useDatabase } from '@/data/database';
+import { readSelfProfile, useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
@@ -245,8 +246,14 @@ function Tracker({
     : baseMetrics;
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
-  const close = () => setDialog(undefined);
-  const startNewGame = (seatCount: SeatCount = game.seatCount) => {
+  /** The deck the next game was asked for with, while the tracker asks about the game it replaces. */
+  const [nextDeck, setNextDeck] = useState<string>();
+  const close = () => {
+    setDialog(undefined);
+    setNextDeck(undefined);
+  };
+  /** `deckId`: your deck for the new game, in your seat. */
+  const startNewGame = (seatCount: SeatCount = game.seatCount, deckId?: string) => {
     // The same table keeps its Partner toggles; a different number of players starts fresh.
     const partner = seatCount === game.seatCount ? game.partner : undefined;
     // The same table also keeps its players and decks, for the next game with the same group.
@@ -259,20 +266,37 @@ function Tracker({
     startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
+    if (deckId) {
+      withGame(async (gameId) => {
+        const profile = await readSelfProfile(db);
+        if (!profile) return;
+        // Your seat at this table, else the first empty one, else the first.
+        const table = await listGameSeats(db, gameId);
+        const empty = turnOrder(seatCount).find((seat) => !table.some((entry) => entry.seat === seat));
+        const seat = table.find((entry) => entry.profile_id === profile.id)?.seat ?? empty ?? 0;
+        // The new deck decides whether the seat has a partner, as when choosing it by hand.
+        setGame((current) => setPartner(current, seat, false));
+        await setGameSeat(db, gameId, seat, { profileId: profile.id, deckId }, randomUUID);
+      }).catch((error: unknown) => console.warn('Could not seat the deck', error));
+    }
     close();
     setPanel(undefined);
     setDamageFor(undefined);
   };
   // Home's Add menu asks for a fresh game (/tracker?new=…), once. A game still being played asks
-  // before it is replaced; one that has ended just starts the next.
-  const { new: freshRequest } = useLocalSearchParams<{ new?: string }>();
+  // before it is replaced; one that has ended just starts the next. The Home Screen widget also
+  // names the deck to play (/tracker?new=…&deck=…), and skips the question for an untouched game.
+  const { new: freshRequest, deck: requestedDeck } = useLocalSearchParams<{ new?: string; deck?: string }>();
   const router = useRouter();
   useEffect(() => {
     if (!freshRequest) return;
-    router.setParams({ new: undefined });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
-    if (game.status === 'in_progress' || game.status === 'paused') setDialog('reset');
-    else startNewGame();
+    router.setParams({ new: undefined, deck: undefined });
+    const untouched = game.turn === 1 && game.life.every((life, seat) => life === game.startingLife && highestCommanderDamage(game, seat) === 0);
+    if ((game.status === 'in_progress' || game.status === 'paused') && !(requestedDeck && untouched)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
+      setNextDeck(requestedDeck);
+      setDialog('reset');
+    } else startNewGame(game.seatCount, requestedDeck);
     // Only the request itself should trigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [freshRequest]);
@@ -613,7 +637,7 @@ function Tracker({
         />
       )}
       {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
-      {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
+      {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame(game.seatCount, nextDeck)} onClose={close} />}
       {dialog === 'end' && (
         <EndGameDialog
           game={game}

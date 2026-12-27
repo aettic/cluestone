@@ -6,6 +6,17 @@ import WidgetKit
 /// The App Group the app and the widget share (also set in app.json, ios.entitlements).
 let appGroup = "group.com.aettic.cluestone"
 
+/// One of a deck's latest games.
+struct WidgetGame: Codable, Identifiable, Hashable {
+  let id: String
+  /// "win", "loss", "draw" or "abandoned".
+  let result: String
+  /// Already written out in the device's language.
+  let date: String
+  /// Who else played, such as "Sam, Alex"; empty when nobody is recorded.
+  let opponents: String
+}
+
 /// One deck as the app writes it for the widget (src/data/widget-sync.ts).
 struct WidgetDeck: Codable, Identifiable, Hashable {
   let id: String
@@ -19,6 +30,8 @@ struct WidgetDeck: Codable, Identifiable, Hashable {
   /// The artwork's image address (Scryfall's art crop) and its artist.
   let art: String?
   let artist: String?
+  /// Newest first. Missing in a snapshot from before the large widget.
+  let recent: [WidgetGame]?
 }
 
 struct DeckSnapshot: Codable {
