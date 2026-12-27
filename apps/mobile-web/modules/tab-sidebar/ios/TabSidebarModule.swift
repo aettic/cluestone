@@ -16,8 +16,14 @@ struct SidebarSectionRecord: Record {
   @Field var items: [SidebarItemRecord] = []
 }
 
+struct SidebarButtonRecord: Record {
+  @Field var id: String = ""
+  @Field var title: String = ""
+  @Field var symbol: String = ""
+}
+
 /**
- Adds sections of links (Pinned, Recent games, Decks) under the tabs, and a button at the bottom, in the iPad's system sidebar. The tabs
+ Adds sections of links (Pinned, Recent games, Decks) under the tabs, and buttons at the bottom, in the iPad's system sidebar. The tabs
  themselves belong to react-native-screens, which has no way to add anything else, so this finds its
  tab bar controller and appends `UITabGroup`s that show only in the sidebar.
 
@@ -32,7 +38,7 @@ public class TabSidebarModule: Module {
     Name("TabSidebar")
     Events("onSelect", "onTogglePin", "onButton")
 
-    AsyncFunction("setSections") { (sections: [SidebarSectionRecord], buttonTitle: String) in
+    AsyncFunction("setSections") { (sections: [SidebarSectionRecord], buttons: [SidebarButtonRecord]) in
       // react-native-screens uses UITab from iOS 26.1; before that the two ways of setting tabs can't mix.
       guard #available(iOS 26.1, *) else { return }
       let current: SidebarTabs
@@ -42,11 +48,11 @@ public class TabSidebarModule: Module {
         current = SidebarTabs(
           onSelect: { [weak self] section, id in self?.sendEvent("onSelect", ["section": section, "id": id]) },
           onTogglePin: { [weak self] id in self?.sendEvent("onTogglePin", ["id": id]) },
-          onButton: { [weak self] in self?.sendEvent("onButton") }
+          onButton: { [weak self] id in self?.sendEvent("onButton", ["id": id]) }
         )
         self.tabs = current
       }
-      current.update(sections, buttonTitle: buttonTitle)
+      current.update(sections, buttons: buttons)
     }.runOnQueue(.main)
   }
 }
@@ -65,12 +71,12 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   private let onSelect: (String, String) -> Void
   private let onTogglePin: (String) -> Void
-  private let onButton: () -> Void
+  private let onButton: (String) -> Void
   private weak var controller: UITabBarController?
   /// The delegate react-native-screens set (the controller itself).
   private weak var original: UITabBarControllerDelegate?
   private var sections: [SidebarSectionRecord] = []
-  private var buttonTitle = ""
+  private var buttons: [SidebarButtonRecord] = []
   private var groups: [String: UITabGroup] = [:]
   private var links: [String: UITab] = [:]
   private var details: [String: Link] = [:]
@@ -80,15 +86,15 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
   private var applying = false
   private var retries = 0
 
-  init(onSelect: @escaping (String, String) -> Void, onTogglePin: @escaping (String) -> Void, onButton: @escaping () -> Void) {
+  init(onSelect: @escaping (String, String) -> Void, onTogglePin: @escaping (String) -> Void, onButton: @escaping (String) -> Void) {
     self.onSelect = onSelect
     self.onTogglePin = onTogglePin
     self.onButton = onButton
   }
 
-  func update(_ sections: [SidebarSectionRecord], buttonTitle: String) {
+  func update(_ sections: [SidebarSectionRecord], buttons: [SidebarButtonRecord]) {
     self.sections = sections
-    self.buttonTitle = buttonTitle
+    self.buttons = buttons
     retries = 0
     apply()
   }
@@ -135,7 +141,7 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
       controller.delegate = self
     }
     controller.sidebar.delegate = self
-    if controller.sidebar.bottomBarView == nil { controller.sidebar.bottomBarView = button(for: controller) }
+    if controller.sidebar.bottomBarView == nil { controller.sidebar.bottomBarView = bottomBar(for: controller) }
   }
 
   private func findController() -> UITabBarController? {
@@ -157,16 +163,20 @@ private final class SidebarTabs: NSObject, UITabBarControllerDelegate, UITabBarC
 
   // MARK: Building
 
-  /// The button under the list. It stays in view however long the list is and whichever sections are folded.
-  private func button(for controller: UITabBarController) -> UIView {
-    var look = UIButton.Configuration.plain()
-    look.title = buttonTitle
-    look.image = UIImage(systemName: "plus")
-    look.imagePadding = 8
-    let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.onButton() })
-    button.contentHorizontalAlignment = .leading
-    button.tintColor = controller.tabBar.tintColor
-    return button
+  /// The buttons under the list. They stay in view however long the list is and whichever sections are folded.
+  private func bottomBar(for controller: UITabBarController) -> UIView {
+    let bar = UIStackView(arrangedSubviews: buttons.map { item in
+      var look = UIButton.Configuration.plain()
+      look.title = item.title
+      look.image = UIImage(systemName: item.symbol)
+      look.imagePadding = 8
+      let button = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in self?.onButton(item.id) })
+      button.contentHorizontalAlignment = .leading
+      button.tintColor = controller.tabBar.tintColor
+      return button
+    })
+    bar.axis = .vertical
+    return bar
   }
 
   private func group(for section: SidebarSectionRecord) -> UITabGroup {

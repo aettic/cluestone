@@ -7,10 +7,15 @@ import { onDataChanged } from '@/data/data-changes';
 import { formatPlayedDay, loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { readPinnedDecks, togglePinnedDeck } from '@/data/pinned-decks';
 import { useSelfProfileId } from '@/data/profile';
-import { hasTabSidebar, listenToSidebar, setSidebarSections } from '../../modules/tab-sidebar';
+import { type SidebarButton, hasTabSidebar, listenToSidebar, setSidebarSections } from '../../modules/tab-sidebar';
 
 /** How many games the Recent games section shows. */
 const recentGames = 5;
+
+const buttons: SidebarButton[] = [
+  { id: 'game', title: 'New game', symbol: 'play.circle' },
+  { id: 'deck', title: 'New deck', symbol: 'rectangle.stack.badge.plus' },
+];
 
 /** "Loss · Dec 25" */
 function describeGame(game: GameSummary): string {
@@ -22,7 +27,7 @@ function describeGame(game: GameSummary): string {
 /**
  * Fills the iPad's system sidebar under the tabs, like Photos, each link with a thumbnail of the
  * deck's art: Pinned (the decks you pinned), Recent games, then Decks and Work in progress by name,
- * folded until opened. Press and hold pins or unpins a deck. A New deck button stays at the
+ * folded until opened. Press and hold pins or unpins a deck. New game and New deck stay at the
  * bottom. Renders nothing itself.
  */
 export function SidebarSections() {
@@ -71,7 +76,7 @@ export function SidebarSections() {
           { id: 'decks', title: 'Decks', collapsed: true, items: byName.filter((deck) => deck.status !== 'wip' && deck.status !== 'archived').map(item) },
           { id: 'wip', title: 'Work in progress', collapsed: true, items: byName.filter((deck) => deck.status === 'wip').map(item) },
         ],
-        'New deck',
+        buttons,
       );
     };
     const refresh = () => void load().catch((reason: unknown) => console.warn('Could not load the sidebar', reason));
@@ -95,8 +100,12 @@ export function SidebarSections() {
           if (path.current.startsWith(`${tab}/`)) router.replace(target);
           else router.navigate(target);
         },
-        // The form opens on the deck list, so a deck's page gives way to it.
-        onButton: () => (path.current.startsWith('/decks/') ? router.dismissTo('/decks?new=1') : router.navigate('/decks?new=1')),
+        onButton: (id) => {
+          if (id === 'game') router.navigate(`/tracker?new=${Date.now()}`);
+          // The form opens on the deck list, so a deck's page gives way to it.
+          else if (path.current.startsWith('/decks/')) router.dismissTo('/decks?new=1');
+          else router.navigate('/decks?new=1');
+        },
         onTogglePin: (id) => void togglePinnedDeck(db, id).catch((reason: unknown) => console.warn('Could not pin the deck', reason)),
       }),
     [db, router],
