@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -25,7 +25,9 @@ export function HomeLogo({ size, color }: { size: number; color: string }) {
   return (
     <View style={{ width: size, height: size }}>
       <Aura size={size + spill * 2} spill={spill} />
-      <SvgXml xml={cluestoneLogo} width={size} height={size} color={color} />
+      <View style={styles.mark}>
+        <SvgXml xml={cluestoneLogo} width={size} height={size} color={color} />
+      </View>
     </View>
   );
 }
@@ -84,17 +86,19 @@ function AuraBlob({ blob, radius }: { blob: Blob; radius: number }) {
     return () => cancelAnimation(appear);
   }, [blob, appear]);
   const fadeIn = useAnimatedStyle(() => ({ opacity: appear.value }));
+  // Unique per cloud: on the web every SVG shares one page, so a shared id would make them all use the first gradient.
+  const gid = `glow-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const size = radius * 2;
   const cloud = radius * blob.size * 2;
   const dot = (index: number) => (
     <Svg width={cloud} height={cloud}>
       <Defs>
-        <RadialGradient id="g" cx="50%" cy="50%" r="50%">
+        <RadialGradient id={`${gid}-${index}`} cx="50%" cy="50%" r="50%">
           <Stop offset="0" stopColor={`rgb(${tones[index]})`} stopOpacity={0.95} />
           <Stop offset="1" stopColor={`rgb(${tones[index]})`} stopOpacity={0} />
         </RadialGradient>
       </Defs>
-      <Circle cx={cloud / 2} cy={cloud / 2} r={cloud / 2} fill="url(#g)" />
+      <Circle cx={cloud / 2} cy={cloud / 2} r={cloud / 2} fill={`url(#${gid}-${index})`} />
     </Svg>
   );
   return (
@@ -120,5 +124,8 @@ function Aura({ size, spill }: { size: number; spill: number }) {
 
 const styles = StyleSheet.create({
   // Wider than the logo, so the light spills softly round it.
-  aura: { position: 'absolute' },
+  aura: { position: 'absolute', zIndex: 0 },
+  // Positioned and above the aura, so the light always glows behind the logo (on the web, positioned
+  // layers paint over plain ones).
+  mark: { position: 'relative', zIndex: 1 },
 });
