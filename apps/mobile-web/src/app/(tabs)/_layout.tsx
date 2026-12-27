@@ -1,13 +1,14 @@
 import { Stack, router, useSegments } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useDuoPageInset } from '@/components/duo-bar';
+import { SidebarSections } from '@/components/sidebar-sections';
 import { Toolbar, tabButtons } from '@/components/toolbar';
 import { useTrackerFullScreen } from '@/components/tracker-status';
-import { isNativeChrome, useShortScreen } from '@/components/use-small-screen';
+import { isIPad, isNativeChrome, useShortScreen } from '@/components/use-small-screen';
 import { usePalette } from '@/theme/use-palette';
 
 export default function TabsLayout() {
@@ -18,7 +19,7 @@ export default function TabsLayout() {
 function TopBarTabs() {
   return (
     <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
-      <Tabs.Screen name="index" options={{ title: 'Cluestone' }} />
+      <Tabs.Screen name="(home)" options={{ title: 'Cluestone' }} />
       <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
       <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
       <Tabs.Screen name="games" options={{ title: 'Games' }} />
@@ -51,7 +52,7 @@ function DuoTabsBody() {
   return (
     <View style={{ flex: 1 }}>
       {/* On iPad the tab bar can turn into the system sidebar (landscape / wide windows), like Notes and Files. */}
-      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short} sidebarAdaptable={Platform.OS === 'ios' && Platform.isPad} preferredPlacement={Platform.OS === 'ios' && Platform.isPad ? 'sidebar' : undefined}>
+      <NativeTabs tintColor={colors.tint} hidden={trackerFullScreen || short} sidebarAdaptable={isIPad} preferredPlacement={isIPad ? 'sidebar' : undefined}>
         {tabButtons.map(({ route, label, sfSymbol }) => (
           <NativeTabs.Trigger key={route} name={route}>
             <NativeTabs.Trigger.Icon sf={sfSymbol} />
@@ -59,6 +60,7 @@ function DuoTabsBody() {
           </NativeTabs.Trigger>
         ))}
       </NativeTabs>
+      {isIPad && <SidebarSections />}
       {short && !trackerFullScreen && <TabsMenuButton />}
     </View>
   );
@@ -73,7 +75,7 @@ function TabsMenuButton() {
   const colors = usePalette();
   const segments = useSegments() as string[];
   const tabIndex = segments.indexOf('(tabs)');
-  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? 'index';
+  const route = (tabIndex >= 0 ? segments[tabIndex + 1] : undefined) ?? '(home)';
   const current = tabButtons.find((tab) => tab.route === route) ?? tabButtons[0]!;
   return (
     <Stack.Toolbar placement="bottom">

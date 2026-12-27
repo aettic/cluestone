@@ -1,0 +1,11 @@
+{
+  // Cloudflare deploys the exported web app (npm run build:web) as static files.
+  // Unknown paths fall back to index.html so links and refreshes work.
+  // The cross-origin headers the in-browser database needs are in apps/mobile-web/public/_headers.
+  "name": "cluestone",
+  "compatibility_date": "2026-12-26",
+  "assets": {
+    "directory": "./apps/mobile-web/dist",
+    "not_found_handling": "single-page-application"
+  }
+}

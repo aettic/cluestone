@@ -18,7 +18,12 @@
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://matrrcboptsuddbihqcb.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_KEY": "sb_publishable_Hxk5BWGH6pvbRMBjLzdk6Q_9CjNlskx",
+        "EXPO_PUBLIC_POWERSYNC_URL": "https://6b2015c3cccfdb19994fe70c.powersync.journeyapps.com"
+      }
     }
   },
   "submit": {

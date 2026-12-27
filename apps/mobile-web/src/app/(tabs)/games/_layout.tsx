@@ -1,6 +1,6 @@
-import { Stack } from 'expo-router';
+import { TabStack } from '@/components/tab-stack';
 
 /** The game history, a game's own page, and logging a game by hand. */
 export default function GamesLayout() {
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return <TabStack />;
 }

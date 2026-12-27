@@ -22,6 +22,8 @@ const types = {
 createServer((request, response) => {
   const path = normalize(decodeURIComponent(new URL(request.url ?? '/', 'http://localhost').pathname));
   let file = join(root, path);
+  // Like most static hosts, /privacy serves privacy.html.
+  if (!existsSync(file) && existsSync(`${file}.html`)) file = `${file}.html`;
   if (!file.startsWith(root) || !existsSync(file) || statSync(file).isDirectory()) file = join(root, 'index.html');
   response.setHeader('Cross-Origin-Embedder-Policy', 'credentialless');
   response.setHeader('Cross-Origin-Opener-Policy', 'same-origin');

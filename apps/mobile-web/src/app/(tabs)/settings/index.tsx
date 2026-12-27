@@ -14,7 +14,7 @@ import { Body, Card, Screen } from '@/components/screen';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { spacing } from '@/theme/colors';
 import { isIPhoneDuo } from '@/components/use-small-screen';
-import { useHinge } from '../../../modules/duo-hinge';
+import { useHinge } from '../../../../modules/duo-hinge';
 import { tentMinAngle } from '@/components/tent-pose';
 import { useProppedUp } from '@/components/propped-up';
 import { usePalette } from '@/theme/use-palette';
@@ -169,6 +169,15 @@ export default function SettingsScreen() {
           onPress={() => Linking.openURL('https://scryfall.com/docs/api')}
           style={styles.linkButton}>
           <Text style={[styles.link, { color: colors.tint }]}>scryfall.com/docs/api</Text>
+        </Pressable>
+      </Card>
+      <Card>
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel="Privacy policy"
+          onPress={() => Linking.openURL('https://cluestoneapp.com/privacy')}
+          style={styles.linkButton}>
+          <Text style={[styles.link, { color: colors.tint }]}>Privacy policy</Text>
         </Pressable>
       </Card>
       <Card>

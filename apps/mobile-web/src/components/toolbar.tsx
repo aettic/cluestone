@@ -16,7 +16,7 @@ import { usePalette } from '@/theme/use-palette';
 // `path` is the tab's main page: pressing the tab you're already on goes back to it.
 // `sfSymbol` stands in for the icon in the native menu on iPhone Duo (see duo-bar.tsx).
 export const tabButtons: { route: string; path: Href; label: string; Icon: LucideIcon; sfSymbol: SFSymbol }[] = [
-  { route: 'index', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
+  { route: '(home)', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
   { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers, sfSymbol: 'square.stack.3d.up' },
   { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight, sfSymbol: 'trophy' },
   { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse, sfSymbol: 'waveform.path.ecg' },
