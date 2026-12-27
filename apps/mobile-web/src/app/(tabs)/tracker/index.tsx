@@ -14,7 +14,6 @@ import {
   seatRows,
   setActiveSeat,
   setPartner,
-  setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
@@ -96,7 +95,7 @@ export default function TrackerScreen() {
 function TrackerLoader() {
   const [settings] = useTrackerSettings();
   const saved = useSavedGame(() =>
-    newGame({ seatCount: 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
+    newGame({ seatCount: settings.seatCount ?? 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
   );
   const colors = usePalette();
   if (!saved.game) {
@@ -248,7 +247,8 @@ function Tracker({
   const [nextDeck, setNextDeck] = useState<string>();
   const close = () => setDialog(undefined);
   /** `deckId`: your deck for the new game, in your seat. */
-  const startNewGame = (seatCount: SeatCount = game.seatCount, deckId?: string) => {
+  const startNewGame = (deckId?: string, using = settings) => {
+    const seatCount: SeatCount = using.seatCount ?? game.seatCount;
     // The same table keeps its Partner toggles; a different number of players starts fresh.
     const partner = seatCount === game.seatCount ? game.partner : undefined;
     // The same table also keeps its players and decks, for the next game with the same group.
@@ -258,7 +258,7 @@ function Tracker({
       setPartnerArt(new Map());
       setCommanderArt(new Map());
     }
-    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
+    startOver(newGame({ seatCount, startingLife: using.startingLife, syncCommanderDamage: using.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
     if (deckId) {
@@ -473,7 +473,7 @@ function Tracker({
                       onChange={(delta) =>
                         setGame((current) =>
                           changeCommanderDamage(
-                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            current,
                             seat,
                             open.source,
                             open.slot,
@@ -527,7 +527,7 @@ function Tracker({
                       onChange={(delta) =>
                         setGame((current) =>
                           changeCommanderDamage(
-                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            current,
                             seat,
                             open.source,
                             open.slot,
@@ -589,7 +589,7 @@ function Tracker({
                       // The sync setting lives in Settings (tab or menu); apply it as damage changes.
                       onChange={(slot, delta) =>
                         setGame((current) =>
-                          changeCommanderDamage(setSyncCommanderDamage(current, settings.syncCommanderDamage), damageSeat, seat, slot, delta),
+                          changeCommanderDamage(current, damageSeat, seat, slot, delta),
                         )
                       }
                     />
@@ -654,12 +654,24 @@ function Tracker({
           onClose={() => setMenuAt(undefined)}
         />
       )}
-      {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          settings={settings}
+          seatCount={game.seatCount}
+          unfinished={playing || paused}
+          onApply={(next, startNew) => {
+            setSettings(next);
+            if (startNew) startNewGame(undefined, next);
+            else close();
+          }}
+          onClose={close}
+        />
+      )}
       {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
       {nextDeck && (
         <NewGameDialog
           unfinished={playing || paused}
-          onStart={() => startNewGame(game.seatCount, nextDeck)}
+          onStart={() => startNewGame(nextDeck)}
           onClose={() => setNextDeck(undefined)}
         />
       )}

@@ -40,6 +40,37 @@ test('a new game asked for with a deck seats that deck', async ({ page }) => {
   await expect(page.locator('[data-testid^="seat-"]').getByText(/· Moth-Eaten/)).toHaveCount(1);
 });
 
+test('tracker settings wait for the checkmark, then start a new game or apply to the next one', async ({ page }) => {
+  await page.goto('/tracker');
+  const openSettings = async () => {
+    await page.getByTestId('turn-button').click({ delay: 900 });
+    await page.getByTestId('game-menu').getByRole('button', { name: 'Settings' }).click();
+  };
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const ask = page.getByRole('dialog', { name: 'Apply these settings?' });
+
+  // Resuming keeps the game on the table as it is.
+  await openSettings();
+  await settings.getByRole('button', { name: '5 players' }).click();
+  await settings.getByRole('button', { name: 'Start at 20 life' }).click();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await ask.getByRole('button', { name: 'Apply and resume game' }).click();
+  await expect(page.getByLabel('Seat 1 life')).toHaveText('40');
+  await expect(page.getByLabel('Seat 5 life')).toHaveCount(0);
+
+  // Nothing changed this time, so there is nothing to ask.
+  await openSettings();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await expect(settings).toBeHidden();
+  await expect(ask).toBeHidden();
+
+  await openSettings();
+  await settings.getByRole('button', { name: 'Start at 60 life' }).click();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await ask.getByRole('button', { name: 'Apply and start new game' }).click();
+  await expect(page.getByLabel('Seat 5 life')).toHaveText('60');
+});
+
 test('each half of a seat is a tap zone', async ({ page }) => {
   await page.goto('/tracker');
   const life = page.getByLabel('Seat 2 life');
