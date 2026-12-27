@@ -20,4 +20,4 @@ The pips, trophy, swords, and nib are PNGs in `apps/mobile-web/assets/widget`, d
 
 ## Building
 
-EAS registers the widget's own app ID (`com.aettic.cluestone.CluestoneWidgets`) and the App Group, and asks to update the provisioning profiles: say yes. A local build wants `ios.appleTeamId` set in `app.json`.
+EAS registers the widget's own app ID (`com.aettic.cluestone.CluestoneWidgets`) and the App Group, and asks to update the provisioning profiles: say yes. `ios.appleTeamId` is set in `app.json` so a local `expo prebuild` signs the app and the widget.

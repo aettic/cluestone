@@ -12,6 +12,7 @@
       "icon": "./assets/expo.icon",
       "supportsTablet": true,
       "usesAppleSignIn": true,
+      "appleTeamId": "P6N7ZC5ZF5",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "UIViewControllerBasedStatusBarAppearance": false
