@@ -19,7 +19,6 @@ import {
   defaultSeatColors,
   defaultStartingLife,
   seatColors,
-  turnOrder,
 } from './tracker';
 
 interface PluginSnapshot {
@@ -99,7 +98,8 @@ export function readPluginLifeGame(value: unknown): PluginLifeGame | undefined {
     return clone({ life, damage, colors, startingPlayer, turn, player: game.player, round: game.round, history: game.history });
   }
   if (count !== 4 || !Array.isArray(game.rounds)) return undefined;
-  const seats = turnOrder(count);
+  // The plugin numbered its 4 seats left to right in both rows, so play went 1, 2, 4, 3.
+  const seats = [0, 1, 3, 2];
   const history: PluginLifeGame['history'] = {};
   for (const entry of game.rounds) {
     if (

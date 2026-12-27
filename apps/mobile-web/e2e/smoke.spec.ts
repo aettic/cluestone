@@ -14,6 +14,63 @@ test('opens the tracker and changes life', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('a new game asked for with a deck seats that deck', async ({ page }) => {
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deck = page.url().split('/decks/')[1]!.split(/[?/]/)[0]!;
+
+  // As the Home Screen widget's New game button does: it always asks, whatever is on the table.
+  const confirm = page.getByRole('dialog', { name: 'Start a new game?' });
+  await page.goto(`/tracker?new=1&deck=${deck}`);
+  await confirm.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByText(/· Moth-Eaten/).first()).toBeVisible();
+
+  // A game being played is replaced, and the deck still gets its seat, once.
+  await page.getByLabel('Seat 4 lose 1 life').click();
+  await expect(page.getByLabel('Seat 4 life')).toHaveText('39');
+  // Changes are saved shortly after they happen, and page.goto reloads the app.
+  await page.waitForTimeout(1000);
+  await page.goto(`/tracker?new=2&deck=${deck}`);
+  await expect(confirm).toContainText('won’t be saved');
+  await confirm.getByRole('button', { name: 'New game' }).click();
+  await expect(page.getByLabel('Seat 4 life')).toHaveText('40');
+  await expect(page.locator('[data-testid^="seat-"]').getByText(/· Moth-Eaten/)).toHaveCount(1);
+});
+
+test('tracker settings wait for the checkmark, then start a new game or apply to the next one', async ({ page }) => {
+  await page.goto('/tracker');
+  const openSettings = async () => {
+    await page.getByTestId('turn-button').click({ delay: 900 });
+    await page.getByTestId('game-menu').getByRole('button', { name: 'Settings' }).click();
+  };
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  const ask = page.getByRole('dialog', { name: 'Apply these settings?' });
+
+  // Resuming keeps the game on the table as it is.
+  await openSettings();
+  await settings.getByRole('button', { name: '5 players' }).click();
+  await settings.getByRole('button', { name: 'Start at 20 life' }).click();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await ask.getByRole('button', { name: 'Apply and resume game' }).click();
+  await expect(page.getByLabel('Seat 1 life')).toHaveText('40');
+  await expect(page.getByLabel('Seat 5 life')).toHaveCount(0);
+
+  // Nothing changed this time, so there is nothing to ask.
+  await openSettings();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await expect(settings).toBeHidden();
+  await expect(ask).toBeHidden();
+
+  await openSettings();
+  await settings.getByRole('button', { name: 'Start at 60 life' }).click();
+  await settings.getByRole('button', { name: 'Done' }).click();
+  await ask.getByRole('button', { name: 'Apply and start new game' }).click();
+  await expect(page.getByLabel('Seat 5 life')).toHaveText('60');
+});
+
 test('each half of a seat is a tap zone', async ({ page }) => {
   await page.goto('/tracker');
   const life = page.getByLabel('Seat 2 life');

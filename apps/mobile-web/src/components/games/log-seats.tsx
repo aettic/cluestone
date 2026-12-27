@@ -1,4 +1,4 @@
-import { type GameEnding, turnOrder } from '@cluestone/domain';
+import { type GameEnding, seatRows } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { Check, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -17,8 +17,7 @@ export interface LogSeat {
 }
 
 /**
- * The seats of a game being logged, laid out like the tracker: the far side
- * left to right, the near side right to left. Each seat shows its color, or
+ * The seats of a game being logged, laid out like the tracker (seatRows). Each seat shows its color, or
  * its deck's art once a deck is chosen. Tapping a seat chooses who played it;
  * the box in its corner marks the winner.
  */
@@ -34,10 +33,8 @@ export function LogSeats({
   onChoose?: (seat: number) => void;
   onEnding: (ending: GameEnding | undefined) => void;
 }) {
-  const order = turnOrder(seats.length);
-  const far = Math.floor(seats.length / 2);
-  // As in the replay: the far side, then the near side.
-  const rows = [order.slice(0, far), order.slice(far).reverse()];
+  // As in the tracker and the replay: the far side, then the near side.
+  const rows = seatRows(seats.length);
   const winner = ending?.kind === 'win' ? ending.seat : undefined;
 
   return (

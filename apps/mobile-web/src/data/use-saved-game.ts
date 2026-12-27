@@ -2,7 +2,7 @@ import { copyGameSeats, discardUnfinishedGame, loadUnfinishedGame, saveTrackerGa
 import type { TrackerGame } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useDatabase } from '@/data/database';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 /** Waits this long after the last change before writing, so quick taps make one save. */
@@ -44,8 +44,10 @@ export function useSavedGame(create: () => TrackerGame) {
   }, [db]);
 
   // Save after changes settle, and right away when the app goes to the background or the screen closes.
+  // A layout effect, so it runs before the tracker's own effects: one of those may start a new game,
+  // which this would otherwise put back to the old one.
   const latest = useRef(state);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = state;
   }, [state]);
   const saved = useRef<TrackerGame>(undefined);

@@ -11,17 +11,17 @@ import {
   pauseGame,
   resumeGame,
   rewindTo,
+  seatRows,
   setActiveSeat,
   setPartner,
-  setSyncCommanderDamage,
   turnOrder,
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
-import { Maximize } from 'lucide-react-native';
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useDatabase } from '@/data/database';
+import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
+import { readSelfProfile, useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
@@ -46,7 +46,7 @@ import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
-import { EndGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { EndGameDialog, NewGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -95,7 +95,7 @@ export default function TrackerScreen() {
 function TrackerLoader() {
   const [settings] = useTrackerSettings();
   const saved = useSavedGame(() =>
-    newGame({ seatCount: 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
+    newGame({ seatCount: settings.seatCount ?? 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
   );
   const colors = usePalette();
   if (!saved.game) {
@@ -214,10 +214,6 @@ function Tracker({
   const duo = isNativeChrome;
   const [fullScreenSetting, setFullScreen] = useTrackerFullScreen();
   const fullScreen = duo && fullScreenSetting;
-  useToolbarActions(
-    duo && !fullScreen ? [{ key: 'full-screen', label: 'Full screen', Icon: Maximize, sfSymbol: 'arrow.up.left.and.arrow.down.right', onPress: () => setFullScreen(true) }] : [],
-    `${duo} ${fullScreen}`,
-  );
   // The side bar is a safe area on its side (seen through the tabs' own safe-area provider):
   // the seats stop short of it, and the seats on that side aren't in the display's corners.
   // With horizontal bars the native bar is above the tracker, so nothing changes at the sides.
@@ -232,9 +228,7 @@ function Tracker({
   const paused = game.status === 'paused';
   // The damage view only lasts while the game is being played.
   const damageSeat = swipes && playing && damageFor !== undefined && damageFor < game.seatCount ? damageFor : undefined;
-  const order = turnOrder(game.seatCount);
-  const far = Math.floor(game.seatCount / 2);
-  const rows = [order.slice(0, far), order.slice(far).reverse()];
+  const rows = seatRows(game.seatCount);
   const columns = Math.max(...rows.map((row) => row.length));
   const seatWidth = (boardSize.width - spacing.sm * (columns - 1)) / columns;
   const seatHeight = (boardSize.height - spacing.sm * (rows.length - 1)) / rows.length;
@@ -245,8 +239,16 @@ function Tracker({
     : baseMetrics;
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
+  // iPhone and iPad: once a game is over, its two buttons are in the bar at the top right (the Duo's
+  // side strip), where the tabs can't cover them. Full screen has no bar, so they stay on the page.
+  const over = !playing && !paused;
+  const barButtons = duo && !fullScreen;
+  /** The deck the Home Screen widget asked for a new game with, while the tracker asks whether to start it. */
+  const [nextDeck, setNextDeck] = useState<string>();
   const close = () => setDialog(undefined);
-  const startNewGame = (seatCount: SeatCount = game.seatCount) => {
+  /** `deckId`: your deck for the new game, in your seat. */
+  const startNewGame = (deckId?: string, using = settings) => {
+    const seatCount: SeatCount = using.seatCount ?? game.seatCount;
     // The same table keeps its Partner toggles; a different number of players starts fresh.
     const partner = seatCount === game.seatCount ? game.partner : undefined;
     // The same table also keeps its players and decks, for the next game with the same group.
@@ -256,22 +258,59 @@ function Tracker({
       setPartnerArt(new Map());
       setCommanderArt(new Map());
     }
-    startOver(newGame({ seatCount, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage, partner }), {
+    startOver(newGame({ seatCount, startingLife: using.startingLife, syncCommanderDamage: using.syncCommanderDamage, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
+    if (deckId) {
+      withGame(async (gameId) => {
+        const profile = await readSelfProfile(db);
+        if (!profile) return;
+        // Your seat at this table, else the first empty one, else the first.
+        const table = await listGameSeats(db, gameId);
+        const empty = turnOrder(seatCount).find((seat) => !table.some((entry) => entry.seat === seat));
+        const seat = table.find((entry) => entry.profile_id === profile.id)?.seat ?? empty ?? 0;
+        // The new deck decides whether the seat has a partner, as when choosing it by hand.
+        setGame((current) => setPartner(current, seat, false));
+        await setGameSeat(db, gameId, seat, { profileId: profile.id, deckId }, randomUUID);
+      }).catch((error: unknown) => console.warn('Could not seat the deck', error));
+    }
     close();
+    setNextDeck(undefined);
     setPanel(undefined);
     setDamageFor(undefined);
   };
+  useToolbarActions(
+    barButtons
+      ? [
+          ...(over
+            ? [
+                { key: 'new-game', label: 'New game', Icon: Plus, sfSymbol: 'plus' as const, primary: true, onPress: () => startNewGame() },
+                { key: 'record', label: 'Players and notes', Icon: NotebookPen, sfSymbol: 'square.and.pencil' as const, onPress: () => setPanel({ kind: 'record' }) },
+              ]
+            : []),
+          { key: 'full-screen', label: 'Full screen', Icon: Maximize, sfSymbol: 'arrow.up.left.and.arrow.down.right' as const, onPress: () => setFullScreen(true) },
+        ]
+      : [],
+    `${barButtons} ${over}`,
+  );
   // Home's Add menu asks for a fresh game (/tracker?new=…), once. A game still being played asks
-  // before it is replaced; one that has ended just starts the next.
-  const { new: freshRequest } = useLocalSearchParams<{ new?: string }>();
-  const router = useRouter();
+  // before it is replaced; one that has ended just starts the next. The Home Screen widget also
+  // names the deck to play (/tracker?new=…&deck=…), and always asks, whatever is on the table.
+  const { new: freshRequest, deck: requestedDeck } = useLocalSearchParams<{ new?: string; deck?: string }>();
+  const navigation = useNavigation<{ setParams: (params: { new?: string; deck?: string }) => void }>();
   useEffect(() => {
     if (!freshRequest) return;
-    router.setParams({ new: undefined });
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
-    if (game.status === 'in_progress' || game.status === 'paused') setDialog('reset');
+    // On this page's own route: the router's setParams would change whichever screen is in front, such
+    // as a dialog on iPhone and iPad, and the request would stay here and hide the next one.
+    navigation.setParams({ new: undefined, deck: undefined });
+    if (requestedDeck) {
+      // Whatever was open belongs to the game this would replace.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a one-shot route param has to become state
+      close();
+      setMenuAt(undefined);
+      setPanel(undefined);
+      setNextDeck(requestedDeck);
+    } else if (game.status === 'in_progress' || game.status === 'paused') setDialog('reset');
     else startNewGame();
     // Only the request itself should trigger this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -338,33 +377,36 @@ function Tracker({
         tracker goes full screen.
       */}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
-      {(offer || !playing) && (
-        <Card>
-          {playing && offer && (
-            <>
-              <Body muted>
-                {offer.winnerSeat === undefined ? 'No players are left in.' : `Only ${names[offer.winnerSeat]} is left in.`} End the game?
-              </Body>
+      {(paused || (playing && offer) || (over && !barButtons)) && (
+        // On iPad the page runs under the bar at the top, so the card and its buttons start below it.
+        <View style={barButtons && { paddingTop: safe.top }}>
+          <Card>
+            {playing && offer && (
+              <>
+                <Body muted>
+                  {offer.winnerSeat === undefined ? 'No players are left in.' : `Only ${names[offer.winnerSeat]} is left in.`} End the game?
+                </Body>
+                <DialogActions>
+                  <DialogButton label="End game" onPress={() => setDialog('end')} />
+                </DialogActions>
+              </>
+            )}
+            {paused && (
+              <>
+                <Body muted>The game is paused. Life and turns are locked until you resume.</Body>
+                <DialogActions>
+                  <DialogButton label="Resume" kind="primary" onPress={() => setGame(resumeGame)} />
+                </DialogActions>
+              </>
+            )}
+            {over && (
               <DialogActions>
-                <DialogButton label="End game" onPress={() => setDialog('end')} />
+                <DialogButton label="Players and notes" onPress={() => setPanel({ kind: 'record' })} />
+                <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
               </DialogActions>
-            </>
-          )}
-          {paused && (
-            <>
-              <Body muted>The game is paused. Life and turns are locked until you resume.</Body>
-              <DialogActions>
-                <DialogButton label="Resume" kind="primary" onPress={() => setGame(resumeGame)} />
-              </DialogActions>
-            </>
-          )}
-          {!playing && !paused && (
-            <DialogActions>
-              <DialogButton label="Players and notes" onPress={() => setPanel({ kind: 'record' })} />
-              <DialogButton label="New game" kind="primary" onPress={() => startNewGame()} />
-            </DialogActions>
-          )}
-        </Card>
+            )}
+          </Card>
+        </View>
       )}
       <View
         style={[styles.board, paused && styles.locked]}
@@ -431,7 +473,7 @@ function Tracker({
                       onChange={(delta) =>
                         setGame((current) =>
                           changeCommanderDamage(
-                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            current,
                             seat,
                             open.source,
                             open.slot,
@@ -485,7 +527,7 @@ function Tracker({
                       onChange={(delta) =>
                         setGame((current) =>
                           changeCommanderDamage(
-                            setSyncCommanderDamage(current, settings.syncCommanderDamage),
+                            current,
                             seat,
                             open.source,
                             open.slot,
@@ -547,7 +589,7 @@ function Tracker({
                       // The sync setting lives in Settings (tab or menu); apply it as damage changes.
                       onChange={(slot, delta) =>
                         setGame((current) =>
-                          changeCommanderDamage(setSyncCommanderDamage(current, settings.syncCommanderDamage), damageSeat, seat, slot, delta),
+                          changeCommanderDamage(current, damageSeat, seat, slot, delta),
                         )
                       }
                     />
@@ -612,8 +654,27 @@ function Tracker({
           onClose={() => setMenuAt(undefined)}
         />
       )}
-      {dialog === 'settings' && <SettingsDialog settings={settings} seatCount={game.seatCount} onChange={setSettings} onNewGame={startNewGame} onClose={close} />}
+      {dialog === 'settings' && (
+        <SettingsDialog
+          settings={settings}
+          seatCount={game.seatCount}
+          unfinished={playing || paused}
+          onApply={(next, startNew) => {
+            setSettings(next);
+            if (startNew) startNewGame(undefined, next);
+            else close();
+          }}
+          onClose={close}
+        />
+      )}
       {dialog === 'reset' && <ResetDialog startingLife={settings.startingLife} onReset={() => startNewGame()} onClose={close} />}
+      {nextDeck && (
+        <NewGameDialog
+          unfinished={playing || paused}
+          onStart={() => startNewGame(nextDeck)}
+          onClose={() => setNextDeck(undefined)}
+        />
+      )}
       {dialog === 'end' && (
         <EndGameDialog
           game={game}
