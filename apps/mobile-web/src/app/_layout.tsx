@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Suspense } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
@@ -14,7 +14,7 @@ import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TentSlideshow } from '@/components/tent-slideshow';
 import { WidgetSync } from '@/components/widget-sync';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
-import { TrackerStatusProvider } from '@/components/tracker-status';
+import { TrackerStatusProvider, useTrackerFullScreen } from '@/components/tracker-status';
 import { isIPad, isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { cardGrowCss } from '@/components/deck/card-flip';
@@ -107,10 +107,15 @@ export default function RootLayout() {
  */
 function RootStack() {
   const duoBar = useDuoBarOptions();
+  const [trackerFullScreen] = useTrackerFullScreen();
+  const onTracker = (useSegments() as string[]).includes('tracker');
+  // iOS hides the status bar for a screen, not for the app: apps built with the iOS 27 SDK can't
+  // do the latter, so the <StatusBar hidden> elsewhere has no effect on iPhone and iPad.
+  const statusBarHidden = isNativeChrome ? onTracker && trackerFullScreen : undefined;
   return (
     <Stack screenOptions={{ headerShown: false }}>
       {/* On iPad each tab's own stack has the bar instead (see tab-stack.tsx). */}
-      <Stack.Screen name="(tabs)" options={isIPad ? undefined : duoBar} />
+      <Stack.Screen name="(tabs)" options={{ ...(isIPad ? undefined : duoBar), statusBarHidden }} />
       {/* Dialogs on iOS and iPadOS: real full-screen screens with their buttons in the navigation bar. */}
       <Stack.Screen name="dialog" options={{ presentation: 'fullScreenModal', headerShown: true, animation: 'slide_from_bottom' }} />
     </Stack>

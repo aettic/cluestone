@@ -15,7 +15,7 @@
       "appleTeamId": "P6N7ZC5ZF5",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "UIViewControllerBasedStatusBarAppearance": false
+        "UIViewControllerBasedStatusBarAppearance": true
       },
       "entitlements": {
         "com.apple.security.application-groups": [
