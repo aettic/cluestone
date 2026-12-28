@@ -20,6 +20,7 @@ import { ResultDialog } from '@/components/games/result-dialog';
 import { SwipeRow } from '@/components/games/swipe-row';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body, Card } from '@/components/screen';
+import { Tip, TipText } from '@/components/tip';
 import { SelectField } from '@/components/select-field';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -245,6 +246,10 @@ export default function GamesScreen() {
 
   const timeline = (
     <View>
+      <Tip id="insights" title="Insights">
+        <TipText>Every game you track or log lands here, with deck revisions between them, so you can see how a deck changed and how it played.</TipText>
+        <TipText>Pick a deck to focus on it, tap a revision to compare it with another, and tap a game for its details and notes.</TipText>
+      </Tip>
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (

@@ -52,6 +52,7 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
+import { Tip, TipText } from '@/components/tip';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
@@ -376,6 +377,13 @@ function Tracker({
         keeps its side bar, clock and all (with the app's buttons in it), until the
         tracker goes full screen.
       */}
+      {focused && (
+        <Tip id="tracker" title="Running a game" overlay>
+          <TipText>Tap the left half of a seat to lose life and the right half to gain it. Hold to change by 10.</TipText>
+          {swipes && <TipText>Swipe a seat sideways for commander damage, or up or down for its player drawer.</TipText>}
+          <TipText>Tap the center button for Random, Extra turn, Rewind to go back in the game, and End game.</TipText>
+        </Tip>
+      )}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
       {(paused || (playing && offer) || (over && !barButtons)) && (
         // On iPad the page runs under the bar at the top, so the card and its buttons start below it.

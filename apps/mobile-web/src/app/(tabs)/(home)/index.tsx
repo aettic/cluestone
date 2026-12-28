@@ -10,6 +10,7 @@ import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
+import { Tip, TipText } from '@/components/tip';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
@@ -79,6 +80,12 @@ export default function HomeScreen() {
           CLUESTONE
         </Text>
       </View>
+
+      <Tip id="welcome" title="Welcome to Cluestone" buttonLabel="Let's go">
+        <TipText>Cluestone keeps your Commander decks, the games you play with them, and how each deck changes over time.</TipText>
+        <TipText>Build or import a deck in Decks, run a game in Play, and look back at games and deck changes in Insights.</TipText>
+        <TipText>Small tips like this one show up the first time you visit a screen. You can bring them all back from Settings.</TipText>
+      </Tip>
 
       {steps.length > 0 && (
         <View style={styles.section}>
