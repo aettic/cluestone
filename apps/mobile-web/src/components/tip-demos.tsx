@@ -1,6 +1,17 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { StyleSheet, Text, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { GameMenu } from '@/components/game-menu';
 import { HomeLogo } from '@/components/home/logo-glow';
@@ -12,17 +23,6 @@ import { seatColorValues } from '@/theme/colors';
 const boxWidth = 220;
 const boxHeight = 120;
 const face = seatColorValues.blue;
-
-/** A looping value from 0 to 1 over `ms`, for the small drawings that show a gesture. */
-function useLoop(ms: number): Animated.Value {
-  const [value] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const loop = Animated.loop(Animated.timing(value, { toValue: 1, duration: ms, easing: Easing.linear, useNativeDriver: true }));
-    loop.start();
-    return () => loop.stop();
-  }, [value, ms]);
-  return value;
-}
 
 /** The welcome screen's picture: Cluestone's logo with its aura. */
 export function LogoDemo() {
@@ -67,25 +67,53 @@ export function LifeDemo() {
   );
 }
 
-/** A seat sliding aside to show what is under it: commander damage for a sideways swipe, the player drawer for a vertical one. */
+/**
+ * A seat to swipe. It follows the finger the way the tracker's seats do (sideways for the commander damage view, up for
+ * the player drawer), springs open or back on release, and nudges itself until someone touches it. It's a lookalike
+ * built on the same gesture library, not the tracker's own swipe code, which is tied to a whole game.
+ */
 export function SwipeDemo({ axis, label }: { axis: 'x' | 'y'; label: string }) {
   const lifeFont = useLifeFont();
-  const progress = useLoop(2600);
-  const distance = axis === 'x' ? -90 : -64;
-  // Rest, slide out, hold, slide back.
-  const offset = progress.interpolate({ inputRange: [0, 0.15, 0.4, 0.7, 0.9, 1], outputRange: [0, 0, distance, distance, 0, 0] });
-  const transform = axis === 'x' ? [{ translateX: offset }] : [{ translateY: offset }];
+  const reduceMotion = useReducedMotion();
+  const horizontal = axis === 'x';
+  const distance = horizontal ? 104 : 68;
+  const offset = useSharedValue(0);
+  const start = useSharedValue(0);
+  // Until the first touch, a small nudge shows which way to go.
+  useEffect(() => {
+    if (reduceMotion) return;
+    offset.set(withRepeat(withSequence(withDelay(900, withTiming(-distance * 0.45, { duration: 500 })), withTiming(0, { duration: 450 })), -1));
+    return () => cancelAnimation(offset);
+  }, [offset, distance, reduceMotion]);
+  const pan = Gesture.Pan();
+  const gesture = (horizontal ? pan.activeOffsetX([-8, 8]).failOffsetY([-14, 14]) : pan.activeOffsetY([-8, 8]).failOffsetX([-14, 14]))
+    .onBegin(() => {
+      cancelAnimation(offset);
+      start.set(offset.get());
+    })
+    .onUpdate((event) => {
+      const moved = horizontal ? event.translationX : event.translationY;
+      offset.set(Math.max(-distance, Math.min(0, start.get() + moved)));
+    })
+    .onEnd((event) => {
+      const speed = horizontal ? event.velocityX : event.velocityY;
+      const open = speed < -500 ? true : speed > 500 ? false : offset.get() < -distance / 2;
+      offset.set(withTiming(open ? -distance : 0, { duration: 260 }));
+    });
+  const faceStyle = useAnimatedStyle(() => ({ transform: horizontal ? [{ translateX: offset.get() }] : [{ translateY: offset.get() }] }));
   return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.box, styles.clip, { backgroundColor: '#202022' }]}>
-      <View style={[styles.under, axis === 'x' ? styles.underSide : styles.underBottom]}>
-        <Text style={styles.underText}>{label}</Text>
-      </View>
-      <Animated.View style={[styles.slider, { backgroundColor: face, transform }]}>
-        <Text style={[styles.life, lifeFont]}>40</Text>
-      </Animated.View>
-      <Animated.View
-        style={[styles.finger, axis === 'x' ? { top: 60, left: 150 } : { top: 80, left: 100 }, { transform }]}
-      />
+    <View style={styles.tryIt}>
+      <GestureDetector gesture={gesture}>
+        <View accessible accessibilityLabel={`Practice seat: swipe to show ${label}`} style={[styles.box, styles.clip, { backgroundColor: '#202022' }]}>
+          <View style={[styles.under, horizontal ? styles.underSide : styles.underBottom]}>
+            <Text style={[styles.underText, lifeFont]}>{label}</Text>
+          </View>
+          <Animated.View style={[styles.slider, { backgroundColor: face }, faceStyle]}>
+            <Text style={[styles.life, lifeFont]}>40</Text>
+          </Animated.View>
+        </View>
+      </GestureDetector>
+      <Text style={styles.hint}>{horizontal ? 'Try it: swipe the seat sideways' : 'Try it: swipe the seat up'}</Text>
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
@@ -35,7 +36,10 @@ export function TipSequence({ id, steps, doneLabel = 'Got it' }: { id: string; s
   const done = () => markTipSeen(id);
   return (
     <Modal transparent animationType="fade" visible supportedOrientations={allOrientations} statusBarTranslucent onRequestClose={done}>
-      <TipCard steps={steps} index={index} onIndex={setIndex} onDone={done} doneLabel={doneLabel} />
+      {/* A modal sits outside the app's root view, so the swipe demos need their own for their gestures. */}
+      <GestureHandlerRootView style={styles.root}>
+        <TipCard steps={steps} index={index} onIndex={setIndex} onDone={done} doneLabel={doneLabel} />
+      </GestureHandlerRootView>
     </Modal>
   );
 }
@@ -90,6 +94,7 @@ export function TipCard({
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
   content: { width: '100%', maxWidth: 460, alignItems: 'center', gap: spacing.md },
   title: { color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', marginTop: spacing.sm },
