@@ -8,8 +8,8 @@ const lingerMs = 2000;
 
 /**
  * A seat's life total, with the net change since the player started adjusting
- * (+2, −5) in its top, centered above the number. The change clears after a couple of
- * seconds without a tap, and the next tap starts a new count.
+ * (+2, −5) centered just above it. The change clears after a couple of seconds
+ * without a tap, and the next tap starts a new count.
  */
 export function LifeNumber({ life, taps, fontSize, label }: { life: number; /** Counts the player's own life taps, so a rewind or new game doesn't show a change. */ taps: number; fontSize: number; label: string }) {
   const lifeFont = useLifeFont();
@@ -42,7 +42,7 @@ export function LifeNumber({ life, taps, fontSize, label }: { life: number; /** 
         {life}
       </Text>
       {net !== 0 && (
-        <Text style={[styles.net, lifeFont, badge, { marginBottom: -Math.round(fontSize * 0.1) }]} accessibilityLabel={`Net change ${net > 0 ? '+' : ''}${net}`}>
+        <Text style={[styles.net, lifeFont, badge, { marginBottom: -Math.round(fontSize * 0.2) }]} accessibilityLabel={`Net change ${net > 0 ? '+' : ''}${net}`}>
           {net > 0 ? `+${net}` : `−${Math.abs(net)}`}
         </Text>
       )}
@@ -54,6 +54,7 @@ const shadow = { textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8, textSh
 const styles = StyleSheet.create({
   wrap: { maxWidth: '94%', alignItems: 'center', pointerEvents: 'none' },
   life: { textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], ...shadow },
-  // Hangs off the number's top, centered above the number.
-  net: { position: 'absolute', left: '100%', marginLeft: 4, color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], ...shadow },
+  // Just above the number and centered on it, out of the layout so the number doesn't move.
+  // Wider than the number, so a long change over a short number (−12 over 8) isn't cut off.
+  net: { position: 'absolute', bottom: '100%', left: -60, right: -60, textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], ...shadow },
 });
