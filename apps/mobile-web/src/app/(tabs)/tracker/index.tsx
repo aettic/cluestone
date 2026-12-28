@@ -53,7 +53,7 @@ import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
 import { Hl, TipSequence, type TipStep } from '@/components/tip';
-import { CenterDemo, LifeDemo, SwipeDemo } from '@/components/tip-demos';
+import { LifeDemo, SwipeDemo, TurnDemo } from '@/components/tip-demos';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
@@ -783,7 +783,7 @@ function trackerTips(swipes: boolean): TipStep[] {
           <Hl>Tap</Hl> the center button to pass the turn.
         </>
       ),
-      demo: <CenterDemo />,
+      demo: <TurnDemo />,
     },
     {
       title: 'The game menu',
@@ -792,7 +792,7 @@ function trackerTips(swipes: boolean): TipStep[] {
           <Hl>Press and hold</Hl> the center button to access Random dice rolling, Extra turn, and even Rewind to turn back the clock in the game. When the game is over, press <Hl>End game</Hl> in that same radial menu and enter your notes.
         </>
       ),
-      demo: <CenterDemo hold />,
+      demo: <TurnDemo />,
     },
   ];
 }

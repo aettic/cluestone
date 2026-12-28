@@ -60,7 +60,7 @@ export function TipCard({
   return (
     <View style={styles.dim}>
       <View style={styles.content}>
-        {step.demo && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{step.demo}</View>}
+        {step.demo}
         <Text accessibilityRole="header" style={styles.title}>
           {step.title}
         </Text>
