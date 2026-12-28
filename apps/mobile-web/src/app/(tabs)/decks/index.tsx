@@ -864,7 +864,7 @@ function NewDeckDialog({
         autoFocus
         returnKeyType="done"
         onSubmitEditing={create}
-        placeholder={commander?.name ?? 'Moth-Eaten'}
+        placeholder={commander?.name ?? 'Goblin Party'}
         error={error}
       />
       <DialogText muted>Commander (optional)</DialogText>
