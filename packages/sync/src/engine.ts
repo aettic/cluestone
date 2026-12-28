@@ -21,6 +21,13 @@ import { toServerRow } from './upload';
 
 const userKey = 'sync_user';
 
+/**
+ * What this build tells the sync service when it connects. `shared_games` says it can handle other
+ * accounts' games and friends (powersync/sync-config.yaml sends those only to builds that say so), so an
+ * older build that can't is never sent them. It only protects older builds; it isn't a permission.
+ */
+export const syncConnectionOptions = { params: { shared_games: 'yes' } } as const;
+
 /** The account this device is syncing with, or null when sync is off. */
 export async function readSyncUser(db: SqlDatabase): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM sync_state WHERE key = ?', [userKey]);
@@ -90,7 +97,7 @@ const toJson = (table: { name: string; schema: unknown }) => Schema.rawTableToJs
 export async function connectSync({ powersync, sql, connector }: SyncParts, userId: string): Promise<void> {
   await startRecordingChanges(sql, toJson);
   await writeSyncUser(sql, userId);
-  await powersync.connect(connector);
+  await powersync.connect(connector, syncConnectionOptions);
 }
 
 /**

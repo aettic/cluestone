@@ -19,6 +19,7 @@ import {
   fillCardCache,
   finishMerge,
   planMerge,
+  syncConnectionOptions,
   readSyncUser,
   turnOffSync,
   turnOnSync,
@@ -307,7 +308,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!parts || !userId || phase !== 'on') return;
     // Starting the connection over makes PowerSync upload what's queued and fetch right away.
     await powersync.disconnect().catch(() => {});
-    await parts.powersync.connect(parts.connector);
+    await parts.powersync.connect(parts.connector, syncConnectionOptions);
     // Wait (up to 15 seconds) for the connection to settle; changes stay safe here if it doesn't.
     const settled = powersync.waitForStatus((current) => current.connected && !current.dataFlowStatus.uploading && !current.dataFlowStatus.downloading);
     await Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, 15000))]).catch(() => {});

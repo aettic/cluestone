@@ -14,6 +14,16 @@ How to try the friends flow on the development project with two accounts, and th
 8. As B: under *Decks your friends saved for you*, match the deck to one of B's decks, or tap *I don't have it yet: make this deck*. The approved game now counts in that deck's record.
 9. As A: change the first game's result. B's copy goes back to waiting for approval.
 
+## Check that the older-build guard works
+
+Older builds must never be sent other accounts' games. The new app says `shared_games = 'yes'` when it connects, and `powersync/sync-config.yaml` sends shared games (`my_games`) and each phone's approval list (`my_memberships`) only to builds that say so. Your own games (`my_own_games`) go to everyone. It only protects older builds; who may see which game is still decided by the security rules.
+
+On the development project, after the steps above:
+
+1. **The flag gets through.** In the step where B accepts, B's games and the "waiting for your approval" banner appear. That shows the new app's flag reaches the sync service.
+2. **The gate is live.** In the dev PowerSync dashboard, change `'yes'` to `'no'` in the two places it appears (in `my_games` and `my_memberships`) and deploy. Reconnect B (close and reopen the tab). B's shared game and banner disappear, while games B recorded herself stay: that is what an older build sees. Put `'yes'` back and deploy.
+3. **If the flag isn't getting through**, you'll see step 2's picture even with `'yes'` in the config: B never gets A's games or the banner after accepting, and Accept seems to work but nothing arrives. Check that the deployed config has `'yes'` in both places, that B is on the new build (an old tab or app shows this too), and that B signed out and in again after you deployed (the flag is sent when the app connects).
+
 ## Putting it on production
 
 Do these in order, and don't invite anyone until every person involved is on the new build (see the warning below).
@@ -23,4 +33,4 @@ Do these in order, and don't invite anyone until every person involved is on the
 3. Open the old TestFlight build, edit a deck, and check the change appears on the web (and the other way). If sync misbehaves, undo step 2.
 4. Merge the PR (the web app deploys on merge) and ship a new TestFlight build.
 
-**Old builds and shared games.** An old build doesn't know about other accounts' rows. If it ever receives another account's game (because its owner accepted an invite, or a connected friend logged a game with them), it stores the other account's profile as a second "you" and sync stalls. Nothing is lost on the server, but that person must update. So: invite and accept only between people on the new build.
+**Old builds and shared games.** An old build doesn't know about other accounts' rows, and would store another account's profile as a second "you" and stall. The guard above keeps those rows from older builds, so a tester who hasn't updated just doesn't see shared games yet; their own decks and games sync as before. Still, wait for people to update before inviting them. One rare case isn't covered: if a friend edits a seat in *your* game to point at their own deck, an older build of yours can't use that seat and ignores it.

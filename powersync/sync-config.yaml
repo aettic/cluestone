@@ -30,12 +30,26 @@ streams:
       - SELECT * FROM deck_card_annotation WHERE owner_id = auth.user_id()
       - SELECT * FROM opponent_deck WHERE owner_id = auth.user_id()
 
-  # Every game you're a member of (and haven't removed from your history), with
-  # the players and friend's-deck shortcuts seated at it.
+  # The games you recorded yourself, for every version of the app. (Older builds that don't know about
+  # shared games get only these, and only seats of your own friends: see my_games below.)
+  my_own_games:
+    auto_subscribe: true
+    with:
+      own_game_ids: SELECT game_id FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL AND game_id IN (SELECT id FROM game WHERE created_by = auth.user_id())
+    queries:
+      - SELECT * FROM game WHERE id IN own_game_ids
+      - SELECT * FROM game_seat WHERE game_id IN own_game_ids AND profile_id IN (SELECT id FROM profile WHERE owner_id = auth.user_id())
+      - SELECT * FROM game_snapshot WHERE game_id IN own_game_ids
+
+  # Every game you're a member of (and haven't removed from your history), with the players and
+  # friend's-deck shortcuts seated at it. Only for builds that know about shared games: they say so
+  # when they connect (shared_games = 'yes', set in packages/sync/src/engine.ts). An older build would
+  # choke on another account's profile, so it doesn't get these. The flag only protects old builds;
+  # which games and rows you may see is still decided by game_member, as in the security rules.
   my_games:
     auto_subscribe: true
     with:
-      my_game_ids: SELECT game_id FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL
+      my_game_ids: SELECT game_id FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL AND connection.parameter('shared_games') = 'yes'
     queries:
       - SELECT * FROM game WHERE id IN my_game_ids
       - SELECT * FROM game_seat WHERE game_id IN my_game_ids
@@ -47,4 +61,4 @@ streams:
   # memberships come down, never other players'. Games you declined or removed are gone.
   my_memberships:
     auto_subscribe: true
-    query: SELECT id, game_id, user_id, status FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL
+    query: SELECT id, game_id, user_id, status FROM game_member WHERE user_id = auth.user_id() AND left_at IS NULL AND connection.parameter('shared_games') = 'yes'
