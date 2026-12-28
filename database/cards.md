@@ -60,6 +60,7 @@ card_printing
   image_uris, art_crop: STRING
   artist: STRING
   promo_types: STRING[]
+  rarity: STRING (common, uncommon, rare, mythic, special or bonus; empty until cached again)
   updated_at: TIMESTAMP
 ```
 

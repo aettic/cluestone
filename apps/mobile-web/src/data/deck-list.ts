@@ -46,7 +46,8 @@ export async function loadDeckList(db: SqlDatabase, deckId: string, revisionNumb
     db,
     rows.map((row) => row.printing_id),
   );
-  const missing = rows.filter((row) => !cards.has(row.printing_id)).map((row) => ({ id: row.printing_id }));
+  // Cards cached before rarity was kept are fetched again, so Sort by rarity has it.
+  const missing = rows.filter((row) => !cards.get(row.printing_id)?.rarity).map((row) => ({ id: row.printing_id }));
   if (missing.length) {
     try {
       const found = await scryfall.collection(missing);

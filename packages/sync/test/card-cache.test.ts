@@ -43,6 +43,7 @@ const card = (id: string): PrintedCard => ({
   language: 'en',
   finishes: ['nonfoil'],
   promoTypes: [],
+  rarity: 'common',
   images: [{ small: `https://img/${id}-s`, normal: `https://img/${id}-n` }],
   artCrop: `https://img/${id}-a`,
 });

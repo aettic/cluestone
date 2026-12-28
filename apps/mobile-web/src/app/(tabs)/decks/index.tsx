@@ -32,6 +32,8 @@ import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/de
 import { SmoothItem, SmoothItems, SmoothScale, SmoothSize } from '@/components/smooth';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
+import { GalleryControls, noBracket, readGallerySort, sortDecks } from '@/components/deck/gallery-controls';
+import { useSavedChoice } from '@/components/use-saved-choice';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
 import { TextField } from '@/components/text-field';
@@ -98,6 +100,8 @@ export default function DecksScreen() {
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedResults, setSelectedResults] = useState<Result[]>([]);
+  const [selectedBrackets, setSelectedBrackets] = useState<number[]>([]);
+  const [gallerySort, setGallerySort] = useSavedChoice('deckGallerySort', 'modified', readGallerySort);
   const [view, setView] = useState<'mine' | 'friends'>('mine');
   // A friend's deck open as a page (iPhone Duo) takes the heading's place.
   const [friendDeckOpen, setFriendDeckOpen] = useState(false);
@@ -118,8 +122,9 @@ export default function DecksScreen() {
     view,
   );
 
-  const matching = (decks ?? []).filter(
+  const matching = sortDecks(decks ?? [], gallerySort).filter(
     (deck) =>
+      (selectedBrackets.length === 0 || selectedBrackets.includes(deck.bracket_level ?? noBracket)) &&
       selectedTags.every((tag) => readTagList(deck.tags).includes(tag)) &&
       selectedColors.every((color) => readColorIdentity(deck.color_identity).includes(color)) &&
       selectedResults.every((result) => (result === 'wins' ? deck.wins : result === 'draws' ? deck.draws : deck.losses) > 0),
@@ -127,6 +132,7 @@ export default function DecksScreen() {
   const filters = [
     ...selectedTags,
     ...selectedColors.map((color) => colorNames[color]),
+    ...selectedBrackets.map((bracket) => (bracket === noBracket ? 'no bracket' : `bracket ${bracket}`)),
     ...selectedResults.map((result) => `has ${result}`),
   ].join(' · ');
   const ready = matching.filter((deck) => deck.status !== 'wip' && deck.status !== 'archived');
@@ -206,11 +212,26 @@ export default function DecksScreen() {
                 setSelectedTags([]);
                 setSelectedColors([]);
                 setSelectedResults([]);
+                setSelectedBrackets([]);
               }}
               style={({ pressed }) => [styles.clearTag, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed]}>
               <X size={14} color={colors.text} />
               <Text style={[styles.clearTagText, { color: colors.text }]}>Clear filter · {filters}</Text>
             </Pressable>
+          )}
+          {(decks?.length ?? 0) > 0 && (
+            <GalleryControls
+              colors={selectedColors}
+              onColor={(color) => setSelectedColors(toggled(selectedColors, color))}
+              brackets={selectedBrackets}
+              onBracket={(bracket) => setSelectedBrackets(toggled(selectedBrackets, bracket))}
+              onClear={() => {
+                setSelectedColors([]);
+                setSelectedBrackets([]);
+              }}
+              sort={gallerySort}
+              onSort={setGallerySort}
+            />
           )}
           {columns > 0 && (
             <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" label="New Ready deck" onPress={() => setCreating('ready')} />]}</Masonry>

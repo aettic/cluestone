@@ -12,6 +12,7 @@ import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
 import { type DropTarget, DropZone, MoveHandle, type Moving, endCardDrag, moveCardData, startCardDrag } from '@/components/deck/maybeboard';
 import { type MenuPoint, holdOpensMenu, menuTrigger } from '@/components/context-menu';
 
+import { type DeckSort, defaultSort, sortIntoGroups } from '@/components/deck/deck-sort';
 import type { ListEntry } from '@/data/deck-list';
 import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -19,19 +20,6 @@ import { usePalette } from '@/theme/use-palette';
 /** Why a card breaks Commander rules (illegal, too many copies, wrong commander), by entry id. Those cards get a red border. */
 const problemColor = '#ff2d2d';
 export const CardProblems = createContext<ReadonlyMap<string, string | undefined>>(new Map());
-
-/** Card types in the order the Deck List wireframe shows them. */
-const typeOrder = ['Creature', 'Planeswalker', 'Battle', 'Artifact', 'Enchantment', 'Instant', 'Sorcery', 'Land'];
-const plural: Record<string, string> = {
-  Creature: 'Creatures',
-  Planeswalker: 'Planeswalkers',
-  Battle: 'Battles',
-  Artifact: 'Artifacts',
-  Enchantment: 'Enchantments',
-  Instant: 'Instants',
-  Sorcery: 'Sorceries',
-  Land: 'Lands',
-};
 
 export function toDeckCard(entry: ListEntry): DeckCard {
   const card = entry.card;
@@ -66,10 +54,10 @@ export interface Group {
   mdfcLands?: number;
 }
 
-/** Commanders first (if given), then the main deck by card type. The maybeboard and tokens have their own sections (maybeboardGroups, tokenGroups). */
-export function groupEntries(entries: readonly ListEntry[]): Group[] {
-  const byName = (a: ListEntry, b: ListEntry) => (a.card?.name ?? '').localeCompare(b.card?.name ?? '');
+/** Commanders first (if given), then the main deck in groups by the sort's primary kind (card type unless chosen otherwise). The maybeboard and tokens have their own sections (maybeboardGroups, tokenGroups). */
+export function groupEntries(entries: readonly ListEntry[], sort: DeckSort = defaultSort): Group[] {
   const main = entries.filter((entry) => entry.section === 'main');
+  const byName = (a: ListEntry, b: ListEntry) => (a.card?.name ?? '').localeCompare(b.card?.name ?? '');
   const groups: Group[] = [
     {
       key: 'Commander',
@@ -78,20 +66,16 @@ export function groupEntries(entries: readonly ListEntry[]): Group[] {
     },
   ];
   const rest = main.filter((entry) => entry.commander === 0);
-  const typeOf = (entry: ListEntry) => (entry.card ? primaryCardType(entry.card.typeLine) : 'Loading');
-  const types = [...new Set(rest.map(typeOf))].sort((a, b) => {
-    const rank = (type: string) => (typeOrder.includes(type) ? typeOrder.indexOf(type) : typeOrder.length);
-    return rank(a) - rank(b) || a.localeCompare(b);
-  });
   // Spells with a land on the back (like Shatterskull Smashing) count as lands in brackets.
+  const typeOf = (entry: ListEntry) => (entry.card ? primaryCardType(entry.card.typeLine) : 'Loading');
   const backLand = (entry: ListEntry) => /\bLand\b/.test(entry.card?.typeLine?.split('//')[1] ?? '');
   const mdfcLands = rest.filter((entry) => typeOf(entry) !== 'Land' && backLand(entry)).reduce((total, entry) => total + entry.quantity, 0);
-  for (const type of types)
+  for (const group of sortIntoGroups(rest, sort))
     groups.push({
-      key: type,
-      title: plural[type] ?? type,
-      entries: rest.filter((entry) => typeOf(entry) === type).sort(byName),
-      mdfcLands: type === 'Land' && mdfcLands > 0 ? mdfcLands : undefined,
+      key: group.id,
+      title: group.title,
+      entries: group.entries,
+      mdfcLands: sort.primary === 'type' && group.id === 'Land' && mdfcLands > 0 ? mdfcLands : undefined,
     });
   return groups.filter((group) => group.entries.length > 0);
 }

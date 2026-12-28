@@ -51,6 +51,7 @@ export interface ScryfallCard extends Face {
   lang: string;
   finishes?: string[];
   promo_types?: string[];
+  rarity?: string;
   card_faces?: Face[];
   all_parts?: { id: string; component: string }[];
 }
@@ -113,6 +114,7 @@ export function toPrintedCard(card: ScryfallCard): PrintedCard {
     language: card.lang,
     finishes: (card.finishes ?? []).filter((finish): finish is Finish => (finishes as readonly string[]).includes(finish)),
     promoTypes: card.promo_types ?? [],
+    rarity: card.rarity,
     artist: card.artist?.trim() || artists.join(' & ') || undefined,
     images: imageFaces.map(({ small, normal }) => ({ small, normal })),
     artCrop: imageFaces[0]?.art_crop,
