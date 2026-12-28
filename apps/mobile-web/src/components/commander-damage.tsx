@@ -40,6 +40,7 @@ export function SeatLabel({
   onPress,
   accessibilityLabel,
   below,
+  clear,
 }: {
   text: string;
   metrics: SeatMetrics;
@@ -48,8 +49,13 @@ export function SeatLabel({
   accessibilityLabel?: string;
   /** Sits under the big number (three quarters of the way down) instead of above it. */
   below?: boolean;
+  /** Keeps the label's bottom edge above `line` (points from the seat's top): on a short seat it moves up from its usual quarter. */
+  clear?: { seatHeight: number; line: number };
 }) {
   const lineHeight = Math.round(metrics.labelSize * 1.3);
+  const halfHeight = lineHeight / 2 + (onPress ? labelPadding : 0);
+  // Never so far up that it leaves the seat.
+  const lift = clear ? Math.max(0, Math.min(clear.seatHeight / 4 + halfHeight + 2 - clear.line, clear.seatHeight / 4 - halfHeight - 4)) : 0;
   const label = (
     <Text numberOfLines={1} style={[styles.label, { fontSize: metrics.labelSize, lineHeight }]}>
       {text}
@@ -57,7 +63,7 @@ export function SeatLabel({
   );
   return (
     // A tappable label is a bigger pill, still centered on the same line.
-    <View style={[styles.labelSlot, below && styles.labelBelow, { marginTop: -lineHeight / 2 - (onPress ? labelPadding : 0) }]}>
+    <View style={[styles.labelSlot, below && styles.labelBelow, { marginTop: -halfHeight - lift }]}>
       {above && <View style={styles.aboveLabel}>{above}</View>}
       {onPress ? (
         <Pressable
