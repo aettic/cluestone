@@ -21,7 +21,7 @@ import { usePalette } from '@/theme/use-palette';
 export const tabButtons: { route: string; path: Href; label: string; Icon: LucideIcon; sfSymbol: SFSymbol }[] = [
   { route: '(home)', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
   { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers, sfSymbol: 'square.stack.3d.up' },
-  { route: 'games', path: '/games', label: 'Insights', Icon: ChartLine, sfSymbol: 'chart.line.uptrend.xyaxis' },
+  { route: 'games', path: '/games', label: 'Insights', Icon: ChartLine, sfSymbol: 'chart.xyaxis.line' },
   { route: 'tracker', path: '/tracker', label: 'Play', Icon: CirclePlay, sfSymbol: 'play.circle' },
   { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings, sfSymbol: 'gearshape' },
 ];
