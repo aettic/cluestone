@@ -1,4 +1,4 @@
-import { type Finish, type PrintedCard, readCommanderLegality, rememberArtist } from '@cluestone/domain';
+import { type Finish, type PrintedCard, asArtwork, parseArtworkId, readCommanderLegality, rememberArtist } from '@cluestone/domain';
 
 import type { SqlDatabase } from './migrate';
 import { type CardPrintingRow, type OracleCardRow, readJsonList } from './rows';
@@ -106,7 +106,8 @@ function toCard(row: CardRow): PrintedCard {
 /** The cached cards for these printing ids, by id. Printings not cached yet are left out. */
 export async function getCards(db: SqlDatabase, printingIds: readonly string[]): Promise<Map<string, PrintedCard>> {
   const cards = new Map<string, PrintedCard>();
-  const unique = [...new Set(printingIds)];
+  // A back-face artwork id asks for the same printing, shown with its back art.
+  const unique = [...new Set(printingIds.map((id) => parseArtworkId(id).printingId))];
   for (let start = 0; start < unique.length; start += 400) {
     const batch = unique.slice(start, start + 400);
     const rows = await db.getAllAsync<CardRow>(
@@ -118,6 +119,11 @@ export async function getCards(db: SqlDatabase, printingIds: readonly string[]):
       batch,
     );
     for (const row of rows) cards.set(row.id, toCard(row));
+  }
+  for (const id of new Set(printingIds)) {
+    const { printingId, back } = parseArtworkId(id);
+    const card = cards.get(printingId);
+    if (back && card) cards.set(id, asArtwork(card, true));
   }
   return cards;
 }
@@ -132,10 +138,10 @@ export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
   const rows = await db.getAllAsync<{ id: string }>(
     `SELECT id FROM (
        SELECT printing_id AS id FROM deck_entry
-       UNION SELECT artwork FROM deck WHERE artwork IS NOT NULL
+       UNION SELECT REPLACE(artwork, ':back', '') FROM deck WHERE artwork IS NOT NULL
        UNION SELECT commander FROM opponent_deck WHERE commander IS NOT NULL
        UNION SELECT partner_commander FROM opponent_deck WHERE partner_commander IS NOT NULL
-       UNION SELECT artwork FROM opponent_deck WHERE artwork IS NOT NULL
+       UNION SELECT REPLACE(artwork, ':back', '') FROM opponent_deck WHERE artwork IS NOT NULL
      ) WHERE id NOT IN (SELECT id FROM card_printing WHERE image_uris IS NOT NULL AND image_uris <> '[]' AND art_crop IS NOT NULL)
      ORDER BY id`,
     [],

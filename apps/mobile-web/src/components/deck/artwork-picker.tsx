@@ -1,4 +1,4 @@
-import type { PrintedCard } from '@cluestone/domain';
+import { type PrintedCard, asArtwork, backArtCrop } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -66,12 +66,15 @@ export function ArtworkPicker({
 }: {
   /** The deck's commanders, for the Use Commander artwork button. */
   commanders: readonly Pick<ListEntry, 'id' | 'card' | 'printing_id'>[];
-  onChoose: (printing: PrintedCard) => Promise<void>;
+  /** artwork: the printing as the deck's art (a back face has its own id); printing: the real printing, to cache. */
+  onChoose: (artwork: PrintedCard, printing: PrintedCard) => Promise<void>;
   /** Back to the commander's art: with one commander, no choice is kept; with several, the chosen one's printing. */
   onUseCommander: (printingId: string | null) => Promise<void>;
   onClose: () => void;
 }) {
   const [choosingCommander, setChoosingCommander] = useState(false);
+  // A chosen printing of a double-faced card, waiting for the front or back face.
+  const [choosingFace, setChoosingFace] = useState<PrintedCard>();
   const [text, setText] = useState('');
   const [cards, setCards] = useState<PrintedCard[]>();
   const [printings, setPrintings] = useState<{ card: PrintedCard; all?: PrintedCard[]; universesBeyond?: Set<string> }>();
@@ -106,9 +109,15 @@ export function ArtworkPicker({
     return () => clearTimeout(timer);
   }, [text, hideUniversesBeyond]);
 
-  const choose = async (printing: PrintedCard) => {
+  /** Picks a printing; a double-faced card then asks which face's art to use. */
+  const pick = async (printing: PrintedCard) => {
+    if (backArtCrop(printing)) setChoosingFace(printing);
+    else await choose(printing);
+  };
+
+  const choose = async (printing: PrintedCard, artwork: PrintedCard = printing) => {
     try {
-      await onChoose(printing);
+      await onChoose(artwork, printing);
       onClose();
     } catch (reason) {
       setError(describeError(reason));
@@ -131,7 +140,7 @@ export function ArtworkPicker({
       // Only distinct art matters here, so a reprint with the same artwork is skipped.
       const seen = new Set<string>();
       const distinct = all.filter((printing) => printing.artCrop && !seen.has(printing.artCrop) && seen.add(printing.artCrop));
-      if (distinct.length <= 1) await choose(distinct[0] ?? card);
+      if (distinct.length <= 1) await pick(distinct[0] ?? card);
       else setPrintings({ card, all: distinct, universesBeyond: await ubIds });
     } catch (reason) {
       setPrintings(undefined);
@@ -168,6 +177,25 @@ export function ArtworkPicker({
     );
   }
 
+  // A double-faced card: use the front's art or the back's.
+  if (choosingFace) {
+    const front = asArtwork(choosingFace, false);
+    const back = asArtwork(choosingFace, true);
+    return (
+      <Dialog title={`Art for ${choosingFace.name}`} onClose={onClose} maxWidth={620}>
+        {error && <DialogText muted>{error}</DialogText>}
+        <DialogText muted>This card has two faces. Which face’s art should the deck use?</DialogText>
+        <View style={styles.grid}>
+          <ArtTile card={front} label="Front face" onPress={() => void choose(choosingFace, front)} />
+          <ArtTile card={back} label="Back face" onPress={() => void choose(choosingFace, back)} />
+        </View>
+        <DialogActions>
+          <DialogButton label="Back" onPress={() => setChoosingFace(undefined)} />
+        </DialogActions>
+      </Dialog>
+    );
+  }
+
   if (printings) {
     const shownPrintings = hideUniversesBeyond
       ? printings.all?.filter((printing) => !printings.universesBeyond?.has(printing.id))
@@ -186,7 +214,7 @@ export function ArtworkPicker({
               label={`${printing.set.toUpperCase()} ${printing.collectorNumber} · ${printing.setName}`}
               selected={printing.id === printings.card.id}
               universesBeyond={printings.universesBeyond?.has(printing.id)}
-              onPress={() => void choose(printing)}
+              onPress={() => void pick(printing)}
             />
           ))}
         </View>
