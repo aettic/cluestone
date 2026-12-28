@@ -24,6 +24,7 @@ import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, V
 
 import { useAppSettings } from '@/components/app-settings';
 import { type MenuItem, type MenuPoint, holdOpensMenu, menuTrigger, useMenu } from '@/components/context-menu';
+import { fittingTags, gameHeight, pipGap, pipSize, recentGap, statsLayout, tagGap, tagHeight } from '@/components/deck/stats-layout';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/deck-dialogs';
@@ -162,7 +163,8 @@ export default function DecksScreen() {
       {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
-            <CollectionStats
+            {width > 0 && <CollectionStats
+              width={width}
               decks={decks ?? []}
               games={data?.games ?? []}
               gameArt={data?.gameArt ?? new Map()}
@@ -173,7 +175,7 @@ export default function DecksScreen() {
               onColor={(chosen) => setSelectedColors(toggled(selectedColors, chosen))}
               selectedResults={selectedResults}
               onResult={(chosen) => setSelectedResults(toggled(selectedResults, chosen))}
-            />
+            />}
           </Disclosure>
           {error && <Body muted>Couldn’t load your decks: {error}</Body>}
           {decks?.length === 0 && <Body muted>No decks yet. Make your first one to start tracking it.</Body>}
@@ -243,27 +245,17 @@ export default function DecksScreen() {
   );
 }
 
-/** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
-/** The tallest bar's height. */
-const barSpace = 170;
+/** The line above each bar with its count. */
 const barLabel = 22;
-const barGap = 12;
-const pipSize = 22;
-/** The smallest the ring and color chart get, for a short Recent games list. */
-const minChartHeight = 160;
-/** On a small phone the ring and bars shrink to the two-game list, but no further than this. */
-const minSmallChartHeight = 96;
+/** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
-/** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
-/** How many games the Recent games panel lists. */
-const recentGames = 4;
-/** On a small phone: fewer games and tags, so the panel takes less of the screen. */
-const smallRecentGames = 2;
-const smallTopTags = 5;
-const smallPipSize = 18;
-
+/**
+ * Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors.
+ * Everything is sized to `width`, the space the section has (see stats-layout.ts).
+ */
 function CollectionStats({
+  width,
   decks,
   games,
   gameArt,
@@ -275,6 +267,7 @@ function CollectionStats({
   selectedResults,
   onResult,
 }: {
+  width: number;
   decks: DeckSummary[];
   games: GameSummary[];
   gameArt: ReadonlyMap<string, string>;
@@ -287,24 +280,22 @@ function CollectionStats({
   onResult: (result: Result) => void;
 }) {
   const colors = usePalette();
-  const small = useSmallScreen();
+  const layout = statsLayout(width, useSmallScreen());
+  const { small, height } = layout;
   const summaries = decks.map((deck) => ({
     status: deck.status,
     colorIdentity: readColorIdentity(deck.color_identity),
     tags: readTagList(deck.tags),
   }));
   const counts = deckColorCounts(summaries);
-  // The ring and the color bars are as tall as the Recent games list, so all three end on one line;
-  // the ring's legend and the bars' pips hang below it.
-  const [listHeight, setListHeight] = useState(0);
-  const chartHeight = listHeight > 0 ? Math.max(small ? minSmallChartHeight : minChartHeight, listHeight) : small ? minSmallChartHeight : barSpace + barLabel;
-  const barHeight = chartHeight - barLabel;
-  const pips = small ? smallPipSize : pipSize;
-  // topDeckTags puts the most used first. On a small phone only the top few show, plus any you've picked.
-  const allTags = topDeckTags(summaries);
-  const tags = small
-    ? allTags.filter((tag, index) => index < smallTopTags || selectedTags.includes(tag.label))
-    : allTags;
+  const barHeight = height - barLabel;
+  // The most used tags come first, as many as fit beside the charts. A tag's width is known once it
+  // has been drawn; until then it is a guess from its letters.
+  const [tagWidths, setTagWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const tagKey = (label: string, count: number) => `${small} ${label} ${count}`;
+  const tags = fittingTags(topDeckTags(summaries), selectedTags, layout.tagsWidth, layout.tagRows, ({ label, count }) =>
+    tagWidths.get(tagKey(label, count)) ?? label.length * (small ? 7 : 7.5) + (small ? 41 : 54),
+  );
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
@@ -318,29 +309,29 @@ function CollectionStats({
         result === 'wins' ? outcome === 'win' : result === 'losses' ? outcome === 'loss' : game.status === 'drawn',
       );
     })
-    .slice(0, small ? smallRecentGames : recentGames);
+    .slice(0, layout.games);
   return (
-    <View style={[styles.stats, small && styles.smallStats]}>
-      <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut size={chartHeight} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
+    <View style={[styles.stats, { gap: layout.gap, rowGap: 20, paddingHorizontal: layout.padding }]}>
+      <View style={[styles.statPanel, { width: layout.ringWidth }]}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Wins and losses</Text>
+        <WinDonut size={height} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
       </View>
-      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>
+      <View style={[styles.statPanel, { width: layout.gamesWidth }]}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>
           {selectedResults.length === 1 ? ({ wins: 'Recent wins', draws: 'Recent draws', losses: 'Recent losses' } as const)[selectedResults[0]!] : 'Recent games'}
         </Text>
         {recent.length === 0 ? (
           <Body muted>Games you play with your decks will show here.</Body>
         ) : (
-          <View style={styles.recent} onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}>
+          <View style={styles.recent}>
             {recent.map((game) => (
-              <GameTile key={game.id} game={game} art={gameArt} compact brief={small} onPress={() => onOpenGame(game.id)} />
+              <GameTile key={game.id} game={game} art={gameArt} compact minHeight={gameHeight} brief={layout.gamesWidth < 300} onPress={() => onOpenGame(game.id)} />
             ))}
           </View>
         )}
       </View>
-      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Top deck tags</Text>
+      <View style={[styles.statPanel, { width: layout.tagsWidth }]}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Top deck tags</Text>
         {tags.length === 0 ? (
           <Body muted>Tag your decks to see the ones you use most.</Body>
         ) : (
@@ -354,13 +345,19 @@ function CollectionStats({
                   accessibilityLabel={`Show decks tagged ${label}, ${count}`}
                   accessibilityState={{ selected }}
                   onPress={() => onTag(label)}
+                  onLayout={(event) => {
+                    const measured = Math.ceil(event.nativeEvent.layout.width);
+                    const key = tagKey(label, count);
+                    setTagWidths((current) => (current.get(key) === measured ? current : new Map(current).set(key, measured)));
+                  }}
                   style={({ pressed }) => [
                     styles.statTag,
                     small && styles.smallStatTag,
+                    { minHeight: tagHeight(small) },
                     { backgroundColor: selected ? colors.tint : mixColors(colors.surfaceRaised, colors.background, 0.3) },
                     pressed && styles.pressed,
                   ]}>
-                  <Text style={[styles.tagText, small && styles.smallTagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
+                  <Text numberOfLines={1} style={[styles.tagText, styles.statTagText, small && styles.smallTagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
                   <View style={[styles.statTagCount, small && styles.smallStatTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
                     <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
                   </View>
@@ -370,9 +367,9 @@ function CollectionStats({
           </View>
         )}
       </View>
-      <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Colors across decks</Text>
-        <View style={[styles.bars, small && styles.smallBars, { height: chartHeight + barGap + pips }]}>
+      <View style={[styles.statPanel, { width: layout.barsWidth }]}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Colors across decks</Text>
+        <View style={[styles.bars, { gap: layout.barGap, height: height + pipGap + pipSize(small) }]}>
           {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
             const selected = selectedColors.includes(color);
             const dimmed = selectedColors.length > 0 && !selected;
@@ -384,7 +381,7 @@ function CollectionStats({
                 accessibilityState={{ selected }}
                 onPress={() => onColor(color)}
                 {...noHover}
-                style={[styles.barColumn, small && styles.smallBarColumn]}>
+                style={[styles.barColumn, { width: layout.barWidth }]}>
                 {(state) => (
                   <>
                     <View style={[styles.barTrack, { height: barHeight + barLabel }]}>
@@ -403,7 +400,7 @@ function CollectionStats({
                       />
                     </View>
                     <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                      <ManaPips identity={[color]} size={pips} />
+                      <ManaPips identity={[color]} size={pipSize(small)} />
                     </View>
                   </>
                 )}
@@ -545,7 +542,7 @@ function WinDonut({
           <Text style={[styles.donutText, { color: colors.text, fontSize: Math.round(size * 0.16) }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
         </View>
       </Pressable>
-      <View style={[styles.donutLegend, { maxWidth: Math.max(size, small ? 180 : 200) }]}>
+      <View style={[styles.donutLegend, { maxWidth: Math.max(size, 160) }]}>
         {(
           [
             ['wins', `${wins} wins`, winColor],
@@ -949,33 +946,27 @@ const styles = StyleSheet.create({
   overview: { fontSize: 15, lineHeight: 21 },
   // The tags run to the tile's edges, so they scroll out of sight under its border instead of stopping short.
   tagLine: { marginHorizontal: -tilePadding, flexGrow: 0 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: tagGap },
   tileTags: { flexDirection: 'row', gap: 6, paddingHorizontal: tilePadding },
   tag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 16 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: 16 },
   statPanel: { gap: 14 },
-  recent: { gap: spacing.sm },
-  statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
-  statTitle: { fontSize: 20, fontWeight: '700' },
-  statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
+  recent: { gap: recentGap },
+  statTitle: { fontWeight: '700' },
+  statTag: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
   statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   statTagCountText: { fontSize: 13, fontWeight: '700' },
-  // On a small phone the four panels fit side by side down to iPhone Duo in portrait (about 669 wide).
-  smallStats: { gap: 14, rowGap: 20, paddingHorizontal: 12 },
-  smallStatTitle: { fontSize: 16 },
-  smallStatWide: { flexBasis: 110 },
+  statTagText: { flexShrink: 1 },
   smallStatTag: { gap: 6, paddingVertical: 4, paddingLeft: 10, paddingRight: 5 },
   smallStatTagCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5 },
   smallTagText: { fontSize: 13 },
-  smallBars: { gap: 8 },
-  smallBarColumn: { width: 22 },
   smallLegendText: { fontSize: 13 },
-  bars: { flexDirection: 'row', gap: 18, alignItems: 'flex-end' },
-  barColumn: { alignItems: 'center', gap: barGap, width: 52 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end' },
+  barColumn: { alignItems: 'center', gap: pipGap },
   barTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '100%', borderRadius: 6, borderWidth: 2, minHeight: 2 },
   barCount: { fontSize: 14, marginBottom: 2, fontVariant: ['tabular-nums'] },
-  donutBox: { gap: 10 },
+  donutBox: { gap: 10, alignItems: 'center' },
   donut: { transform: [{ rotate: '-90deg' }] },
   donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   donutText: { fontSize: 39, fontWeight: '600' },

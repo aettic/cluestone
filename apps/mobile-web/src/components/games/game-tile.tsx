@@ -19,6 +19,7 @@ export function GameTile({
   art,
   compact,
   brief,
+  minHeight,
   resultIcon,
   stacked,
   selected,
@@ -30,6 +31,8 @@ export function GameTile({
   compact?: boolean;
   /** Even shorter than `compact`, for the Statistics panel on small phones. */
   brief?: boolean;
+  /** At least this tall, so the tiles of a short list match. */
+  minHeight?: number;
   /** Show a win or loss icon where the art goes (the page is already about one deck). */
   resultIcon?: boolean;
   /** For narrow columns: a small picture beside the result, then the date and one line per other player across the whole tile. */
@@ -94,6 +97,7 @@ export function GameTile({
       style={({ pressed }) => [
         styles.tile,
         brief && styles.briefTile,
+        minHeight !== undefined && { minHeight },
         { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
