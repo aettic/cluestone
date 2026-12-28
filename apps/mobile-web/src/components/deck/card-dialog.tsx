@@ -323,7 +323,7 @@ function EditCard({
           )}
         </View>
         <View style={styles.details}>
-          <Text style={[styles.name, { color: colors.text }]}>{printing.name}</Text>
+          <Text style={[styles.editName, { color: colors.text }]}>{printing.name}</Text>
           <Text style={[styles.editSet, { color: colors.text }]}>
             {printing.setName} ({printing.set.toUpperCase()}) #{printing.collectorNumber}
           </Text>
@@ -363,10 +363,11 @@ function EditCard({
               <Switch accessibilityLabel="Primary commander" value={isPrimary} onValueChange={setIsPrimary} />
             </Field>
           )}
-          <View style={styles.saveRow}>
+          {/* On iOS and iPadOS these are the X and the checkmark in the top bar (the Duo's side strip). */}
+          <DialogActions>
             <DialogButton label="Cancel" onPress={onClose} />
             <DialogButton label={saving ? 'Saving…' : 'Save changes'} save kind="primary" disabled={saving} onPress={() => void save()} />
-          </View>
+          </DialogActions>
         </View>
       </View>
     </Dialog>
@@ -600,13 +601,13 @@ const styles = StyleSheet.create({
   finishes: { flexDirection: 'row', gap: spacing.sm, flexGrow: 1 },
   section: { gap: spacing.sm, marginTop: spacing.sm },
   editImage: { width: '42%' },
+  editName: { fontSize: 26, fontWeight: '700' },
   editSet: { fontSize: 18, marginTop: -8 },
   field: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.md, minHeight: 52 },
   fieldLabel: { width: 160, fontSize: 18 },
   fieldValue: { flexGrow: 1, flexShrink: 1, flexDirection: 'row' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 999 },
   pillText: { fontSize: 17 },
-  saveRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
   sectionTitle: { fontSize: 22, fontWeight: '700' },
   grid: {
     flexDirection: 'row',
