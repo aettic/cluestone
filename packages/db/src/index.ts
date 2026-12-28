@@ -10,6 +10,7 @@ export * from './maybeboard';
 export * from './players';
 export * from './settings';
 export * from './game-history';
+export * from './shared';
 export * from './plugin-import';
 export * from './card-statuses';
 export * from './powersync';

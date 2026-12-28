@@ -14,6 +14,7 @@ import { RecordBars, StatWidgets } from '@/components/deck/revision-charts';
 import { useRevisionActions } from '@/components/deck/revision-actions';
 import { RevisionNote } from '@/components/deck/revision-note';
 import { Chip } from '@/components/games/chip';
+import { PendingGamesBanner } from '@/components/games/pending-games';
 import { GameView } from '@/components/games/game-view';
 import { GameTile } from '@/components/games/game-tile';
 import { ResultDialog } from '@/components/games/result-dialog';
@@ -261,6 +262,7 @@ export default function GamesScreen() {
           },
         ]}
       />
+      <PendingGamesBanner />
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (

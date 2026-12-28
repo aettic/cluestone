@@ -134,6 +134,7 @@ export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
        SELECT printing_id AS id FROM deck_entry
        UNION SELECT artwork FROM deck WHERE artwork IS NOT NULL
        UNION SELECT commander FROM opponent_deck WHERE commander IS NOT NULL
+       UNION SELECT partner_commander FROM opponent_deck WHERE partner_commander IS NOT NULL
        UNION SELECT artwork FROM opponent_deck WHERE artwork IS NOT NULL
      ) WHERE id NOT IN (SELECT id FROM card_printing WHERE image_uris IS NOT NULL AND image_uris <> '[]' AND art_crop IS NOT NULL)
      ORDER BY id`,

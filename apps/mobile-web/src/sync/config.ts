@@ -14,6 +14,8 @@ export interface SyncConfig {
   publishableKey: string;
   /** PowerSync's service for this project, which moves rows between devices and the account. */
   powerSyncUrl: string;
+  /** The web address invite links start with (no trailing slash). The one place to change when the domain moves. */
+  inviteBaseUrl: string;
 }
 
 /** Google's OAuth client IDs for the native sign-in sheet, set in app.config.ts. Blank until made in Google Cloud. */
@@ -31,6 +33,7 @@ const developmentProject: SyncConfig = {
   url: 'https://ckuwnpxjzmmwdndlbbdi.supabase.co',
   publishableKey: 'sb_publishable_t8JO2XdAfKVKYJuBF2Q2hg__jxUmarH',
   powerSyncUrl: 'https://6b2015c2819a635a44ffd242.powersync.journeyapps.com',
+  inviteBaseUrl: 'https://cluestoneapp.com',
 };
 
 export function readSyncConfig(
@@ -39,11 +42,13 @@ export function readSyncConfig(
     EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
     EXPO_PUBLIC_SUPABASE_KEY: process.env.EXPO_PUBLIC_SUPABASE_KEY,
     EXPO_PUBLIC_POWERSYNC_URL: process.env.EXPO_PUBLIC_POWERSYNC_URL,
+    EXPO_PUBLIC_INVITE_URL: process.env.EXPO_PUBLIC_INVITE_URL,
   },
 ): SyncConfig {
   return {
     url: env.EXPO_PUBLIC_SUPABASE_URL || developmentProject.url,
     publishableKey: env.EXPO_PUBLIC_SUPABASE_KEY || developmentProject.publishableKey,
     powerSyncUrl: env.EXPO_PUBLIC_POWERSYNC_URL || developmentProject.powerSyncUrl,
+    inviteBaseUrl: (env.EXPO_PUBLIC_INVITE_URL || developmentProject.inviteBaseUrl).replace(/\/+$/, ''),
   };
 }

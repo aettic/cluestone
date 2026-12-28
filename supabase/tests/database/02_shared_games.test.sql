@@ -2,7 +2,7 @@
 -- "remove from my history" only removes it for you.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(35);
 
 -- Alex records games. Blair is Alex's friend and has an account. Casey is a
 -- stranger with an account. Dana is a friend without an account (a guest).
@@ -82,6 +82,12 @@ select is((select count(*)::int from opponent_deck), 1, 'Blair sees the friend''
 select is((select count(*)::int from deck), 1, 'Blair sees only their own deck, not Alex''s');
 select is((select count(*)::int from deck_revision), 1, 'Blair sees only their own revision');
 
+-- A game someone else recorded waits for Blair's approval: Blair can read it but not change it yet.
+select is((select status from game_member where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'), 'pending', 'Blair''s copy waits for approval');
+update game set winner_seat = 2;
+select is((select winner_seat from game), 0, 'Blair cannot change a game while it is pending');
+select lives_ok($$ select respond_to_game('00000000-0000-4000-8000-000000000001', true) $$, 'Blair approves the game');
+select is((select status from game_member where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'), 'approved', 'Blair''s copy is approved');
 select lives_ok($$ update game set winner_seat = 1 where id = '00000000-0000-4000-8000-000000000001' $$, 'Blair can change the result');
 select is((select winner_seat from game), 1, 'The result changed');
 select lives_ok($$ update game_seat set journal = 'Blair''s notes' where seat = 1 $$, 'Blair can write their own seat''s journal');
@@ -94,8 +100,10 @@ select is((select created_by from game), 'aaaaaaaa-0000-4000-8000-000000000001':
 select throws_ok($$ insert into game_member (game_id, user_id) values ('00000000-0000-4000-8000-000000000001', 'cccccccc-0000-4000-8000-000000000003') $$, '42501', null, 'Nobody adds members by hand');
 select pg_temp.sign_out();
 
--- Alex can still write the guest seat's journal; Casey sees nothing.
+-- Blair changed the result, so Alex has to approve again. Alex can still write the guest seat's journal; Casey sees nothing.
 select pg_temp.sign_in('aaaaaaaa-0000-4000-8000-000000000001');
+select is((select status from game_member where user_id = 'aaaaaaaa-0000-4000-8000-000000000001'), 'pending', 'Blair''s change sent the game back to Alex for review');
+select lives_ok($$ select respond_to_game('00000000-0000-4000-8000-000000000001', true) $$, 'Alex approves it again');
 select lives_ok($$ update game_seat set journal = 'Dana''s notes, fixed' where seat = 2 $$, 'Alex can write the guest seat''s journal');
 select pg_temp.sign_out();
 

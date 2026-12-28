@@ -2,6 +2,7 @@ import { isSpotlightCard } from '@cluestone/domain';
 
 import { getCards } from './cards';
 import type { SqlDatabase, SqlValue } from './migrate';
+import { deckSeats } from './shared';
 import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
 
 /**
@@ -129,17 +130,14 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
        COALESCE(record.games, 0) AS games
      FROM deck
      LEFT JOIN (
-       SELECT revision.deck_id,
-         SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
+       SELECT played.deck_id,
+         SUM(played.status = 'completed' AND played.winner_seat = played.seat) AS wins,
          -- A completed game without a winner seat is one whose winner wasn't recorded: a loss.
-         SUM(game.status = 'completed' AND (game.winner_seat IS NULL OR game.winner_seat <> seat.seat)) AS losses,
-         SUM(game.status = 'drawn') AS draws,
+         SUM(played.status = 'completed' AND (played.winner_seat IS NULL OR played.winner_seat <> played.seat)) AS losses,
+         SUM(played.status = 'drawn') AS draws,
          COUNT(*) AS games
-       FROM game_seat seat
-       JOIN deck_revision revision ON revision.id = seat.deck_revision_id
-       JOIN deck owner ON owner.id = revision.deck_id AND owner.profile_id = seat.profile_id
-       JOIN game ON game.id = seat.game_id AND game.status IN ('completed', 'drawn')
-       GROUP BY revision.deck_id
+       FROM (${deckSeats}) played
+       GROUP BY played.deck_id
      ) record ON record.deck_id = deck.id
      WHERE deck.profile_id = ? ORDER BY deck.updated_at DESC`,
     [profileId],
@@ -548,4 +546,33 @@ export async function listSpotlightCards(db: SqlDatabase, profileId: string): Pr
     cards.push(row);
   }
   return cards;
+}
+
+/**
+ * Works out the color identity of decks that never got one, from the commanders of their current list. A deck
+ * made without its commander's card data (from a friend's shortcut) has none, and would show as colorless.
+ * Decks whose commander isn't cached yet wait for the next call. Returns how many were filled in.
+ */
+export async function fillColorIdentities(db: SqlDatabase): Promise<number> {
+  const rows = await db.getAllAsync<{ deck_id: string; identity: string | null }>(
+    `SELECT deck.id AS deck_id, oracle_card.color_identity AS identity
+     FROM deck
+     JOIN deck_entry entry ON entry.commander = 1 AND entry.section = 'main'
+       AND entry.revision_id = (SELECT id FROM deck_revision WHERE deck_id = deck.id ORDER BY number DESC LIMIT 1)
+     LEFT JOIN card_printing ON card_printing.id = entry.printing_id
+     LEFT JOIN oracle_card ON oracle_card.id = card_printing.oracle_id
+     WHERE deck.color_identity IS NULL`,
+    [],
+  );
+  const byDeck = new Map<string, (string | null)[]>();
+  for (const row of rows) byDeck.set(row.deck_id, [...(byDeck.get(row.deck_id) ?? []), row.identity]);
+  let filled = 0;
+  for (const [deckId, identities] of byDeck) {
+    if (identities.includes(null)) continue;
+    const colors = new Set(identities.flatMap((identity) => JSON.parse(identity!) as string[]));
+    const identity = JSON.stringify(['W', 'U', 'B', 'R', 'G'].filter((color) => colors.has(color)));
+    await db.runAsync('UPDATE deck SET color_identity = ? WHERE id = ? AND color_identity IS NULL', [identity, deckId]);
+    filled += 1;
+  }
+  return filled;
 }

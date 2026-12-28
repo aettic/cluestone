@@ -8,6 +8,7 @@ import { notifyDataChanged } from '@/data/data-changes';
 import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
+import { fillColorIdentities } from '@cluestone/db';
 
 import { CluestoneConnector } from './connector';
 import {
@@ -19,6 +20,7 @@ import {
   fillCardCache,
   finishMerge,
   planMerge,
+  syncConnectionOptions,
   readSyncUser,
   turnOffSync,
   turnOnSync,
@@ -226,8 +228,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setCardsBusy(true);
       setHidden(false);
     })
-      .then((added) => {
-        if (added > 0) setGeneration((value) => value + 1);
+      .then(async (added) => {
+        const filled = await fillColorIdentities(sql);
+        if (added > 0 || filled > 0) setGeneration((value) => value + 1);
       })
       .catch(() => {})
       .finally(() => {
@@ -307,7 +310,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!parts || !userId || phase !== 'on') return;
     // Starting the connection over makes PowerSync upload what's queued and fetch right away.
     await powersync.disconnect().catch(() => {});
-    await parts.powersync.connect(parts.connector);
+    await parts.powersync.connect(parts.connector, syncConnectionOptions);
     // Wait (up to 15 seconds) for the connection to settle; changes stay safe here if it doesn't.
     const settled = powersync.waitForStatus((current) => current.connected && !current.dataFlowStatus.uploading && !current.dataFlowStatus.downloading);
     await Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, 15000))]).catch(() => {});

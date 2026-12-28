@@ -6,6 +6,7 @@ import {
   type ProfileRow,
   type SqlDatabase,
   ensureSelfProfile,
+  removeSharedData,
   startRecordingChanges,
   stopRecordingChanges,
   syncTableNames,
@@ -19,6 +20,13 @@ import { type DeckChoice, type MergeReport, applyMerge } from './merge';
 import { toServerRow } from './upload';
 
 const userKey = 'sync_user';
+
+/**
+ * What this build tells the sync service when it connects. `shared_games` says it can handle other
+ * accounts' games and friends (powersync/sync-config.yaml sends those only to builds that say so), so an
+ * older build that can't is never sent them. It only protects older builds; it isn't a permission.
+ */
+export const syncConnectionOptions = { params: { shared_games: 'yes' } } as const;
 
 /** The account this device is syncing with, or null when sync is off. */
 export async function readSyncUser(db: SqlDatabase): Promise<string | null> {
@@ -66,7 +74,7 @@ const chunkSize = 200;
 
 /** Sends every row on this device to the account, parents first. With `onlyMissing`, rows the account already has are left alone. */
 export async function uploadEverything(db: SqlDatabase, supabase: SupabaseClient, userId: string, onlyMissing: boolean): Promise<void> {
-  for (const table of syncTables) {
+  for (const table of syncTables.filter((candidate) => !candidate.downloadOnly)) {
     const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT ${table.columns.join(', ')} FROM ${table.name}`, []);
     for (let start = 0; start < rows.length; start += chunkSize) {
       const chunk = rows.slice(start, start + chunkSize).map((row) => toServerRow(table.name, row, userId));
@@ -89,7 +97,7 @@ const toJson = (table: { name: string; schema: unknown }) => Schema.rawTableToJs
 export async function connectSync({ powersync, sql, connector }: SyncParts, userId: string): Promise<void> {
   await startRecordingChanges(sql, toJson);
   await writeSyncUser(sql, userId);
-  await powersync.connect(connector);
+  await powersync.connect(connector, syncConnectionOptions);
 }
 
 /**
@@ -137,6 +145,8 @@ export async function turnOffSync({ powersync, sql }: SyncParts, choice: SignOut
   await powersync.disconnect();
   await stopRecordingChanges(sql);
   await powersync.disconnectAndClear();
+  // Other people's games and friends go before the account is forgotten (what counts as theirs depends on it).
+  if (choice === 'keep') await removeSharedData(sql);
   await sql.transaction(async (tx) => {
     await writeSyncUser(tx, null);
     if (choice === 'remove') {

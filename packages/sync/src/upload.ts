@@ -22,6 +22,9 @@ export function toServerRow(table: string, row: Record<string, unknown>, userId:
     if (column in out && out[column] !== null && out[column] !== undefined) out[column] = Boolean(Number(out[column]));
   }
   if (table === 'profile') {
+    // The account fills these in: whose profile it is, and the account a friend accepted an invite from.
+    delete out.owner_id;
+    delete out.linked_account_id;
     if (out.kind === 'self' || out.kind === 'account') {
       out.kind = 'account';
       out.account_id = userId;

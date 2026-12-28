@@ -493,6 +493,54 @@ ALTER TABLE profile ADD COLUMN removed_at TEXT;
 ALTER TABLE deck_revision ADD COLUMN note TEXT;
 `,
   },
+  {
+    version: 12,
+    name: 'Friends who are accounts, and approving shared games',
+    // owner_id and linked_account_id come down with the account's profiles (the app never writes them):
+    // owner_id tells your own friends from the other players at a shared game, and linked_account_id
+    // is the account a friend is connected to. game_member holds this account's membership of each
+    // shared game: a game someone else recorded stays pending until you approve it.
+    sql: `
+ALTER TABLE profile ADD COLUMN owner_id TEXT;
+ALTER TABLE profile ADD COLUMN linked_account_id TEXT;
+CREATE TABLE game_member (
+  id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved'))
+);
+CREATE INDEX game_member_game ON game_member (game_id);
+`,
+  },
+  {
+    version: 13,
+    name: 'Shared games may name decks this device doesn\'t have',
+    withoutForeignKeys: true,
+    // A seat recorded by a friend can point at one of their deck revisions, whose card list never comes
+    // down to this account. The device used to refuse that seat ("FOREIGN KEY constraint failed") and
+    // the whole sync stopped. The seat keeps the id, and the app only follows it for your own decks.
+    sql: `
+${rebuild(
+  'game_seat',
+  ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'],
+  `id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE ${deferred},
+  seat INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 5),
+  profile_id TEXT NOT NULL REFERENCES profile (id) ${deferred},
+  deck_revision_id TEXT,
+  opponent_deck_id TEXT REFERENCES opponent_deck (id) ${deferred},
+  color TEXT NOT NULL CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'purple')),
+  partner INTEGER NOT NULL DEFAULT 0,
+  journal TEXT,
+  CHECK (deck_revision_id IS NULL OR opponent_deck_id IS NULL)`,
+  [
+    'CREATE INDEX game_seat_game ON game_seat (game_id, seat);',
+    'CREATE INDEX game_seat_profile ON game_seat (profile_id);',
+    'CREATE INDEX game_seat_revision ON game_seat (deck_revision_id);',
+  ],
+)}
+`,
+  },
 ];
 
 /** The schema version this code expects. */

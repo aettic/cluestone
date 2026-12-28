@@ -13,7 +13,7 @@ const url = process.env.SYNC_TEST_DATABASE_URL;
 
 /** Columns only the server has: it fills them in, or they are for sharing (step 6e). */
 const serverOnly: Record<string, string[]> = {
-  profile: ['owner_id', 'linked_account_id'],
+  profile: [],
   custom_card_status: ['owner_id'],
   custom_card_role: ['owner_id'],
   app_setting: ['owner_id'],
@@ -24,6 +24,7 @@ const serverOnly: Record<string, string[]> = {
   deck_card_annotation: ['owner_id'],
   opponent_deck: ['owner_id'],
   game: ['created_by'],
+  game_member: ['joined_at', 'left_at'],
   game_seat: [],
   game_snapshot: [],
 };
@@ -62,7 +63,7 @@ describe.skipIf(!url)('synced columns match the server', () => {
   });
 
   it('covers every table that syncs', () => {
-    const tables = Object.keys(server).filter((name) => !['game_member'].includes(name));
+    const tables = Object.keys(server).filter((name) => !['invite'].includes(name));
     expect(syncTables.map((table) => table.name).sort()).toEqual(tables.sort());
   });
 });
