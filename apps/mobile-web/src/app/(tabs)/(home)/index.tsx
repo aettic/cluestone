@@ -10,7 +10,8 @@ import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
-import { Tip, TipText } from '@/components/tip';
+import { Hl, TipSequence } from '@/components/tip';
+import { LogoDemo } from '@/components/tip-demos';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
@@ -81,11 +82,21 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <Tip id="welcome" title="Welcome to Cluestone" buttonLabel="Let's go">
-        <TipText>Cluestone keeps your Commander decks, the games you play with them, and how each deck changes over time.</TipText>
-        <TipText>Build or import a deck in Decks, run a game in Play, and look back at games and deck changes in Insights.</TipText>
-        <TipText>Small tips like this one show up the first time you visit a screen. You can bring them all back from Settings.</TipText>
-      </Tip>
+      <TipSequence
+        id="welcome"
+        doneLabel="Let's go"
+        steps={[
+          {
+            title: 'Welcome to Cluestone',
+            text: (
+              <>
+                Your <Hl>Commander</Hl> deck tracker and life counter. Build decks, play games, and see how it all goes.
+              </>
+            ),
+            demo: <LogoDemo />,
+          },
+        ]}
+      />
 
       {steps.length > 0 && (
         <View style={styles.section}>

@@ -42,7 +42,8 @@ import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/univ
 import { addCard } from '@/data/deck-list';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
 import { scryfall } from '@/data/scryfall';
-import { Tip, TipText } from '@/components/tip';
+import { Hl, TipSequence } from '@/components/tip';
+import { IconDemo } from '@/components/tip-demos';
 import { readPinnedDecks, togglePinnedDeck } from '@/data/pinned-decks';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
@@ -162,10 +163,20 @@ export default function DecksScreen() {
   return (
     <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isNativeChrome && !friendDeckOpen} maxWidth={1500}>
       {!creatingPage && (
-        <Tip id="decks" title="Your decks">
-          <TipText>Open a deck to see its cards, games and statistics. Each time you change the list, save it as a revision to see what changed and how it played.</TipText>
-          <TipText>Touch and hold a deck for more options, and pin favorites to the sidebar on iPad.</TipText>
-        </Tip>
+        <TipSequence
+          id="decks"
+          steps={[
+            {
+              title: 'Your decks',
+              text: (
+                <>
+                  Open a deck to see its cards, games and statistics. Each time you change the list, save a <Hl>revision</Hl> to see what changed and how it played.
+                </>
+              ),
+              demo: <IconDemo Icon={Layers} />,
+            },
+          ]}
+        />
       )}
       {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && !creatingPage && (

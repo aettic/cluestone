@@ -52,7 +52,8 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
-import { Tip, TipText } from '@/components/tip';
+import { Hl, TipSequence, type TipStep } from '@/components/tip';
+import { CenterDemo, LifeDemo, SwipeDemo } from '@/components/tip-demos';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
@@ -378,14 +379,10 @@ function Tracker({
         tracker goes full screen.
       */}
       {focused && (
-        <Tip id="tracker" title="Running a game" overlay>
-          <TipText>Tap the left half of a seat to lose life and the right half to gain it. Hold to change by 10.</TipText>
-          {swipes && <TipText>Swipe a seat sideways for commander damage, or up or down for its player drawer.</TipText>}
-          <TipText>Tap the center button to pass the turn.</TipText>
-          <TipText>
-            Press and hold the center button to access Random dice rolling, Extra turn, and even Rewind to turn back the clock in the game. When the game is over, press End game in that same radial menu and enter your notes.
-          </TipText>
-        </Tip>
+        <TipSequence
+          id="tracker"
+          steps={trackerTips(swipes)}
+        />
       )}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
       {(paused || (playing && offer) || (over && !barButtons)) && (
@@ -744,3 +741,58 @@ const styles = StyleSheet.create({
   // Taps pass through the text to the tap zones underneath.
   life: { maxWidth: '94%', textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
 });
+
+/** The tracker's one-time tips, in the order a player needs them. Swipes only exist on iPhone and iPad. */
+function trackerTips(swipes: boolean): TipStep[] {
+  return [
+    {
+      title: 'Change life',
+      text: (
+        <>
+          Tap the <Hl>left</Hl> half of a seat to lose life and the <Hl>right</Hl> half to gain it. <Hl>Hold</Hl> to change by 10.
+        </>
+      ),
+      demo: <LifeDemo />,
+    },
+    ...(swipes
+      ? [
+          {
+            title: 'Commander damage',
+            text: (
+              <>
+                Swipe a seat <Hl>sideways</Hl> to track commander damage.
+              </>
+            ),
+            demo: <SwipeDemo axis="x" label="Commander damage" />,
+          },
+          {
+            title: 'Player drawer',
+            text: (
+              <>
+                Swipe a seat <Hl>up or down</Hl> to choose who is playing and which deck.
+              </>
+            ),
+            demo: <SwipeDemo axis="y" label="Players and decks" />,
+          },
+        ]
+      : []),
+    {
+      title: 'Pass the turn',
+      text: (
+        <>
+          <Hl>Tap</Hl> the center button to pass the turn.
+        </>
+      ),
+      demo: <CenterDemo />,
+    },
+    {
+      title: 'The game menu',
+      text: (
+        <>
+          <Hl>Press and hold</Hl> the center button to access Random dice rolling, Extra turn, and even Rewind to turn back the clock in the game. When the game is over, press <Hl>End game</Hl> in that same radial menu and enter your notes.
+        </>
+      ),
+      demo: <CenterDemo hold />,
+    },
+  ];
+}

@@ -1,75 +1,104 @@
-import { Lightbulb } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
-import { radius, spacing } from '@/theme/colors';
+import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/**
- * A one-time tip. It shows until "Got it" is pressed, then stays closed on every device (the list of
- * closed tips is a synced setting) until "Show tips again" in Settings clears it. `overlay` floats the tip
- * over the screen's middle, for full-screen pages like the tracker; otherwise it sits in the page like a card.
- */
-export function Tip({
-  id,
-  title,
-  children,
-  overlay,
-  buttonLabel = 'Got it',
-  icon,
-}: {
-  id: string;
+/** iOS modals default to portrait only, which would turn the tips sideways in landscape. */
+const allOrientations = ['portrait', 'portrait-upside-down', 'landscape', 'landscape-left', 'landscape-right'] as const;
+const highlight = '#f5c542';
+
+export interface TipStep {
   title: string;
-  children: ReactNode;
-  overlay?: boolean;
-  buttonLabel?: string;
-  icon?: ReactNode;
-}) {
+  /** One or two short lines. Put the words to stand out in `<Hl>`. */
+  text: ReactNode;
+  /** A small drawing of the control or gesture the step is about. */
+  demo?: ReactNode;
+}
+
+/** A word or phrase picked out in yellow. */
+export function Hl({ children }: { children: ReactNode }) {
+  return <Text style={styles.highlight}>{children}</Text>;
+}
+
+/**
+ * A one-time tip: one or more full-screen steps over a dimmed page, each with a small drawing, a
+ * heading, a line of text and a button. It shows until the last step's button is pressed, then stays
+ * closed on every device (the list of closed tips is a synced setting) until "Show tips again" in
+ * Settings clears it.
+ */
+export function TipSequence({ id, steps, doneLabel = 'Got it' }: { id: string; steps: TipStep[]; doneLabel?: string }) {
   const { seenTips, tipsLoaded, markTipSeen } = useAppSettings();
-  const colors = usePalette();
-  if (!tipsLoaded || seenTips.includes(id)) return null;
-  const card = (
-    <View accessibilityRole="alert" style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.tint }]}>
-      <View style={styles.titleRow}>
-        {icon ?? <Lightbulb size={20} color={colors.tint} />}
-        <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-          {title}
-        </Text>
-      </View>
-      <View style={styles.body}>{children}</View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={buttonLabel}
-        onPress={() => markTipSeen(id)}
-        style={({ pressed }) => [styles.button, { backgroundColor: colors.tint }, pressed && styles.pressed]}>
-        <Text style={styles.buttonText}>{buttonLabel}</Text>
-      </Pressable>
-    </View>
-  );
-  return overlay ? (
-    <View pointerEvents="box-none" style={styles.overlay}>
-      {card}
-    </View>
-  ) : (
-    card
+  const [index, setIndex] = useState(0);
+  if (!tipsLoaded || seenTips.includes(id) || steps.length === 0) return null;
+  const done = () => markTipSeen(id);
+  return (
+    <Modal transparent animationType="fade" visible supportedOrientations={allOrientations} statusBarTranslucent onRequestClose={done}>
+      <TipCard steps={steps} index={index} onIndex={setIndex} onDone={done} doneLabel={doneLabel} />
+    </Modal>
   );
 }
 
-/** A line of a tip's text. */
-export function TipText({ children }: { children: ReactNode }) {
+/** The dimmed page and one step's content: what a tip looks like, without the part that remembers it was closed. */
+export function TipCard({
+  steps,
+  index,
+  onIndex,
+  onDone,
+  doneLabel = 'Got it',
+}: {
+  steps: TipStep[];
+  index: number;
+  onIndex: (index: number) => void;
+  onDone: () => void;
+  doneLabel?: string;
+}) {
   const colors = usePalette();
-  return <Text style={[styles.text, { color: colors.textMuted }]}>{children}</Text>;
+  const step = steps[Math.min(index, steps.length - 1)];
+  const last = index >= steps.length - 1;
+  return (
+    <View style={styles.dim}>
+      <View style={styles.content}>
+        {step.demo && <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{step.demo}</View>}
+        <Text accessibilityRole="header" style={styles.title}>
+          {step.title}
+        </Text>
+        <Text style={styles.text}>{step.text}</Text>
+        {steps.length > 1 && (
+          <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {steps.map((_, dot) => (
+              <View key={dot} style={[styles.pip, dot === index && { backgroundColor: colors.tint, width: 18 }]} />
+            ))}
+          </View>
+        )}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={last ? doneLabel : 'Next'}
+          onPress={() => (last ? onDone() : onIndex(index + 1))}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.tint }, pressed && styles.pressed]}>
+          <Text style={styles.buttonText}>{last ? doneLabel : 'Next'}</Text>
+        </Pressable>
+        {!last && (
+          <Pressable accessibilityRole="button" accessibilityLabel="Skip tips" onPress={onDone} hitSlop={12}>
+            <Text style={styles.skip}>Skip</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radius.md, padding: spacing.md, gap: spacing.sm, maxWidth: 420, width: '100%' },
-  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', padding: spacing.lg, zIndex: 50 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  title: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  body: { gap: 6 },
-  text: { fontSize: 15, lineHeight: 21 },
-  button: { alignSelf: 'flex-end', borderRadius: radius.sm, paddingHorizontal: spacing.md, paddingVertical: 10, marginTop: spacing.xs },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  dim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.82)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+  content: { width: '100%', maxWidth: 460, alignItems: 'center', gap: spacing.md },
+  title: { color: '#fff', fontSize: 30, fontWeight: '800', textAlign: 'center', marginTop: spacing.sm },
+  text: { color: '#fff', fontSize: 18, lineHeight: 26, textAlign: 'center', maxWidth: 400 },
+  highlight: { color: highlight, fontWeight: '700' },
+  dots: { flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: spacing.xs },
+  pip: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
+  button: { borderRadius: 999, paddingHorizontal: 44, paddingVertical: 14, marginTop: spacing.sm, minWidth: 160, alignItems: 'center' },
+  buttonText: { color: '#fff', fontWeight: '800', fontSize: 18 },
   pressed: { opacity: 0.7 },
+  skip: { color: 'rgba(255,255,255,0.6)', fontSize: 15, padding: 4 },
 });
