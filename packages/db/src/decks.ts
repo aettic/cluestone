@@ -547,3 +547,32 @@ export async function listSpotlightCards(db: SqlDatabase, profileId: string): Pr
   }
   return cards;
 }
+
+/**
+ * Works out the color identity of decks that never got one, from the commanders of their current list. A deck
+ * made without its commander's card data (from a friend's shortcut) has none, and would show as colorless.
+ * Decks whose commander isn't cached yet wait for the next call. Returns how many were filled in.
+ */
+export async function fillColorIdentities(db: SqlDatabase): Promise<number> {
+  const rows = await db.getAllAsync<{ deck_id: string; identity: string | null }>(
+    `SELECT deck.id AS deck_id, oracle_card.color_identity AS identity
+     FROM deck
+     JOIN deck_entry entry ON entry.commander = 1 AND entry.section = 'main'
+       AND entry.revision_id = (SELECT id FROM deck_revision WHERE deck_id = deck.id ORDER BY number DESC LIMIT 1)
+     LEFT JOIN card_printing ON card_printing.id = entry.printing_id
+     LEFT JOIN oracle_card ON oracle_card.id = card_printing.oracle_id
+     WHERE deck.color_identity IS NULL`,
+    [],
+  );
+  const byDeck = new Map<string, (string | null)[]>();
+  for (const row of rows) byDeck.set(row.deck_id, [...(byDeck.get(row.deck_id) ?? []), row.identity]);
+  let filled = 0;
+  for (const [deckId, identities] of byDeck) {
+    if (identities.includes(null)) continue;
+    const colors = new Set(identities.flatMap((identity) => JSON.parse(identity!) as string[]));
+    const identity = JSON.stringify(['W', 'U', 'B', 'R', 'G'].filter((color) => colors.has(color)));
+    await db.runAsync('UPDATE deck SET color_identity = ? WHERE id = ? AND color_identity IS NULL', [identity, deckId]);
+    filled += 1;
+  }
+  return filled;
+}

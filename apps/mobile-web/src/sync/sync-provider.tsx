@@ -8,6 +8,7 @@ import { notifyDataChanged } from '@/data/data-changes';
 import { scryfall } from '@/data/scryfall';
 import { useDatabaseConnection } from '@/data/database';
 import { palette, spacing } from '@/theme/colors';
+import { fillColorIdentities } from '@cluestone/db';
 
 import { CluestoneConnector } from './connector';
 import {
@@ -227,8 +228,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setCardsBusy(true);
       setHidden(false);
     })
-      .then((added) => {
-        if (added > 0) setGeneration((value) => value + 1);
+      .then(async (added) => {
+        const filled = await fillColorIdentities(sql);
+        if (added > 0 || filled > 0) setGeneration((value) => value + 1);
       })
       .catch(() => {})
       .finally(() => {

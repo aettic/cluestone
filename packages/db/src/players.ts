@@ -4,7 +4,7 @@
  * art, never a full list). Linking one to a friend's real deck comes with sync.
  */
 import type { SqlDatabase } from './migrate';
-import { createDeck } from './decks';
+import { createDeck, fillColorIdentities } from './decks';
 import { isMine } from './shared';
 import type { OpponentDeckRow, ProfileRow } from './rows';
 
@@ -165,5 +165,6 @@ export async function createDeckFromShortcut(db: SqlDatabase, shortcutId: string
     }
     await tx.runAsync('UPDATE deck SET artwork = ?, bracket_level = ? WHERE id = ?', [shortcut.artwork, shortcut.bracket_level, deck.id]);
   });
+  await fillColorIdentities(db);
   return deck.id;
 }

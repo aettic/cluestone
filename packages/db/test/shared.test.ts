@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { PrintedCard } from '@cluestone/domain';
+
 import {
   countPendingGames,
   createDeck,
@@ -8,6 +10,7 @@ import {
   createOpponentDeck,
   deckGameRecord,
   ensureSelfProfile,
+  fillColorIdentities,
   getGame,
   listDecks,
   listFriends,
@@ -17,6 +20,7 @@ import {
   logGame,
   migrate,
   removeSharedData,
+  saveCards,
 } from '../src';
 import { openTestDatabase } from './node-database';
 
@@ -111,6 +115,23 @@ describe("another account's friends", () => {
     expect(await db.getFirstAsync('SELECT name, artwork, bracket_level FROM deck WHERE id = ?', [deckId])).toEqual({ name: 'Liv: Krenko', artwork: 'art', bracket_level: 3 });
     const commanders = await db.getAllAsync<{ printing_id: string }>('SELECT printing_id FROM deck_entry WHERE commander = 1 ORDER BY id', []);
     expect(commanders.map((row) => row.printing_id).sort()).toEqual(['krenko', 'tymna']);
+  });
+
+  it("give the new deck its commander's colors, as soon as the card data is here", async () => {
+    await oliviaDevice();
+    const profile = (await ensureSelfProfile(db, ids.newId)).id;
+    const colors = (id: string) => db.getFirstAsync('SELECT color_identity FROM deck WHERE id = ?', [id]);
+    const krenko: PrintedCard = {
+      id: 'krenko', oracleId: 'o-krenko', name: 'Krenko', colors: ['R'], colorIdentity: ['R'], commanderLegality: 'legal', gameChanger: false,
+      set: 'abc', setName: 'Set', collectorNumber: '1', language: 'en', finishes: ['nonfoil'], promoTypes: [], images: [],
+    };
+    const early = await createDeckFromShortcut(db, 'shortcut', profile, ids);
+    expect(await colors(early)).toEqual({ color_identity: null });
+    await saveCards(db, [krenko]);
+    expect(await fillColorIdentities(db)).toBe(1);
+    expect(await colors(early)).toEqual({ color_identity: '["R"]' });
+    const later = await createDeckFromShortcut(db, 'shortcut', profile, ids);
+    expect(await colors(later)).toEqual({ color_identity: '["R"]' });
   });
 });
 
