@@ -1,5 +1,11 @@
 import { type Page, expect, test } from '@playwright/test';
 
+// The welcome card and one-time tips float over the page; closing them is what a new player does first.
+test.beforeEach(async ({ page }, info) => {
+  if (info.title.startsWith('tips show once')) return; // this test closes them itself
+  await page.addLocatorHandler(page.getByRole('button', { name: /^(Got it|Let's go|Skip tips)$/ }), (button) => button.click());
+});
+
 test('opens the tracker and changes life', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -718,4 +724,18 @@ test('a card named in a game note opens in its deck', async ({ page }) => {
   await page.getByRole('link', { name: 'Dark Ritual' }).click();
   await page.waitForURL(/\/revision\?n=1&card=/);
   await expect(page.getByRole('dialog', { name: 'Dark Ritual' })).toBeVisible();
+});
+
+test('tips show once, stay closed, and come back from Settings', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeVisible();
+  await page.getByRole('button', { name: "Let's go" }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeHidden();
+  await page.waitForTimeout(1000); // the page is reloaded below, so let the saved setting land first
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Show tips again' }).click();
+  await expect(page.getByRole('button', { name: 'Show tips again' })).toBeDisabled();
+  await page.waitForTimeout(1000);
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeVisible();
 });

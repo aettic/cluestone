@@ -2,7 +2,7 @@ import { type GameSummary, deleteGame, listAllRevisions, listGames, updateGame }
 import { type GameEnding, gameRecord } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeftRight, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trash2, Trophy } from 'lucide-react-native';
+import { ArrowLeftRight, ChartLine, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trash2, Trophy } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -20,6 +20,8 @@ import { ResultDialog } from '@/components/games/result-dialog';
 import { SwipeRow } from '@/components/games/swipe-row';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { Body, Card } from '@/components/screen';
+import { Hl, TipSequence } from '@/components/tip';
+import { IconDemo } from '@/components/tip-demos';
 import { SelectField } from '@/components/select-field';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -245,6 +247,20 @@ export default function GamesScreen() {
 
   const timeline = (
     <View>
+      <TipSequence
+        id="insights"
+        steps={[
+          {
+            title: 'Insights',
+            text: (
+              <>
+                Every game you play lands here, with deck <Hl>revisions</Hl> in between. Tap a revision to compare it, or a game for its details and notes.
+              </>
+            ),
+            demo: <IconDemo Icon={ChartLine} />,
+          },
+        ]}
+      />
       {error && <Body muted>Couldn’t load your games: {error}</Body>}
       {problem && <Body muted>{problem}</Body>}
       {data && data.games.length === 0 && (

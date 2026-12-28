@@ -24,7 +24,7 @@ export default function SettingsScreen() {
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow } = useAppSettings();
+  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow, seenTips, resetTips } = useAppSettings();
   const colors = usePalette();
   const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
   const motion = useProppedUp(isIPhoneDuo && tentArtSlideshow);
@@ -43,6 +43,22 @@ export default function SettingsScreen() {
 
   return (
     <Screen title="Settings">
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Show tips again</Body>
+            <Body muted>Brings back the welcome and the one-time tips on each screen.</Body>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show tips again"
+            disabled={seenTips.length === 0}
+            onPress={resetTips}
+            style={({ pressed }) => [{ opacity: seenTips.length === 0 ? 0.4 : pressed ? 0.7 : 1 }]}>
+            <Text style={{ color: colors.tint, fontWeight: '600', fontSize: 16 }}>Show again</Text>
+          </Pressable>
+        </View>
+      </Card>
       <Card>
         <View style={styles.row}>
           <View style={styles.rowText}>

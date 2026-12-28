@@ -52,6 +52,8 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
 import { seatTitle } from '@/data/games';
 import { useSavedGame } from '@/data/use-saved-game';
+import { Hl, TipSequence, type TipStep } from '@/components/tip';
+import { LifeDemo, SwipeDemo, TurnDemo } from '@/components/tip-demos';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
@@ -378,6 +380,12 @@ function Tracker({
         keeps its side bar, clock and all (with the app's buttons in it), until the
         tracker goes full screen.
       */}
+      {focused && (
+        <TipSequence
+          id="tracker"
+          steps={trackerTips(swipes)}
+        />
+      )}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
       {(paused || (playing && offer) || (over && !barButtons)) && (
         // On iPad the page runs under the bar at the top, so the card and its buttons start below it.
@@ -731,3 +739,58 @@ const styles = StyleSheet.create({
   locked: { opacity: 0.6 },
   // Taps pass through the text to the tap zones underneath.
 });
+
+/** The tracker's one-time tips, in the order a player needs them. Swipes only exist on iPhone and iPad. */
+function trackerTips(swipes: boolean): TipStep[] {
+  return [
+    {
+      title: 'Change life',
+      text: (
+        <>
+          Tap the <Hl>left</Hl> half of a seat to lose life and the <Hl>right</Hl> half to gain it. <Hl>Hold</Hl> to change by 10.
+        </>
+      ),
+      demo: <LifeDemo />,
+    },
+    ...(swipes
+      ? [
+          {
+            title: 'Commander damage',
+            text: (
+              <>
+                Swipe a seat <Hl>sideways</Hl> to track commander damage.
+              </>
+            ),
+            demo: <SwipeDemo axis="x" label="Commander damage" />,
+          },
+          {
+            title: 'Player drawer',
+            text: (
+              <>
+                Swipe a seat <Hl>up or down</Hl> to choose who is playing and which deck.
+              </>
+            ),
+            demo: <SwipeDemo axis="y" label="Players and decks" />,
+          },
+        ]
+      : []),
+    {
+      title: 'Pass the turn',
+      text: (
+        <>
+          <Hl>Tap</Hl> the center button to pass the turn.
+        </>
+      ),
+      demo: <TurnDemo />,
+    },
+    {
+      title: 'The game menu',
+      text: (
+        <>
+          <Hl>Press and hold</Hl> the center button to access Random dice rolling, Extra turn, and even Rewind to turn back the clock in the game. When the game is over, press <Hl>End game</Hl> in that same radial menu and enter your notes.
+        </>
+      ),
+      demo: <TurnDemo />,
+    },
+  ];
+}

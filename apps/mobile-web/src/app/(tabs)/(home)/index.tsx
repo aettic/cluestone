@@ -10,6 +10,8 @@ import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
+import { Hl, TipSequence } from '@/components/tip';
+import { LogoDemo } from '@/components/tip-demos';
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
@@ -79,6 +81,22 @@ export default function HomeScreen() {
           CLUESTONE
         </Text>
       </View>
+
+      <TipSequence
+        id="welcome"
+        doneLabel="Let's go"
+        steps={[
+          {
+            title: 'Welcome to Cluestone',
+            text: (
+              <>
+                Your <Hl>Commander</Hl> deck tracker and life counter. Build decks, play games, and see how it all goes.
+              </>
+            ),
+            demo: <LogoDemo />,
+          },
+        ]}
+      />
 
       {steps.length > 0 && (
         <View style={styles.section}>

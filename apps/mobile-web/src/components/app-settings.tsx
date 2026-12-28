@@ -14,6 +14,13 @@ interface AppSettings {
   /** iPhone Duo only: whether standing the phone in tent pose shows a slideshow of card art on the outer screen. On by default there. */
   tentArtSlideshow: boolean;
   setTentArtSlideshow: (on: boolean) => void;
+  /** Ids of the tips and the welcome card that have been dismissed. Synced, so a tip closed on one device stays closed on the others. */
+  seenTips: string[];
+  /** False until the saved list has been read, so a tip doesn't flash up for someone who already closed it. */
+  tipsLoaded: boolean;
+  markTipSeen: (id: string) => void;
+  /** Forgets every dismissed tip, so they all show again. */
+  resetTips: () => void;
 }
 
 const AppSettingsContext = createContext<AppSettings>({
@@ -23,11 +30,16 @@ const AppSettingsContext = createContext<AppSettings>({
   setHideUniversesBeyond: () => {},
   tentArtSlideshow: isIPhoneDuo,
   setTentArtSlideshow: () => {},
+  seenTips: [],
+  tipsLoaded: false,
+  markTipSeen: () => {},
+  resetTips: () => {},
 });
 
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
 const tentArtSlideshowKey = 'tentArtSlideshow';
+const seenTipsKey = 'seenTips';
 
 /** Settings shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
@@ -35,6 +47,9 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
   const [tentArtSlideshow, setTent] = useState(isIPhoneDuo);
+  const [seenTips, setSeenTips] = useState<string[]>([]);
+  const [tipsLoaded, setTipsLoaded] = useState(false);
+  const seenRef = useRef<string[]>([]);
   // Settings being written right now. A read that starts before a write lands would bring back the old value
   // (sync refreshes happen at any time), so those keys are left alone until their write is done.
   const writing = useRef(new Set<string>());
@@ -50,6 +65,15 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       read(hideUniversesBeyondKey, setHide);
       // On by default on iPhone Duo (the only phone with a tent pose), until someone turns it off.
       read(tentArtSlideshowKey, setTent, isIPhoneDuo);
+      if (!writing.current.has(seenTipsKey)) {
+        readSetting<unknown>(db, seenTipsKey, []).then((value) => {
+          if (writing.current.has(seenTipsKey)) return;
+          const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+          seenRef.current = ids;
+          setSeenTips(ids);
+          setTipsLoaded(true);
+        }, () => setTipsLoaded(true));
+      }
     };
     load();
     // Sync brings in settings changed on another device.
@@ -73,9 +97,32 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setTent(on);
     save(tentArtSlideshowKey, on);
   };
+  const saveTips = (ids: string[]) => {
+    seenRef.current = ids;
+    setSeenTips(ids);
+    writing.current.add(seenTipsKey);
+    writeSetting(db, seenTipsKey, ids)
+      .catch((reason: unknown) => console.warn('Could not save which tips were seen', reason))
+      .finally(() => writing.current.delete(seenTipsKey));
+  };
+  const markTipSeen = (id: string) => {
+    if (!seenRef.current.includes(id)) saveTips([...seenRef.current, id]);
+  };
+  const resetTips = () => saveTips([]);
   return (
     <AppSettingsContext.Provider
-      value={{ showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow }}
+      value={{
+        showArchivedDecks,
+        setShowArchivedDecks,
+        hideUniversesBeyond,
+        setHideUniversesBeyond,
+        tentArtSlideshow,
+        setTentArtSlideshow,
+        seenTips,
+        tipsLoaded,
+        markTipSeen,
+        resetTips,
+      }}
     >
       {children}
     </AppSettingsContext.Provider>
