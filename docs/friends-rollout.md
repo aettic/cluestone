@@ -4,7 +4,7 @@ How to try the friends flow on the development project with two accounts, and th
 
 ## Try it on the development project
 
-1. In the dev Supabase project's SQL editor, run `supabase/migrations/20261228160000_friends_and_approval.sql`, then `20261228170000_invites_keep_earlier_links.sql` (if you already ran the first, run only the second). In the dev PowerSync instance, paste the updated `powersync/sync-config.yaml` (it adds the `my_memberships` stream) and deploy.
+1. In the dev Supabase project's SQL editor, run `supabase/migrations/20261228160000_friends_and_approval.sql`, then `20261228170000_invites_keep_earlier_links.sql`, then `20261228180000_friends_accept_again_and_dedupe.sql` (run only the ones you haven't yet, in this order). In the dev PowerSync instance, paste the updated `powersync/sync-config.yaml` (it adds the `my_memberships` stream) and deploy.
 2. In `apps/mobile-web/.env.local` add `EXPO_PUBLIC_INVITE_URL=http://localhost:8081`. Without it, invite links point at the live site. Run `npm run web`; it uses the dev project by default.
 3. Open the app in a normal window and sign in as account A. Open it in a private window and sign in as account B (a second email, such as `you+b@gmail.com`).
 4. As A: add a friend "Olivia" with a deck, then log a game with her under Games › Log game.
@@ -28,9 +28,30 @@ On the development project, after the steps above:
 
 Do these in order, and don't invite anyone until every person involved is on the new build (see the warning below).
 
-1. Run both migrations on the production Supabase project (SQL editor), `20261228160000_friends_and_approval.sql` then `20261228170000_invites_keep_earlier_links.sql`. It only adds columns and tightens who can change a game that is still waiting for approval, so older builds keep working.
+1. Run all three migrations on the production Supabase project (SQL editor), `20261228160000_friends_and_approval.sql` then `20261228170000_invites_keep_earlier_links.sql`, then `20261228180000_friends_accept_again_and_dedupe.sql`. They only adds columns and tightens who can change a game that is still waiting for approval, so older builds keep working.
 2. Deploy the updated `powersync/sync-config.yaml` in the PowerSync dashboard. **To undo it,** paste the previous version back (it's in git history: `git show main:powersync/sync-config.yaml`) and deploy again.
 3. Open the old TestFlight build, edit a deck, and check the change appears on the web (and the other way). If sync misbehaves, undo step 2.
 4. Merge the PR (the web app deploys on merge) and ship a new TestFlight build.
 
 **Old builds and shared games.** An old build doesn't know about other accounts' rows, and would store another account's profile as a second "you" and stall. The guard above keeps those rows from older builds, so a tester who hasn't updated just doesn't see shared games yet; their own decks and games sync as before. Still, wait for people to update before inviting them. One rare case isn't covered: if a friend edits a seat in *your* game to point at their own deck, an older build of yours can't use that seat and ignores it.
+
+## Resetting dev test data for a retest
+
+In the dev SQL editor, replace the two emails and run. It disconnects the two accounts and removes their invites and the friend's copy of your decks; your own decks and games stay.
+
+```sql
+do $$
+declare me uuid := (select id from auth.users where email = 'YOUR-EMAIL');
+        them uuid := (select id from auth.users where email = 'FRIEND-EMAIL');
+begin
+  perform set_config('cluestone.server_write', 'on', true);
+  delete from public.invite where inviter_id in (me, them);
+  delete from public.game_member where user_id = them and game_id in (select game_id from public.game_member where user_id = me);
+  delete from public.opponent_deck where owner_id = them
+    and guest_profile_id in (select id from public.profile where owner_id = them and linked_account_id = me);
+  delete from public.profile where owner_id = them and linked_account_id = me;
+  update public.profile set linked_account_id = null where owner_id = me and linked_account_id = them;
+end $$;
+```
+
+Decks of the friend saved in your account stay as shortcuts. A duplicate pair (hand-made and automatic) is merged the next time you open Friends.

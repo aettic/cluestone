@@ -1,3 +1,4 @@
+import { PendingGamesBanner } from '@/components/games/pending-games';
 import {
   type OpponentDeckFields,
   type OpponentDeckRow,
@@ -91,6 +92,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
   return (
     <>
       <View style={[styles.list, deckPage && styles.hidden]}>
+      <PendingGamesBanner />
       {error && <Body muted>Couldn’t load your friends: {error}</Body>}
       {data?.friends.length === 0 && (
         <Card>

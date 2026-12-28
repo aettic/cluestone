@@ -1,4 +1,4 @@
-import { type GameSummary, type OpponentDeckRow, countPendingGames, createDeckFromShortcut, listDecks, listPendingGames, type DeckSummary } from '@cluestone/db';
+import { type GameSummary, type OpponentDeckRow, countPendingGames, countUnmatchedShortcuts, createDeckFromShortcut, listDecks, listPendingGames, type DeckSummary } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -19,23 +19,29 @@ import { getSupabase } from '@/sync/supabase';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** How many games wait for your approval, as a link at the top of the games list. Nothing when there are none. */
+/** Games to approve and decks friends saved for you, as a link to the review page. Nothing when there are none. */
 export function PendingGamesBanner() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
-  const { data: count } = useQuery(() => countPendingGames(db), 'pending-count');
-  if (!count) return null;
+  const { data } = useQuery(async () => ({ games: await countPendingGames(db), decks: await countUnmatchedShortcuts(db) }), 'pending-count');
+  const games = data?.games ?? 0;
+  const decks = data?.decks ?? 0;
+  if (!games && !decks) return null;
+  const parts = [
+    games ? `${games} game${games === 1 ? '' : 's'} waiting for your approval` : '',
+    decks ? `${decks} deck${decks === 1 ? '' : 's'} saved for you` : '',
+  ].filter(Boolean);
   return (
     <Pressable
       accessibilityRole="button"
       onPress={() => router.push('/games/review' as never)}
       style={({ pressed }) => [styles.banner, { backgroundColor: colors.surface, borderColor: colors.tint }, pressed && styles.pressed]}>
-      <Text style={[styles.bannerTitle, { color: colors.text }]}>
-        {count} game{count === 1 ? '' : 's'} waiting for your approval
-      </Text>
+      <Text style={[styles.bannerTitle, { color: colors.text }]}>{parts.join(' · ')}</Text>
       <Text style={[styles.bannerText, { color: colors.textMuted }]}>
-        Friends logged these with you. They count in your history and stats once you approve them.
+        {games
+          ? 'Friends logged these with you. They count in your history and stats once you approve them.'
+          : 'Match them to your own decks so games your friends log with them count for your decks.'}
       </Text>
     </Pressable>
   );

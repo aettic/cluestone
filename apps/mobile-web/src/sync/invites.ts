@@ -18,7 +18,7 @@ export function inviteToken(text: string): string | undefined {
   return /\b([0-9a-f]{64})\b/i.exec(text)?.[1]?.toLowerCase();
 }
 
-export type InviteStatus = 'ok' | 'used' | 'expired' | 'unknown';
+export type InviteStatus = 'ok' | 'accepted' | 'used' | 'expired' | 'unknown';
 
 export interface InvitePreview {
   status: InviteStatus;

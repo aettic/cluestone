@@ -5,6 +5,7 @@
  *
  * These are pieces of SQL, put inside the queries that need them.
  */
+import type { SqlDatabase } from './migrate';
 
 /** The account this device is signed in to; NULL before sign-in, so nothing is "someone else's". */
 export const signedInAccount = `(SELECT value FROM sync_state WHERE key = 'sync_user')`;
@@ -54,3 +55,14 @@ export const deckSeats = `
   JOIN deck ON deck.id = shortcut.linked_deck_id
   JOIN game ON game.id = seat.game_id AND game.status IN ('completed', 'drawn') AND ${isApproved('game')}
 `;
+
+/** Decks friends saved for you that you haven't matched to one of your own yet. */
+export async function countUnmatchedShortcuts(db: SqlDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>(
+    `SELECT count(*) AS n FROM opponent_deck shortcut
+     JOIN profile ON profile.id = shortcut.guest_profile_id
+     WHERE shortcut.linked_deck_id IS NULL AND profile.linked_account_id = ${signedInAccount}`,
+    [],
+  );
+  return row?.n ?? 0;
+}

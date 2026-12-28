@@ -1,3 +1,4 @@
+import { PendingGamesBanner } from '@/components/games/pending-games';
 import { type PrintedCard, deckColorCounts, topDeckTags } from '@cluestone/domain';
 import {
   type DeckStatus,
@@ -181,6 +182,7 @@ export default function DecksScreen() {
       {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setColumns(Math.max(1, Math.floor((event.nativeEvent.layout.width + tileGap) / (minTileWidth + tileGap))))}>
+          <PendingGamesBanner />
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
             <CollectionStats
               decks={decks ?? []}

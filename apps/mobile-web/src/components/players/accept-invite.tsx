@@ -76,23 +76,31 @@ export function AcceptInvite({ token }: { token: string }) {
       setAccepted(await acceptInvite(getSupabase(), token, existing || undefined));
       void syncNow();
     } catch (reason) {
-      setProblem(describeError(reason));
+      // The first answer may have been lost: if the link is already yours, you're connected.
+      const again = await previewInvite(getSupabase(), token).catch(() => undefined);
+      if (again?.status === 'accepted') {
+        setPreview(again);
+        void syncNow();
+      } else {
+        setProblem(describeError(reason));
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  if (accepted) {
+  const connectedName = accepted?.inviterName ?? (preview?.status === 'accepted' ? preview.inviterName : undefined);
+  if (connectedName) {
     return (
       <Card>
-        <Body>You and {accepted.inviterName} are connected.</Body>
+        <Body>You and {connectedName} are connected.</Body>
         <Body muted>
-          {accepted.inviterName} and their decks are now a friend in your account. Games they logged with you will appear in a moment, and
+          {connectedName} and their decks are now a friend in your account. Games they logged with you will appear in a moment, and
           wait for your approval before they count in your history. They’ll also have saved decks for you: match them to your own so those games count for
           your decks.
         </Body>
         <View style={styles.actions}>
-          <DialogButton label="Review games" kind="primary" onPress={() => router.replace('/games/review' as never)} />
+          <DialogButton label="Review games and decks" kind="primary" onPress={() => router.replace('/games/review' as never)} />
           <DialogButton label="Done" onPress={() => router.replace('/')} />
         </View>
       </Card>
@@ -101,6 +109,7 @@ export function AcceptInvite({ token }: { token: string }) {
   if (!preview) return problem ? <Body muted>{problem}</Body> : <ActivityIndicator />;
   if (preview.status !== 'ok') {
     const why = {
+      accepted: '',
       used: 'This invite was already used. Ask your friend to send a new one.',
       expired: 'This invite has expired (they last 7 days). Ask your friend to send a new one.',
       unknown: 'This invite link isn’t valid. Ask your friend to send a new one.',
