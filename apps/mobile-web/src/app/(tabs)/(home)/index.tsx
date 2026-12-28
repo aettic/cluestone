@@ -1,16 +1,17 @@
-import { type GameSummary, listGames } from '@cluestone/db';
+import { type GameSummary, listDecks, listGames } from '@cluestone/db';
 import { useFonts } from 'expo-font';
-import { type Href, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
-import { HeartPulse, Layers, Plus, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { useSelfProfileId } from '@/data/profile';
+import { CirclePlay, NotebookPen, Plus, type LucideIcon, SquareStack } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
 import { useToolbarActions } from '@/components/toolbar-actions';
-import { isIPhoneDuo, isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
+import { isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -19,32 +20,32 @@ import { usePalette } from '@/theme/use-palette';
 /** How many games the Recent games row shows. */
 const recentGames = 3;
 
-const destinations: { label: string; Icon: LucideIcon; href: Href }[] = [
-  { label: 'Decks gallery', Icon: Layers, href: '/decks' },
-  { label: 'Games', Icon: ChessKnight, href: '/games' },
-  { label: 'Life tracker', Icon: HeartPulse, href: '/tracker' },
-  { label: 'Settings', Icon: Settings, href: '/settings' },
+/** First steps for someone with nothing in the app yet; each goes away once done, and so does the card. */
+const firstSteps: { key: 'deck' | 'game'; label: string; hint: string; Icon: LucideIcon; path: string }[] = [
+  { key: 'deck', label: 'Create a deck', hint: 'Start a list or import one.', Icon: SquareStack, path: '/decks?new=1' },
+  { key: 'game', label: 'Track a game', hint: 'Keep life totals and commander damage.', Icon: CirclePlay, path: '/tracker' },
+  { key: 'game', label: 'Log a past game', hint: 'Record one you already played.', Icon: NotebookPen, path: '/games/log' },
 ];
 
 /**
- * The home page, as in the plugin: the logo and wordmark, the four places to
- * go, your most recent games, and a spotlight on a random card from your decks.
+ * The home page, as in the plugin: the logo and wordmark, the first steps for a new
+ * player, your most recent games, and a spotlight on a random card from your decks.
  */
 export default function HomeScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
   const small = useSmallScreen();
-  const { width, height } = useWindowDimensions();
-  // iPhone Duo closed and held sideways (open it is about 951 wide): one row of four, no lone Settings
-  // row. Closed upright keeps two rows of two.
-  const oneRow = isIPhoneDuo && width > height && width < 900;
   const dark = useColorScheme() !== 'light';
   const [fontsLoaded] = useFonts({ GalataSans: require('../../../../assets/fonts/GalataSans.ttf') });
+  const profileId = useSelfProfileId();
   const { data } = useQuery(async () => {
-    const games = (await listGames(db, { limit: 20 })).filter((game) => yourSeat(game)).slice(0, recentGames);
-    return { games, art: await loadSeatArt(db, games) };
-  }, 'home');
+    const all = await listGames(db, { limit: 20 });
+    const games = all.filter((game) => yourSeat(game)).slice(0, recentGames);
+    const decks = profileId ? await listDecks(db, profileId) : [];
+    return { games, art: await loadSeatArt(db, games), hasDecks: decks.length > 0, hasGames: all.length > 0 };
+  }, `home-${profileId}`);
+  const steps = data ? firstSteps.filter((step) => !(step.key === 'deck' ? data.hasDecks : data.hasGames)) : [];
 
   // On iPhone Duo the side bar's Add button opens the system menu with the three quick starts.
   useToolbarActions(
@@ -79,24 +80,29 @@ export default function HomeScreen() {
         </Text>
       </View>
 
-      <View accessibilityRole="menu" style={[styles.nav, oneRow && styles.navOneRow]}>
-        {destinations.map(({ label, Icon, href }) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            onPress={() => router.navigate(href)}
-            style={({ pressed }) => [
-              styles.navButton,
-              oneRow && styles.navButtonOneRow,
-              { backgroundColor: colors.surface, borderColor: colors.border },
-              pressed && styles.pressed,
-            ]}>
-            <Icon size={28} color={colors.tint} />
-            <Text style={[styles.navLabel, { color: colors.text }]}>{label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {steps.length > 0 && (
+        <View style={styles.section}>
+          <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
+            Get started
+          </Text>
+          <View style={styles.steps}>
+            {steps.map(({ label, hint, Icon, path }) => (
+              <Pressable
+                key={label}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                onPress={() => router.navigate(path as never)}
+                style={({ pressed }) => [styles.step, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}>
+                <Icon size={26} color={colors.tint} />
+                <View style={styles.stepText}>
+                  <Text style={[styles.stepLabel, { color: colors.text }]}>{label}</Text>
+                  <Text style={[styles.stepHint, { color: colors.textMuted }]}>{hint}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
 
       {data && data.games.length > 0 && (
         <View style={styles.section}>
@@ -121,20 +127,11 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   brand: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
   wordmark: { fontSize: 62, lineHeight: 72, textAlign: 'center' },
-  nav: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: spacing.md },
-  navOneRow: { flexWrap: 'nowrap', gap: 8 },
-  navButtonOneRow: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
-  navButton: {
-    flexGrow: 1,
-    flexBasis: 140,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  navLabel: { fontSize: 16, fontWeight: '500' },
+  steps: { gap: 10 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth },
+  stepText: { flex: 1, gap: 2 },
+  stepLabel: { fontSize: 16, fontWeight: '600' },
+  stepHint: { fontSize: 14 },
   pressed: { opacity: 0.7 },
   section: { gap: spacing.sm, marginTop: spacing.md },
   heading: { fontSize: 22, fontWeight: '700', marginBottom: spacing.sm },

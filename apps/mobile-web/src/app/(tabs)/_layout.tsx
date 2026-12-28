@@ -20,9 +20,9 @@ function TopBarTabs() {
   return (
     <Tabs tabBar={(props) => <Toolbar {...props} />} screenOptions={{ headerShown: false, tabBarPosition: 'top' }}>
       <Tabs.Screen name="(home)" options={{ title: 'Cluestone' }} />
-      <Tabs.Screen name="tracker" options={{ title: 'Tracker' }} />
+      <Tabs.Screen name="tracker" options={{ title: 'Play' }} />
       <Tabs.Screen name="decks" options={{ title: 'Decks' }} />
-      <Tabs.Screen name="games" options={{ title: 'Games' }} />
+      <Tabs.Screen name="games" options={{ title: 'Insights' }} />
       <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
     </Tabs>
   );
