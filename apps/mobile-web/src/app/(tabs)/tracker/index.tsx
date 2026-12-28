@@ -24,7 +24,7 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } fro
 import { readSelfProfile, useDatabase } from '@/data/database';
 import { StatusBar, useVerticalBarEdgeIOS } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -200,6 +200,8 @@ function Tracker({
   const swipes = Platform.OS === 'ios';
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
+  // Life taps so far per seat, so the net change only shows what a player tapped.
+  const [lifeTaps, setLifeTaps] = useState<number[]>([]);
   const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
   const colors = usePalette();
   const [, setStatus] = useTrackerStatus();
@@ -486,7 +488,7 @@ function Tracker({
                   ) : (
                     <>
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <LifeNumber life={game.life[seat]!} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -536,10 +538,13 @@ function Tracker({
                       <LifeTapZones
                         label={names[seat]!}
                         iconSize={metrics.iconSize}
-                        onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                        onChange={(delta) => {
+                          setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
+                          setGame((current) => changeLife(current, seat, delta));
+                        }}
                       />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <LifeNumber life={game.life[seat]!} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -563,7 +568,10 @@ function Tracker({
                     <LifeTapZones
                       label={names[seat]!}
                       iconSize={metrics.iconSize}
-                      onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
+                      onChange={(delta) => {
+                          setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
+                          setGame((current) => changeLife(current, seat, delta));
+                        }}
                     />
                   )}
                   {swipes && damageSeat !== undefined && seat !== damageSeat && (
