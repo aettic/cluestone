@@ -130,7 +130,7 @@ test('holding the center button opens the game menu', async ({ page }) => {
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Game over' })).toBeHidden();
   // In-app navigation, as a person would: a reload could cut off the notes' save.
-  await page.getByRole('tab', { name: 'Games', exact: true }).click();
+  await page.getByRole('tab', { name: 'Insights', exact: true }).click();
   await page.getByRole('button', { name: /Seat 3 won$/ }).click();
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
   // The seat grid steps through the tracked turns; tapping your seat opens its notes,
@@ -234,13 +234,14 @@ test('a seat’s name picks its player, and the ended game is saved with them', 
   await expect(page.getByText('No games yet.')).toBeVisible();
 });
 
-test('the home page leads to the rest of the app', async ({ page }) => {
+test('the home page offers first steps until there is something to show', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'CLUESTONE' })).toBeVisible();
-  for (const label of ['Decks gallery', 'Games', 'Life tracker', 'Settings']) {
+  await expect(page.getByRole('heading', { name: 'Get started' })).toBeVisible();
+  for (const label of ['Create a deck', 'Track a game', 'Log a past game']) {
     await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
   }
-  await page.getByRole('button', { name: 'Life tracker', exact: true }).click();
+  await page.getByRole('button', { name: 'Track a game', exact: true }).click();
   await expect(page.getByTestId('toolbar-status')).toHaveText(/^Round 1, Turn 1 · Seat \d$/);
   await page.getByRole('tab', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'CLUESTONE' })).toBeVisible();
@@ -293,7 +294,7 @@ test('a game opens beside the timeline where there is room, and on its own page 
   await page.setViewportSize({ width: 868, height: 760 });
   await page.goto('/games');
   const tiles = page.getByRole('button', { name: /2026.*\. / });
-  const timeline = page.getByRole('heading', { name: 'Games', exact: true });
+  const timeline = page.getByRole('heading', { name: 'Insights', exact: true });
   await expect(tiles).toHaveCount(2);
   await expect(page.getByText('By table size')).toBeVisible();
   await tiles.first().click();
@@ -711,7 +712,7 @@ test('a card named in a game note opens in its deck', async ({ page }) => {
   await expect(page.getByRole('dialog', { name: 'Brainstorm' }).getByRole('button', { name: 'Edit card' })).toBeVisible();
   await page.getByRole('button', { name: 'Close', exact: true }).last().click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Games' }).click();
+  await page.getByRole('tab', { name: 'Insights' }).click();
 
   // No longer in it: the same card in the version that was played.
   await page.getByRole('link', { name: 'Dark Ritual' }).click();

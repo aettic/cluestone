@@ -1,6 +1,6 @@
 import { type Href, usePathname, useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { HeartPulse, House, Layers, type LucideIcon, ChessKnight, Settings } from 'lucide-react-native';
+import { ChartLine, CirclePlay, House, Layers, type LucideIcon, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,14 +12,17 @@ import { useTrackerStatus } from '@/components/tracker-status';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** The toolbar's buttons, left to right, with the plugin's Lucide icons. Home has no screen yet. */
+/**
+ * The toolbar's buttons, left to right. Each tab's Lucide icon (web, Android) and SF Symbol (iOS) are a pair that
+ * should look alike: change them together. The routes keep their old names (`games`, `tracker`) so links still work.
+ */
 // `path` is the tab's main page: pressing the tab you're already on goes back to it.
 // `sfSymbol` stands in for the icon in the native menu on iPhone Duo (see duo-bar.tsx).
 export const tabButtons: { route: string; path: Href; label: string; Icon: LucideIcon; sfSymbol: SFSymbol }[] = [
   { route: '(home)', path: '/', label: 'Home', Icon: House, sfSymbol: 'house' },
   { route: 'decks', path: '/decks', label: 'Decks', Icon: Layers, sfSymbol: 'square.stack.3d.up' },
-  { route: 'games', path: '/games', label: 'Games', Icon: ChessKnight, sfSymbol: 'trophy' },
-  { route: 'tracker', path: '/tracker', label: 'Tracker', Icon: HeartPulse, sfSymbol: 'waveform.path.ecg' },
+  { route: 'games', path: '/games', label: 'Insights', Icon: ChartLine, sfSymbol: 'chart.xyaxis.line' },
+  { route: 'tracker', path: '/tracker', label: 'Play', Icon: CirclePlay, sfSymbol: 'play.circle' },
   { route: 'settings', path: '/settings', label: 'Settings', Icon: Settings, sfSymbol: 'gearshape' },
 ];
 
