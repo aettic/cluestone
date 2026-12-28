@@ -6,6 +6,15 @@ import { useLifeFont } from '@/components/life-font';
 /** How long after the last change the net change stays up. */
 const lingerMs = 2000;
 
+function netSize(lifeSize: number): number {
+  return Math.max(14, Math.round(lifeSize * 0.3));
+}
+
+/** Where the net change starts, from the top of a seat with its life total in the middle. Text lines are 1.2 times their font size. */
+export function netChangeTop(seatHeight: number, lifeSize: number): number {
+  return seatHeight / 2 - lifeSize * 0.4 - netSize(lifeSize) * 1.2;
+}
+
 /**
  * A seat's life total, with the net change since the player started adjusting
  * (+2, −5) centered just above it. The change clears after a couple of seconds
@@ -35,7 +44,7 @@ export function LifeNumber({ life, taps, fontSize, label }: { life: number; /** 
     return () => clearTimeout(timer);
   }, [life, taps]);
 
-  const badge: TextStyle = { fontSize: Math.max(14, Math.round(fontSize * 0.3)) };
+  const badge: TextStyle = { fontSize: netSize(fontSize) };
   return (
     <View style={styles.wrap}>
       <Text adjustsFontSizeToFit numberOfLines={1} style={[styles.life, lifeFont, { fontSize }]} accessibilityLabel={label}>

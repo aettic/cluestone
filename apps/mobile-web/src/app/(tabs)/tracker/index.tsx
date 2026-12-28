@@ -43,7 +43,7 @@ import { DialogActions, DialogButton } from '@/components/dialog';
 import { GameRecordDialog } from '@/components/games/game-record-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
-import { LifeNumber } from '@/components/life-number';
+import { LifeNumber, netChangeTop } from '@/components/life-number';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
 import { EndGameDialog, NewGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
@@ -238,6 +238,7 @@ function Tracker({
   const metrics = swipes
     ? { ...baseMetrics, lifeSize: Math.max(baseMetrics.lifeSize, Math.round(Math.min(seatHeight * 0.58, seatWidth * 0.6))) }
     : baseMetrics;
+  const labelClear = { seatHeight, line: netChangeTop(seatHeight, metrics.lifeSize) };
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
   const offer = endingOffer(game);
   // iPhone and iPad: once a game is over, its two buttons are in the bar at the top right (the Duo's
@@ -499,6 +500,7 @@ function Tracker({
                           <SeatLabel
                             text={names[seat]!}
                             metrics={metrics}
+                            clear={labelClear}
                             accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
                             onPress={() => setPanel({ kind: 'seat', seat })}
                           />
@@ -555,6 +557,7 @@ function Tracker({
                           <SeatLabel
                             text={names[seat]!}
                             metrics={metrics}
+                            clear={labelClear}
                             accessibilityLabel={`Choose who sits in seat ${seat + 1}`}
                             onPress={() => setPanel({ kind: 'seat', seat })}
                           />
