@@ -36,7 +36,6 @@ import {
   SeatLabel,
 } from '@/components/commander-damage';
 import { SeatSwipe } from '@/components/seat-swipe';
-import { useLifeFont } from '@/components/life-font';
 import { deviceCornerRadius } from '@/components/device-corner-radius';
 import { SeatShade } from '@/components/seat-shade';
 import { SlideAway } from '@/components/slide-away';
@@ -44,6 +43,7 @@ import { DialogActions, DialogButton } from '@/components/dialog';
 import { GameRecordDialog } from '@/components/games/game-record-dialog';
 import { SeatPlayerDialog } from '@/components/games/seat-player-dialog';
 import { type GameMenuAction, GameMenu } from '@/components/game-menu';
+import { LifeNumber } from '@/components/life-number';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
 import { EndGameDialog, NewGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
@@ -198,7 +198,6 @@ function Tracker({
   // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
   // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
   const swipes = Platform.OS === 'ios';
-  const lifeFont = useLifeFont();
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
   const edit = (seat: number, damage: DamageSource | undefined) => setEditing((current) => ({ ...current, [seat]: damage }));
@@ -487,13 +486,7 @@ function Tracker({
                   ) : (
                     <>
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <Text
-                        adjustsFontSizeToFit
-                        numberOfLines={1}
-                        style={[styles.life, lifeFont, { fontSize: metrics.lifeSize }]}
-                        accessibilityLabel={`Seat ${seat + 1} life`}>
-                        {game.life[seat]}
-                      </Text>
+                      <LifeNumber life={game.life[seat]!} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -546,13 +539,7 @@ function Tracker({
                         onChange={(delta) => setGame((current) => changeLife(current, seat, delta))}
                       />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <Text
-                        adjustsFontSizeToFit
-                        numberOfLines={1}
-                        style={[styles.life, lifeFont, { fontSize: metrics.lifeSize }]}
-                        accessibilityLabel={`Seat ${seat + 1} life`}>
-                        {game.life[seat]}
-                      </Text>
+                      <LifeNumber life={game.life[seat]!} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -731,5 +718,4 @@ const styles = StyleSheet.create({
   // The board stays visible while paused, but taps do nothing.
   locked: { opacity: 0.6 },
   // Taps pass through the text to the tap zones underneath.
-  life: { maxWidth: '94%', textAlign: 'center', color: '#fff', fontWeight: '700', fontVariant: ['tabular-nums'], pointerEvents: 'none', textShadowColor: 'rgba(0,0,0,0.6)', textShadowRadius: 8, textShadowOffset: { width: 0, height: 1 } },
 });
