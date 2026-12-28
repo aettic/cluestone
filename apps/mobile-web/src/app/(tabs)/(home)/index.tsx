@@ -1,4 +1,4 @@
-import { type GameSummary, listDecks, listGames } from '@cluestone/db';
+import { type GameSummary, getCards, listAllRevisions, listDecks, listGames } from '@cluestone/db';
 import { useFonts } from 'expo-font';
 import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
@@ -8,6 +8,7 @@ import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native'
 
 import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
+import { DeckEventCard } from '@/components/home/deck-event-card';
 import { RecentGameCard } from '@/components/home/recent-game-card';
 import { Screen } from '@/components/screen';
 import { Hl, TipSequence } from '@/components/tip';
@@ -19,8 +20,12 @@ import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** How many games the Recent games row shows. */
-const recentGames = 3;
+/** How many tiles the Recent activity row shows. */
+const recentActivity = 3;
+
+type Activity =
+  | { kind: 'game'; id: string; at: string; game: GameSummary }
+  | { kind: 'created' | 'revision'; id: string; at: string; deckId: string; deckName: string; number: number; cover: string | null };
 
 /** First steps for someone with nothing in the app yet; each goes away once done, and so does the card. */
 const firstSteps: { key: 'deck' | 'game'; label: string; hint: string; Icon: LucideIcon; path: string }[] = [
@@ -31,7 +36,7 @@ const firstSteps: { key: 'deck' | 'game'; label: string; hint: string; Icon: Luc
 
 /**
  * The home page, as in the plugin: the logo and wordmark, the first steps for a new
- * player, your most recent games, and a spotlight on a random card from your decks.
+ * player, your recent activity (games, new decks and new versions), and a spotlight on a random card from your decks.
  */
 export default function HomeScreen() {
   const db = useDatabase();
@@ -43,9 +48,25 @@ export default function HomeScreen() {
   const profileId = useSelfProfileId();
   const { data } = useQuery(async () => {
     const all = await listGames(db, { limit: 20 });
-    const games = all.filter((game) => yourSeat(game)).slice(0, recentGames);
+    const games = all.filter((game) => yourSeat(game));
     const decks = profileId ? await listDecks(db, profileId) : [];
-    return { games, art: await loadSeatArt(db, games), hasDecks: decks.length > 0, hasGames: all.length > 0 };
+    const revisions = profileId ? await listAllRevisions(db, profileId) : [];
+    const cover = new Map(decks.map((deck) => [deck.id, deck.cover_printing_id]));
+    const items: Activity[] = [
+      ...games.map((game): Activity => ({ kind: 'game', id: game.id, at: game.ended_at ?? game.created_at, game })),
+      // Version 1 is the deck being created, so only later versions count as revisions.
+      ...decks.map((deck): Activity => ({ kind: 'created', id: `created-${deck.id}`, at: deck.created_at, deckId: deck.id, deckName: deck.name, number: 1, cover: deck.cover_printing_id })),
+      ...revisions
+        .filter((revision) => revision.number > 1)
+        .map((revision): Activity => ({ kind: 'revision', id: revision.id, at: revision.created_at, deckId: revision.deck_id, deckName: revision.deck_name, number: revision.number, cover: cover.get(revision.deck_id) ?? null })),
+    ]
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, recentActivity);
+    const shown = items.flatMap((item) => (item.kind === 'game' ? [item.game] : []));
+    const art = await loadSeatArt(db, shown);
+    const deckCovers = items.flatMap((item) => (item.kind !== 'game' && item.cover ? [item.cover] : []));
+    for (const [id, card] of await getCards(db, deckCovers)) if (card.artCrop) art.set(id, card.artCrop);
+    return { items, art, hasDecks: decks.length > 0, hasGames: all.length > 0 };
   }, `home-${profileId}`);
   const steps = data ? firstSteps.filter((step) => !(step.key === 'deck' ? data.hasDecks : data.hasGames)) : [];
 
@@ -122,15 +143,27 @@ export default function HomeScreen() {
         </View>
       )}
 
-      {data && data.games.length > 0 && (
+      {data && data.items.length > 0 && (
         <View style={styles.section}>
           <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
-            Recent games
+            Recent activity
           </Text>
           <View style={[styles.games, small && styles.smallGames]}>
-            {data.games.map((game: GameSummary) => (
-              <View key={game.id} style={styles.game}>
-                <RecentGameCard game={game} art={data.art} small={small} onPress={() => router.push(`/games/${game.id}`)} />
+            {data.items.map((item) => (
+              <View key={item.id} style={styles.game}>
+                {item.kind === 'game' ? (
+                  <RecentGameCard game={item.game} art={data.art} small={small} onPress={() => router.push(`/games/${item.game.id}`)} />
+                ) : (
+                  <DeckEventCard
+                    kind={item.kind}
+                    deckName={item.deckName}
+                    detail={item.kind === 'revision' ? `Version ${item.number}` : undefined}
+                    date={item.at}
+                    image={item.cover ? data.art.get(item.cover) : undefined}
+                    small={small}
+                    onPress={() => router.push(`/decks/${item.deckId}`)}
+                  />
+                )}
               </View>
             ))}
           </View>
@@ -153,7 +186,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   section: { gap: spacing.sm, marginTop: spacing.md },
   heading: { fontSize: 22, fontWeight: '700', marginBottom: spacing.sm },
-  // The recent games share one row, shrinking to fit rather than wrapping.
+  // The activity tiles share one row, shrinking to fit rather than wrapping.
   games: { flexDirection: 'row', gap: 12 },
   smallGames: { gap: spacing.sm },
   game: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, maxWidth: 400, alignSelf: 'stretch' },
