@@ -2,7 +2,7 @@
 -- games someone else recorded.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(36);
+select plan(41);
 
 insert into auth.users (id, email) values
   ('aaaaaaaa-0000-4000-8000-000000000001', 'taylor@example.com'),
@@ -49,11 +49,15 @@ insert into game_seat (id, game_id, seat, profile_id, opponent_deck_id, color) v
 create temp table token as select create_invite('a0000000-0000-4000-8000-0000000000b2') as value;
 grant all on token to public;
 select is((select length(value) from token), 64, 'Taylor gets an invite link secret');
+-- Asking for another link doesn't cancel the first (it may already have been sent).
+create temp table token2 as select create_invite('a0000000-0000-4000-8000-0000000000b2') as value;
+grant all on token2 to public;
+select is((select count(*)::int from invite), 2, 'A second link keeps the first');
 select throws_ok($$ select create_invite('a0000000-0000-4000-8000-000000000001') $$, 'P0001', null, 'Only a friend entry can be invited, not Taylor''s own profile');
 select is((select count(*)::int from information_schema.table_privileges where table_name = 'invite' and grantee = 'authenticated'), 0, 'Nobody signed in can read the invite table directly');
 select pg_temp.sign_out();
-select is((select count(*)::int from invite), 1, 'One invite is waiting');
-select isnt((select token_hash from invite), (select value from token), 'Only a hash of the secret is stored');
+select is((select count(*)::int from invite), 2, 'Both invites are waiting');
+select is((select count(*)::int from invite where token_hash = (select value from token)), 0, 'Only a hash of the secret is stored');
 
 -- Olivia can't create an invite for Taylor's friend.
 select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
@@ -89,6 +93,12 @@ select is((select linked_deck_id from opponent_deck where owner_id = 'bbbbbbbb-0
 select is((select commander from opponent_deck where owner_id = 'bbbbbbbb-0000-4000-8000-000000000002'), 'atraxa-printing', 'with its commander');
 select is((select count(*)::int from deck), 0, 'Olivia still sees none of Taylor''s card lists');
 select throws_ok(format('select accept_invite(%L)', (select value from token)), 'P0001', 'invite_used', 'An invite works once');
+select throws_ok(format('select accept_invite(%L)', (select value from token2)), 'P0001', 'invite_used', 'and the other link for the same friend is used too');
+select pg_temp.sign_out();
+set local role anon;
+select is((select status from preview_invite((select value from token2))), 'used', 'The other link previews as used');
+reset role;
+select pg_temp.sign_in('bbbbbbbb-0000-4000-8000-000000000002');
 -- Taylor's games with Olivia wait for her approval.
 select is((select count(*)::int from game), 2, 'Both of Taylor''s games with Olivia reach her');
 select is((select count(distinct status)::int from game_member where user_id = 'bbbbbbbb-0000-4000-8000-000000000002'), 1, 'They share one status');

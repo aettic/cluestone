@@ -1,6 +1,6 @@
 import type { ProfileRow } from '@cluestone/db';
 import * as Clipboard from 'expo-clipboard';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -23,17 +23,18 @@ export function InviteDialog({ friend, onClose }: { friend: ProfileRow; onClose:
   const [problem, setProblem] = useState<string>();
   const [copied, setCopied] = useState(false);
 
+  // One link per time the dialog is open. The session object changes whenever the sign-in is
+  // refreshed or the tab comes back into focus, and that must not make another link.
+  const signedIn = Boolean(session);
+  const made = useRef(false);
   useEffect(() => {
-    if (!session) return;
-    let active = true;
-    createInviteLink(getSupabase(), friend.id).then(
-      (made) => active && setLink(made),
-      (reason: unknown) => active && setProblem(describeError(reason)),
-    );
-    return () => {
-      active = false;
-    };
-  }, [session, friend.id]);
+    if (!signedIn || made.current) return;
+    made.current = true;
+    createInviteLink(getSupabase(), friend.id).then(setLink, (reason: unknown) => {
+      made.current = false;
+      setProblem(describeError(reason));
+    });
+  }, [signedIn, friend.id]);
 
   const share = async () => {
     if (!link) return;
@@ -59,7 +60,7 @@ export function InviteDialog({ friend, onClose }: { friend: ProfileRow; onClose:
       {link && (
         <>
           <DialogText>
-            Send this link to {friend.display_name}. It works once and lasts 7 days; a new link replaces it. When they accept, the games you’ve logged
+            Send this link to {friend.display_name}. It works once and lasts 7 days. When they accept, the games you’ve logged
             with them wait for their approval, and you and your decks show up as a friend in their account.
           </DialogText>
           <View style={[styles.link, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>

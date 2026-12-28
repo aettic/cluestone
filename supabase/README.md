@@ -55,7 +55,7 @@ something that belongs to two accounts, so the app can't write it directly.
 
 | Function | What it does |
 | --- | --- |
-| `create_invite(friend)` | Makes the friend entry's one-time link (7 days); returns the secret. Only a hash is stored. |
+| `create_invite(friend)` | Makes a one-time link for the friend entry (7 days); returns the secret. Earlier unused links keep working (the newest 5 are kept). Only a hash is stored. |
 | `preview_invite(token)` | Who invited you and how many games wait. Works signed out. |
 | `accept_invite(token, existing_friend)` | Links the inviter's friend entry to you, and adds the inviter and their decks as a friend in your account. |
 | `refresh_friend_decks(friend)` | Brings a connected friend's decks up to date as shortcuts. |

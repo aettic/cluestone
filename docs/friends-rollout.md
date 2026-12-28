@@ -4,7 +4,7 @@ How to try the friends flow on the development project with two accounts, and th
 
 ## Try it on the development project
 
-1. In the dev Supabase project's SQL editor, run `supabase/migrations/20261228160000_friends_and_approval.sql`. In the dev PowerSync instance, paste the updated `powersync/sync-config.yaml` (it adds the `my_memberships` stream) and deploy.
+1. In the dev Supabase project's SQL editor, run `supabase/migrations/20261228160000_friends_and_approval.sql`, then `20261228170000_invites_keep_earlier_links.sql` (if you already ran the first, run only the second). In the dev PowerSync instance, paste the updated `powersync/sync-config.yaml` (it adds the `my_memberships` stream) and deploy.
 2. In `apps/mobile-web/.env.local` add `EXPO_PUBLIC_INVITE_URL=http://localhost:8081`. Without it, invite links point at the live site. Run `npm run web`; it uses the dev project by default.
 3. Open the app in a normal window and sign in as account A. Open it in a private window and sign in as account B (a second email, such as `you+b@gmail.com`).
 4. As A: add a friend "Olivia" with a deck, then log a game with her under Games › Log game.
@@ -28,7 +28,7 @@ On the development project, after the steps above:
 
 Do these in order, and don't invite anyone until every person involved is on the new build (see the warning below).
 
-1. Run the migration on the production Supabase project (SQL editor). It only adds columns and tightens who can change a game that is still waiting for approval, so older builds keep working.
+1. Run both migrations on the production Supabase project (SQL editor), `20261228160000_friends_and_approval.sql` then `20261228170000_invites_keep_earlier_links.sql`. It only adds columns and tightens who can change a game that is still waiting for approval, so older builds keep working.
 2. Deploy the updated `powersync/sync-config.yaml` in the PowerSync dashboard. **To undo it,** paste the previous version back (it's in git history: `git show main:powersync/sync-config.yaml`) and deploy again.
 3. Open the old TestFlight build, edit a deck, and check the change appears on the web (and the other way). If sync misbehaves, undo step 2.
 4. Merge the PR (the web app deploys on merge) and ship a new TestFlight build.
