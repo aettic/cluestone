@@ -106,7 +106,8 @@ const statusLabels = {
  */
 export default function DeckScreen() {
   // `card`: an entry to scroll to and highlight for a moment, as from the home page's Card spotlight.
-  const { id, card: spotlit } = useLocalSearchParams<{ id: string; card?: string }>();
+  // With `open` its card view opens first, as from a card named in a note, and the list shows where it is once that closes.
+  const { id, card: spotlit, open: openSpotlit } = useLocalSearchParams<{ id: string; card?: string; open?: string }>();
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
@@ -152,7 +153,22 @@ export default function DeckScreen() {
   const scrollRef = useRef<{ scrollTo(options: { y: number; animated: boolean }): void; getInnerViewRef(): unknown }>(null);
   const viewportHeight = useRef(0);
   const [fadedFor, setFadedFor] = useState<string>();
-  const highlighted = spotlit && spotlit !== fadedFor ? spotlit : undefined;
+  /**
+   * The card open in the card dialog. Saving a card in a list that has been played copies the list into
+   * a new version with new entry ids, so the card is also found again by its Oracle card and section.
+   */
+  const [openCard, setOpenCard] = useState<{ id: string; oracleId?: string; section: string }>();
+  const setOpenEntry = (entryId: string | undefined) => {
+    const entry = entryId === undefined ? undefined : entries.find((candidate) => candidate.id === entryId);
+    setOpenCard(entry && { id: entry.id, oracleId: entry.card?.oracleId, section: entry.section });
+  };
+  const [linkOpened, setLinkOpened] = useState<string>();
+  const linkWaiting = !!openSpotlit && linkOpened !== spotlit;
+  const highlighted = spotlit && spotlit !== fadedFor && !linkWaiting && !openCard ? spotlit : undefined;
+  if (linkWaiting && entries.some((entry) => entry.id === spotlit)) {
+    setLinkOpened(spotlit);
+    setOpenEntry(spotlit);
+  }
   const highlightFound = highlighted !== undefined && entries.some((entry) => entry.id === highlighted);
   useEffect(() => {
     if (!highlightFound || !highlighted) return;
@@ -201,15 +217,6 @@ export default function DeckScreen() {
   /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
   const [moveTargets, setMoveTargets] = useState<string[]>();
   const [editingCategory, setEditingCategory] = useState<MaybeboardCategory>();
-  /**
-   * The card open in the card dialog. Saving a card in a list that has been played copies the list into
-   * a new version with new entry ids, so the card is also found again by its Oracle card and section.
-   */
-  const [openCard, setOpenCard] = useState<{ id: string; oracleId?: string; section: string }>();
-  const setOpenEntry = (entryId: string | undefined) => {
-    const entry = entryId === undefined ? undefined : entries.find((candidate) => candidate.id === entryId);
-    setOpenCard(entry && { id: entry.id, oracleId: entry.card?.oracleId, section: entry.section });
-  };
   const opened: ListEntry | undefined = openCard
     ? (entries.find((entry) => entry.id === openCard.id) ??
       (openCard.oracleId

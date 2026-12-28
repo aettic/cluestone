@@ -74,6 +74,19 @@ export async function loadDeckList(db: SqlDatabase, deckId: string, revisionNumb
   return { deck, revision, entries, categories };
 }
 
+/** A card's place in the deck's current list, by Oracle card: in the deck itself if it's there, else the maybeboard or tokens. */
+export async function currentEntryOf(db: SqlDatabase, deckId: string, oracleId: string): Promise<string | undefined> {
+  const revision = await currentRevision(db, deckId);
+  if (!revision) return undefined;
+  const rows = await listEntries(db, revision.id);
+  const cards = await getCards(
+    db,
+    rows.map((row) => row.printing_id),
+  );
+  const found = rows.filter((row) => cards.get(row.printing_id)?.oracleId === oracleId);
+  return (found.find((row) => row.section === 'main') ?? found[0])?.id;
+}
+
 /** Keeps the deck's color identity in step with its commanders. A deck with no commander keeps its last identity. */
 async function refreshColorIdentity(db: SqlDatabase, deckId: string) {
   const revision = await currentRevision(db, deckId);

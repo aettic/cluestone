@@ -398,7 +398,7 @@ export default function GamesScreen() {
           </Text>
         )}
         {noted.map((revision) => (
-          <RevisionNote key={`${revision.id}:${revision.note ?? ''}`} revision={revision} cards={noteCardsOf(listFor(revision.number)?.entries ?? noEntries)} onOpenCard={cardChanges.setOpenId} onSaved={reload} />
+          <RevisionNote key={`${revision.id}:${revision.note ?? ''}`} revision={revision} cards={noteCardsOf(listFor(revision.number)?.entries ?? noEntries)} onOpenCard={cardChanges.openNoted} onSaved={reload} />
         ))}
       </View>
       {cardChanges.list}
