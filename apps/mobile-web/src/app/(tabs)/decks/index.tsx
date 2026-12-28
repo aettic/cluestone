@@ -779,7 +779,7 @@ function DeckTile({
           <Text style={[styles.tallyText, { color: lossColor }]}>{deck.losses}</Text>
         </View>
         <Text style={[styles.games, { color: colors.textMuted }]}>
-          {deck.bracket_level ? `Bracket ${deck.bracket_level}` : `${deck.games} ${deck.games === 1 ? 'game' : 'games'}`}
+          {deck.bracket_level ? `Bracket ${deck.bracket_level}` : 'Unclassified'}
         </Text>
       </View>
     </View>
