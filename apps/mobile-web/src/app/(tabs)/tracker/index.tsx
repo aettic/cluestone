@@ -381,7 +381,10 @@ function Tracker({
         <Tip id="tracker" title="Running a game" overlay>
           <TipText>Tap the left half of a seat to lose life and the right half to gain it. Hold to change by 10.</TipText>
           {swipes && <TipText>Swipe a seat sideways for commander damage, or up or down for its player drawer.</TipText>}
-          <TipText>Tap the center button for Random, Extra turn, Rewind to go back in the game, and End game.</TipText>
+          <TipText>Tap the center button to pass the turn.</TipText>
+          <TipText>
+            Press and hold the center button to access Random dice rolling, Extra turn, and even Rewind to turn back the clock in the game. When the game is over, press End game in that same radial menu and enter your notes.
+          </TipText>
         </Tip>
       )}
       {focused && <StatusBar hidden={!duo || fullScreen} verticalBarBehaviorIOS={duo && !fullScreen ? 'automatic' : 'disabled'} />}
