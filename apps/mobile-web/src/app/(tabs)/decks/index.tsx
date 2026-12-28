@@ -132,7 +132,7 @@ export default function DecksScreen() {
   const filters = [
     ...selectedTags,
     ...selectedColors.map((color) => colorNames[color]),
-    ...selectedBrackets.map((bracket) => (bracket === noBracket ? 'no bracket' : `bracket ${bracket}`)),
+    ...selectedBrackets.map((bracket) => (bracket === noBracket ? 'unclassified' : `bracket ${bracket}`)),
     ...selectedResults.map((result) => `has ${result}`),
   ].join(' · ');
   const ready = matching.filter((deck) => deck.status !== 'wip' && deck.status !== 'archived');

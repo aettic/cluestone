@@ -29,7 +29,7 @@ export function sortDecks<T extends { name: string; updated_at: string; games: n
   return [...decks].sort(compare[sort]);
 }
 
-/** Bracket 0 stands for a deck with no bracket set. */
+/** Bracket 0 stands for an Unclassified deck (no bracket set). */
 export const noBracket = 0;
 const colorPips: readonly Pip[] = ['W', 'U', 'B', 'R', 'G'];
 
@@ -82,7 +82,7 @@ export function GalleryControls({
             {[1, 2, 3, 4, 5].map((level) => (
               <DialogButton key={level} label={String(level)} selected={brackets.includes(level)} onPress={() => onBracket(level)} />
             ))}
-            <DialogButton label="Not set" selected={brackets.includes(noBracket)} onPress={() => onBracket(noBracket)} />
+            <DialogButton label="Unclassified" selected={brackets.includes(noBracket)} onPress={() => onBracket(noBracket)} />
           </DialogActions>
           <DialogActions>
             <DialogButton label="Clear" disabled={colors.length + brackets.length === 0} onPress={onClear} />
