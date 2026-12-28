@@ -56,4 +56,4 @@ end $$;
 
 Decks of the friend saved in your account stay as shortcuts. A duplicate pair (hand-made and automatic) is merged the next time you open Friends.
 
-The sync config also changed after the first deploy (friends' saved decks now come down before any shared game, and seats may name decks a device doesn't have), so paste the current `powersync/sync-config.yaml` again and deploy. The app needs this branch's build too (device database version 13).
+The sync config also changed after the first deploy (friends' saved decks now come down before any shared game, and seats may name decks a device doesn't have), so paste the current `powersync/sync-config.yaml` again and deploy. The app needs this branch's build too (device database version 13). After a deploy, PowerSync rebuilds its copy of the data first and may keep sending the old rows for a few minutes, so if nothing changes, wait and reload.

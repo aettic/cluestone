@@ -129,7 +129,7 @@ export function ReviewGames() {
               <View style={{ flex: 1 }}>
                 <Text style={[styles.shortcutName, { color: colors.text }]}>{shortcut.name}</Text>
                 <Text style={[styles.bannerText, { color: colors.textMuted }]}>
-                  {shortcut.linked_deck_id ? `Matched to ${data.decks.find((deck) => deck.id === shortcut.linked_deck_id)?.name ?? 'your deck'}` : `Saved by ${shortcut.friend_name}’s game log · not matched yet`}
+                  {shortcut.linked_deck_id ? `Matched to ${data.decks.find((deck) => deck.id === shortcut.linked_deck_id)?.name ?? 'your deck'}` : 'Not matched yet'}
                 </Text>
               </View>
             </Pressable>
@@ -207,7 +207,7 @@ function MatchDialog({
   };
   return (
     <Dialog title={shortcut.name} onClose={onClose}>
-      <DialogText>Which of your decks is this? Games where {shortcut.friend_name} played it count for that deck.</DialogText>
+      <DialogText>Which of your decks is this? Games you played with it will count for that deck.</DialogText>
       <SelectField
         label="My deck"
         value={deckId}
