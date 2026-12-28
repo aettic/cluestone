@@ -16,8 +16,10 @@ type SeatDrag = {
   width: SharedValue<number>;
   /** How far the finger has moved down, in the seat's own view. */
   dragY: SharedValue<number>;
-  /** The height of the drawer that slides, set by that drawer. */
+  /** The height of the seat, set by its sliding face. */
   height: SharedValue<number>;
+  /** How far the seat's face has slid up or down to show the player drawer (0 in place), set by the drawer. */
+  faceY: SharedValue<number>;
 };
 const SeatDragContext = createContext<SeatDrag | undefined>(undefined);
 /** The drag of the seat this is in, or nothing outside a swiping seat. */
@@ -65,6 +67,7 @@ export function SeatSwipe({
   const width = useSharedValue(0);
   const dragY = useSharedValue(0);
   const height = useSharedValue(0);
+  const faceY = useSharedValue(0);
   // What the swipe may do, kept where the gesture can read it, so that it does not change halfway through one.
   const slideOk = useSharedValue(false);
   const openOk = useSharedValue(false);
@@ -196,7 +199,7 @@ export function SeatSwipe({
     return Gesture.Race(sideways, vertical);
   }, [enabled, closing, turned, startedDrawer, openingDown, handled, began, slideOk, openOk, edge, start, pos, dragY, swipe, width, drawerStart, drawerCancel]);
   /* eslint-enable react-hooks/refs */
-  const shared = useMemo(() => ({ pos, width, dragY, height }), [pos, width, dragY, height]);
+  const shared = useMemo(() => ({ pos, width, dragY, height, faceY }), [pos, width, dragY, height, faceY]);
   return (
     <SeatDragContext.Provider value={shared}>
       <GestureDetector gesture={gesture}>{children}</GestureDetector>

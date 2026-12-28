@@ -456,9 +456,11 @@ function Tracker({
                     styles.plainSeat,
                   ]}>
                   {swipes && <CommanderDamageReceived metrics={metrics} active={damageSeat === seat} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
+                  {/* The player drawer waits under the face too, above the damage view, and is uncovered as the face slides up or down. */}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, open: panel.open, onClosed: () => setPanel(undefined), topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
-                    <SlideAway away={damageSeat === seat} color={seatColorValues[game.colors[seat]!]}>
+                    <SlideAway away={damageSeat === seat} color={seatColorValues[game.colors[seat]!]} corners={{ borderRadius: radius.lg - 3, ...displayCorners }}>
                       {seatArt.get(seat) && (
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
                         <SeatArt art={seatArt.get(seat)!} />
@@ -563,7 +565,7 @@ function Tracker({
                   )}
                     </>
                   )}
-                  {swipes && damageSeat === undefined && (
+                  {swipes && damageSeat === undefined && !(panel?.kind === 'seat' && panel.inline && panel.seat === seat) && (
                     // The tap zones stay put while the face slides: a press that moves with the finger loses its hold on it.
                     <LifeTapZones
                       label={names[seat]!}
@@ -589,7 +591,6 @@ function Tracker({
                       }
                     />
                   )}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, open: panel.open, onClosed: () => setPanel(undefined), topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
                 </View>
               );
               return swipes ? (
