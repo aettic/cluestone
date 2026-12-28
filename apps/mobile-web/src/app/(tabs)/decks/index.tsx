@@ -19,14 +19,16 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
 import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
-import { type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppSettings } from '@/components/app-settings';
 import { type MenuItem, type MenuPoint, holdOpensMenu, menuTrigger, useMenu } from '@/components/context-menu';
+import { fittingTags, gameHeight, pipGap, pipSize, recentGap, statsLayout, tagGap, tagHeight } from '@/components/deck/stats-layout';
 import { ManaPips, readColorIdentity } from '@/components/color-identity';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/deck-dialogs';
+import { SmoothItem, SmoothItems, SmoothScale, SmoothSize } from '@/components/smooth';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
 import { Friends } from '@/components/players/friends';
@@ -96,7 +98,8 @@ export default function DecksScreen() {
   const [view, setView] = useState<'mine' | 'friends'>('mine');
   // A friend's deck open as a page (iPhone Duo) takes the heading's place.
   const [friendDeckOpen, setFriendDeckOpen] = useState(false);
-  const [width, setWidth] = useState(0);
+  /** How many tiles fit side by side; 0 until the page has a width. The Statistics panels keep the width themselves, so a resize redraws them first and leaves the tiles alone. */
+  const [columns, setColumns] = useState(0);
   const colors = usePalette();
   const open = (id: string) => router.push(`/decks/${id}`);
   // The two views switch from a pill-shaped toggle on the right of the toolbar. On iPhone Duo the
@@ -126,7 +129,6 @@ export default function DecksScreen() {
   const ready = matching.filter((deck) => deck.status !== 'wip' && deck.status !== 'archived');
   const wip = matching.filter((deck) => deck.status === 'wip');
   const archived = matching.filter((deck) => deck.status === 'archived');
-  const columns = Math.max(1, Math.floor((width + tileGap) / (minTileWidth + tileGap)));
   const { open: showMenu, element: menuElement } = useMenu();
   const [deleting, setDeleting] = useState<DeckSummary>();
   const setStatus = (deck: DeckSummary, status: DeckStatus) => void updateDeck(db, deck.id, { status }).then(reload);
@@ -160,7 +162,7 @@ export default function DecksScreen() {
     <Screen title={creatingPage ? 'New deck' : 'Decks'} showTitle={isNativeChrome && !friendDeckOpen} maxWidth={1500}>
       {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
       {view === 'mine' && !creatingPage && (
-        <View style={styles.gallery} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        <View style={styles.gallery} onLayout={(event) => setColumns(Math.max(1, Math.floor((event.nativeEvent.layout.width + tileGap) / (minTileWidth + tileGap))))}>
           <Disclosure label="Statistics" open={showStats} onToggle={() => setShowStats(!showStats)}>
             <CollectionStats
               decks={decks ?? []}
@@ -190,15 +192,15 @@ export default function DecksScreen() {
               <Text style={[styles.clearTagText, { color: colors.text }]}>Clear filter · {filters}</Text>
             </Pressable>
           )}
-          {width > 0 && (
+          {columns > 0 && (
             <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" label="New Ready deck" onPress={() => setCreating('ready')} />]}</Masonry>
           )}
-          {width > 0 && wip.length > 0 && (
+          {columns > 0 && wip.length > 0 && (
             <Disclosure label="Work in progress" open={showWip} onToggle={() => setShowWip(!showWip)}>
               <Masonry columns={columns}>{[...wip.map(tile), <NewDeckTile key="new" label="New Work in progress deck" onPress={() => setCreating('wip')} />]}</Masonry>
             </Disclosure>
           )}
-          {width > 0 && showArchivedDecks && archived.length > 0 && (
+          {columns > 0 && showArchivedDecks && archived.length > 0 && (
             <Disclosure label={`Archived (${archived.length})`} open={showArchived} onToggle={() => setShowArchived(!showArchived)}>
               <Masonry columns={columns}>{archived.map(tile)}</Masonry>
             </Disclosure>
@@ -243,27 +245,31 @@ export default function DecksScreen() {
   );
 }
 
-/** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
-/** The tallest bar's height. */
-const barSpace = 170;
+/** The line above each bar with its count. */
 const barLabel = 22;
-const barGap = 12;
-const pipSize = 22;
-/** The smallest the ring and color chart get, for a short Recent games list. */
-const minChartHeight = 160;
-/** On a small phone the ring and bars shrink to the two-game list, but no further than this. */
-const minSmallChartHeight = 96;
+/** Bar colors for the Colors across decks chart: soft versions of the five mana colors. */
 const barColors = { W: '#f1ecc5', U: '#8fb2e0', B: '#9a8ab0', R: '#d4876a', G: '#8fb584' } as const;
 
-/** Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors. */
-/** How many games the Recent games panel lists. */
-const recentGames = 4;
-/** On a small phone: fewer games and tags, so the panel takes less of the screen. */
-const smallRecentGames = 2;
-const smallTopTags = 5;
-const smallPipSize = 18;
+/**
+ * Statistics across your decks (docs/stats.md): wins and losses, recent games, top tags and colors.
+ * Everything is sized to `width`, the space the section has (see stats-layout.ts).
+ */
+function CollectionStats(props: Omit<ComponentProps<typeof StatsPanels>, 'width'>) {
+  const [width, setWidth] = useState(0);
+  return (
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {width > 0 && (
+        <SmoothItems>
+          <StatsPanels width={width} {...props} />
+        </SmoothItems>
+      )}
+    </View>
+  );
+}
 
-function CollectionStats({
+/** The panels glide to their new places and sizes when the width changes, as when the iPad's sidebar opens. */
+function StatsPanels({
+  width,
   decks,
   games,
   gameArt,
@@ -275,6 +281,7 @@ function CollectionStats({
   selectedResults,
   onResult,
 }: {
+  width: number;
   decks: DeckSummary[];
   games: GameSummary[];
   gameArt: ReadonlyMap<string, string>;
@@ -287,24 +294,24 @@ function CollectionStats({
   onResult: (result: Result) => void;
 }) {
   const colors = usePalette();
-  const small = useSmallScreen();
+  const layout = statsLayout(width, useSmallScreen());
+  const { small, height } = layout;
+  // On two rows, panels between sizes could wrap onto a third.
+  const instant = !layout.oneRow;
   const summaries = decks.map((deck) => ({
     status: deck.status,
     colorIdentity: readColorIdentity(deck.color_identity),
     tags: readTagList(deck.tags),
   }));
   const counts = deckColorCounts(summaries);
-  // The ring and the color bars are as tall as the Recent games list, so all three end on one line;
-  // the ring's legend and the bars' pips hang below it.
-  const [listHeight, setListHeight] = useState(0);
-  const chartHeight = listHeight > 0 ? Math.max(small ? minSmallChartHeight : minChartHeight, listHeight) : small ? minSmallChartHeight : barSpace + barLabel;
-  const barHeight = chartHeight - barLabel;
-  const pips = small ? smallPipSize : pipSize;
-  // topDeckTags puts the most used first. On a small phone only the top few show, plus any you've picked.
-  const allTags = topDeckTags(summaries);
-  const tags = small
-    ? allTags.filter((tag, index) => index < smallTopTags || selectedTags.includes(tag.label))
-    : allTags;
+  const barHeight = height - barLabel;
+  // The most used tags come first, as many as fit beside the charts. A tag's width is known once it
+  // has been drawn; until then it is a guess from its letters.
+  const [tagWidths, setTagWidths] = useState<ReadonlyMap<string, number>>(new Map());
+  const tagKey = (label: string, count: number) => `${small} ${label} ${count}`;
+  const tags = fittingTags(topDeckTags(summaries), selectedTags, layout.tagsWidth, layout.tagRows, ({ label, count }) =>
+    tagWidths.get(tagKey(label, count)) ?? label.length * (small ? 7 : 7.5) + (small ? 41 : 54),
+  );
   const mostDecks = Math.max(1, ...Object.values(counts));
   const wins = decks.reduce((total, deck) => total + deck.wins, 0);
   const losses = decks.reduce((total, deck) => total + deck.losses, 0);
@@ -318,103 +325,117 @@ function CollectionStats({
         result === 'wins' ? outcome === 'win' : result === 'losses' ? outcome === 'loss' : game.status === 'drawn',
       );
     })
-    .slice(0, small ? smallRecentGames : recentGames);
+    .slice(0, layout.games);
   return (
-    <View style={[styles.stats, small && styles.smallStats]}>
-      <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Wins and losses</Text>
-        <WinDonut size={chartHeight} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
-      </View>
-      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>
+    <SmoothSize sizes={{ gap: layout.gap, paddingLeft: layout.padding, paddingRight: layout.padding }} instant={instant} style={[styles.stats, layout.oneRow && styles.oneRow]}>
+      <SmoothSize sizes={{ width: layout.ringWidth }} instant={instant} style={styles.statPanel}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Wins and losses</Text>
+        <WinDonut size={height} instant={instant} small={small} wins={wins} draws={draws} losses={losses} selected={selectedResults} onSelect={onResult} />
+      </SmoothSize>
+      <SmoothSize sizes={{ width: layout.gamesWidth }} instant={instant} style={styles.statPanel}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>
           {selectedResults.length === 1 ? ({ wins: 'Recent wins', draws: 'Recent draws', losses: 'Recent losses' } as const)[selectedResults[0]!] : 'Recent games'}
         </Text>
         {recent.length === 0 ? (
           <Body muted>Games you play with your decks will show here.</Body>
         ) : (
-          <View style={styles.recent} onLayout={(event) => setListHeight(event.nativeEvent.layout.height)}>
+          <SmoothSize sizes={{ height }} instant={instant} style={styles.recent}>
             {recent.map((game) => (
-              <GameTile key={game.id} game={game} art={gameArt} compact brief={small} onPress={() => onOpenGame(game.id)} />
+              <SmoothItem key={game.id}>
+                <GameTile game={game} art={gameArt} compact minHeight={gameHeight} brief={layout.gamesWidth < 300} onPress={() => onOpenGame(game.id)} />
+              </SmoothItem>
             ))}
-          </View>
+          </SmoothSize>
         )}
-      </View>
-      <View style={[styles.statPanel, styles.statWide, small && styles.smallStatWide]}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Top deck tags</Text>
+      </SmoothSize>
+      <SmoothSize sizes={{ width: layout.tagsWidth }} instant={instant} style={styles.statPanel}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Top deck tags</Text>
         {tags.length === 0 ? (
           <Body muted>Tag your decks to see the ones you use most.</Body>
         ) : (
-          <View style={styles.tags}>
+          <SmoothSize sizes={{ height: height + pipGap + pipSize(small) }} instant={instant} style={styles.tags}>
             {tags.map(({ label, count }) => {
               const selected = selectedTags.includes(label);
               return (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Show decks tagged ${label}, ${count}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => onTag(label)}
-                  style={({ pressed }) => [
-                    styles.statTag,
-                    small && styles.smallStatTag,
-                    { backgroundColor: selected ? colors.tint : mixColors(colors.surfaceRaised, colors.background, 0.3) },
-                    pressed && styles.pressed,
-                  ]}>
-                  <Text style={[styles.tagText, small && styles.smallTagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
-                  <View style={[styles.statTagCount, small && styles.smallStatTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
-                    <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
-                  </View>
-                </Pressable>
+                <SmoothItem key={label} style={styles.statTagSpace}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Show decks tagged ${label}, ${count}`}
+                    accessibilityState={{ selected }}
+                    onPress={() => onTag(label)}
+                    onLayout={(event) => {
+                      const measured = Math.ceil(event.nativeEvent.layout.width);
+                      const key = tagKey(label, count);
+                      setTagWidths((current) => (current.get(key) === measured ? current : new Map(current).set(key, measured)));
+                    }}
+                    style={({ pressed }) => [
+                      styles.statTag,
+                      small && styles.smallStatTag,
+                      { minHeight: tagHeight(small) },
+                      { backgroundColor: selected ? colors.tint : mixColors(colors.surfaceRaised, colors.background, 0.3) },
+                      pressed && styles.pressed,
+                    ]}>
+                    <Text numberOfLines={1} style={[styles.tagText, styles.statTagText, small && styles.smallTagText, { color: selected ? '#fff' : colors.text }]}>{label}</Text>
+                    <View style={[styles.statTagCount, small && styles.smallStatTagCount, { backgroundColor: selected ? 'rgba(255,255,255,0.25)' : mixColors(colors.border, colors.background, 0.3) }]}>
+                      <Text style={[styles.statTagCountText, { color: selected ? '#fff' : colors.text }]}>{count}</Text>
+                    </View>
+                  </Pressable>
+                </SmoothItem>
               );
             })}
-          </View>
+          </SmoothSize>
         )}
-      </View>
-      <View style={styles.statPanel}>
-        <Text style={[styles.statTitle, small && styles.smallStatTitle, { color: colors.text }]}>Colors across decks</Text>
-        <View style={[styles.bars, small && styles.smallBars, { height: chartHeight + barGap + pips }]}>
+      </SmoothSize>
+      <SmoothSize sizes={{ width: layout.barsWidth }} instant={instant} style={styles.statPanel}>
+        <Text style={[styles.statTitle, { fontSize: layout.titleSize, color: colors.text }]}>Colors across decks</Text>
+        <SmoothSize sizes={{ gap: layout.barGap }} instant={instant} style={styles.bars}>
           {(['W', 'U', 'B', 'R', 'G'] as const).map((color) => {
             const selected = selectedColors.includes(color);
             const dimmed = selectedColors.length > 0 && !selected;
             return (
-              <Pressable
-                key={color}
-                accessibilityRole="button"
-                accessibilityLabel={`Show decks using ${colorNames[color]}, ${counts[color]}`}
-                accessibilityState={{ selected }}
-                onPress={() => onColor(color)}
-                {...noHover}
-                style={[styles.barColumn, small && styles.smallBarColumn]}>
-                {(state) => (
-                  <>
-                    <View style={[styles.barTrack, { height: barHeight + barLabel }]}>
-                      <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
-                      {/* Only the bar brightens under the pointer, not the whole column. */}
-                      <View
-                        style={[
-                          styles.bar,
-                          {
-                            height: (counts[color] / mostDecks) * barHeight,
-                            backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
-                            borderColor: selected ? '#e6e6e6' : 'transparent',
-                          },
-                          isLit(state) && litBar,
-                        ]}
-                      />
-                    </View>
-                    <View style={{ opacity: dimmed ? 0.4 : 1 }}>
-                      <ManaPips identity={[color]} size={pips} />
-                    </View>
-                  </>
-                )}
-              </Pressable>
+              <SmoothSize key={color} sizes={{ width: layout.barWidth }} instant={instant}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Show decks using ${colorNames[color]}, ${counts[color]}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => onColor(color)}
+                  {...noHover}
+                  style={styles.barColumn}>
+                  {(state) => (
+                    <>
+                      <SmoothSize sizes={{ height }} instant={instant} style={styles.barTrack}>
+                        <Text style={[styles.barCount, { color: selected ? colors.text : colors.textMuted }]}>{counts[color]}</Text>
+                        {/* Only the bar brightens under the pointer, not the whole column. */}
+                        <SmoothSize
+                          sizes={{ height: (counts[color] / mostDecks) * barHeight }}
+                          instant={instant}
+                          style={[
+                            styles.bar,
+                            {
+                              backgroundColor: dimmed ? colors.surfaceRaised : barColors[color],
+                              borderColor: selected ? '#e6e6e6' : 'transparent',
+                            },
+                            isLit(state) && litBar,
+                          ]}
+                        />
+                      </SmoothSize>
+                      <View style={{ opacity: dimmed ? 0.4 : 1 }}>
+                        <ManaPips identity={[color]} size={pipSize(small)} />
+                      </View>
+                    </>
+                  )}
+                </Pressable>
+              </SmoothSize>
             );
           })}
-        </View>
-      </View>
-    </View>
+        </SmoothSize>
+      </SmoothSize>
+    </SmoothSize>
   );
 }
+
+/** The size the ring is drawn at: its largest. */
+const ringSize = 272;
 
 /** A ring split between wins and losses, with the win rate in the middle (wins / (wins + losses), docs/stats.md). */
 function WinDonut({
@@ -423,7 +444,8 @@ function WinDonut({
   losses,
   selected,
   onSelect,
-  size,
+  size: shownSize,
+  instant,
   small,
 }: {
   wins: number;
@@ -433,10 +455,14 @@ function WinDonut({
   onSelect: (result: Result) => void;
   /** The ring's width and height. */
   size: number;
+  /** Take a new size at once. */
+  instant: boolean;
   /** A small phone: the legend's dots and words shrink with the ring. */
   small?: boolean;
 }) {
   const colors = usePalette();
+  /** Everything below is drawn at one size and scaled to the size shown. */
+  const size = ringSize;
   const decided = wins + losses;
   const total = wins + draws + losses;
   const stroke = Math.round(size * 0.15);
@@ -474,7 +500,8 @@ function WinDonut({
     const node = ring.current as unknown as { getBoundingClientRect?: () => DOMRect } | null;
     if (Platform.OS === 'web' && native.clientX !== undefined && node?.getBoundingClientRect) {
       const box = node.getBoundingClientRect();
-      return segmentAt(native.clientX - box.left, (native.clientY ?? 0) - box.top);
+      const scale = size / box.width;
+      return segmentAt((native.clientX - box.left) * scale, ((native.clientY ?? 0) - box.top) * scale);
     }
     return native.locationX !== undefined ? segmentAt(native.locationX, native.locationY ?? 0) : undefined;
   };
@@ -483,7 +510,7 @@ function WinDonut({
     return hovered === result ? mixColors(base, '#ffffff', 0.25) : base;
   };
   // Where segments meet, a gap of even width is cut through the ring (a mask, so the panel shows through).
-  const gap = 8;
+  const gap = 8 * (size / shownSize);
   const cut = (along: number) => {
     const angle = (along / circumference) * 2 * Math.PI;
     return (
@@ -501,51 +528,53 @@ function WinDonut({
   const label = `${wins} wins, ${draws > 0 ? `${draws} ${draws === 1 ? 'draw' : 'draws'}, ` : ''}${losses} losses`;
   return (
     <View style={styles.donutBox}>
-      <Pressable
-        ref={ring}
-        accessible
-        accessibilityLabel={label}
-        {...noHover}
-        onPointerMove={(event) => setHovered(segmentFromEvent(event))}
-        onHoverOut={() => setHovered(undefined)}
-        onPress={(event) => {
-          const segment = segmentFromEvent(event);
-          if (segment) onSelect(segment);
-        }}
-        style={{ width: size, height: size, cursor: hovered ? 'pointer' : 'auto' }}>
-        <Svg width={size} height={size} style={styles.donut}>
-          <Defs>
-            <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
-              <Rect x={0} y={0} width={size} height={size} fill="white" />
-              {arcs.length > 1 && arcs.map((arc) => cut(arc.start))}
-            </Mask>
-          </Defs>
-          {total === 0 ? (
-            <Circle cx={center} cy={center} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
-          ) : (
-            <G mask="url(#win-loss-gaps)">
-              {arcs.map((arc) => (
-                <Circle
-                  key={arc.result}
-                  cx={center}
-                  cy={center}
-                  r={radius}
-                  stroke={strokeFor(arc.result, arc.color)}
-                  strokeWidth={stroke}
-                  fill="none"
-                  strokeDasharray={arcs.length > 1 ? `${arc.length} ${circumference}` : undefined}
-                  strokeDashoffset={arcs.length > 1 ? -arc.start : undefined}
-                />
-              ))}
-            </G>
-          )}
-        </Svg>
-        <View style={styles.donutCenter} pointerEvents="none">
-          {/* Draws don't count toward the win rate (docs/stats.md). */}
-          <Text style={[styles.donutText, { color: colors.text, fontSize: Math.round(size * 0.16) }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
-        </View>
-      </Pressable>
-      <View style={[styles.donutLegend, { maxWidth: Math.max(size, small ? 180 : 200) }]}>
+      <SmoothScale size={shownSize} drawnSize={size} instant={instant}>
+        <Pressable
+          ref={ring}
+          accessible
+          accessibilityLabel={label}
+          {...noHover}
+          onPointerMove={(event) => setHovered(segmentFromEvent(event))}
+          onHoverOut={() => setHovered(undefined)}
+          onPress={(event) => {
+            const segment = segmentFromEvent(event);
+            if (segment) onSelect(segment);
+          }}
+          style={{ width: size, height: size, cursor: hovered ? 'pointer' : 'auto' }}>
+          <Svg width={size} height={size} style={styles.donut}>
+            <Defs>
+              <Mask id="win-loss-gaps" x={0} y={0} width={size} height={size} maskUnits="userSpaceOnUse">
+                <Rect x={0} y={0} width={size} height={size} fill="white" />
+                {arcs.length > 1 && arcs.map((arc) => cut(arc.start))}
+              </Mask>
+            </Defs>
+            {total === 0 ? (
+              <Circle cx={center} cy={center} r={radius} stroke={colors.surfaceRaised} strokeWidth={stroke} fill="none" />
+            ) : (
+              <G mask="url(#win-loss-gaps)">
+                {arcs.map((arc) => (
+                  <Circle
+                    key={arc.result}
+                    cx={center}
+                    cy={center}
+                    r={radius}
+                    stroke={strokeFor(arc.result, arc.color)}
+                    strokeWidth={stroke}
+                    fill="none"
+                    strokeDasharray={arcs.length > 1 ? `${arc.length} ${circumference}` : undefined}
+                    strokeDashoffset={arcs.length > 1 ? -arc.start : undefined}
+                  />
+                ))}
+              </G>
+            )}
+          </Svg>
+          <View style={styles.donutCenter} pointerEvents="none">
+            {/* Draws don't count toward the win rate (docs/stats.md). */}
+            <Text style={[styles.donutText, { color: colors.text, fontSize: Math.round(size * 0.16) }]}>{decided ? `${Math.round((wins / decided) * 100)}%` : '–'}</Text>
+          </View>
+        </Pressable>
+      </SmoothScale>
+      <View style={[styles.donutLegend, { maxWidth: Math.max(shownSize, 160) }]}>
         {(
           [
             ['wins', `${wins} wins`, winColor],
@@ -949,33 +978,30 @@ const styles = StyleSheet.create({
   overview: { fontSize: 15, lineHeight: 21 },
   // The tags run to the tile's edges, so they scroll out of sight under its border instead of stopping short.
   tagLine: { marginHorizontal: -tilePadding, flexGrow: 0 },
-  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: tagGap },
   tileTags: { flexDirection: 'row', gap: 6, paddingHorizontal: tilePadding },
   tag: { paddingVertical: 5, paddingHorizontal: 10, borderRadius: 999 },
-  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 32, rowGap: 32, alignItems: 'flex-start', paddingHorizontal: 28, marginBottom: 16 },
-  statPanel: { gap: 14 },
-  recent: { gap: spacing.sm },
-  statWide: { flexGrow: 1, flexShrink: 1, flexBasis: 160 },
-  statTitle: { fontSize: 20, fontWeight: '700' },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 20, alignItems: 'flex-start', marginBottom: 16 },
+  // Until the panels have their new sizes, the last one runs past the edge instead of dropping to a second row.
+  oneRow: { flexWrap: 'nowrap' },
+  statPanel: { gap: 14, flexShrink: 0 },
+  recent: { gap: recentGap },
+  statTitle: { fontWeight: '700' },
+  statTagSpace: { maxWidth: '100%' },
   statTag: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingLeft: 14, paddingRight: 8, borderRadius: 999 },
   statTagCount: { minWidth: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   statTagCountText: { fontSize: 13, fontWeight: '700' },
-  // On a small phone the four panels fit side by side down to iPhone Duo in portrait (about 669 wide).
-  smallStats: { gap: 14, rowGap: 20, paddingHorizontal: 12 },
-  smallStatTitle: { fontSize: 16 },
-  smallStatWide: { flexBasis: 110 },
+  statTagText: { flexShrink: 1 },
   smallStatTag: { gap: 6, paddingVertical: 4, paddingLeft: 10, paddingRight: 5 },
   smallStatTagCount: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5 },
   smallTagText: { fontSize: 13 },
-  smallBars: { gap: 8 },
-  smallBarColumn: { width: 22 },
   smallLegendText: { fontSize: 13 },
-  bars: { flexDirection: 'row', gap: 18, alignItems: 'flex-end' },
-  barColumn: { alignItems: 'center', gap: barGap, width: 52 },
+  bars: { flexDirection: 'row', alignItems: 'flex-end' },
+  barColumn: { alignItems: 'center', gap: pipGap },
   barTrack: { width: '100%', justifyContent: 'flex-end', alignItems: 'center' },
   bar: { width: '100%', borderRadius: 6, borderWidth: 2, minHeight: 2 },
   barCount: { fontSize: 14, marginBottom: 2, fontVariant: ['tabular-nums'] },
-  donutBox: { gap: 10 },
+  donutBox: { gap: 10, alignItems: 'center' },
   donut: { transform: [{ rotate: '-90deg' }] },
   donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   donutText: { fontSize: 39, fontWeight: '600' },

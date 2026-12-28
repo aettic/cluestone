@@ -60,7 +60,8 @@ The deck page's Production bar counts, for each color and colorless, how many co
 ## Collection statistics (gallery)
 
 * **Deck colors:** each non-archived deck you own counts once for each color in its identity.
-* **Top deck tags:** tags are normalized (spaces and underscores collapsed, case ignored), counted once per deck, sorted by count then name, top 12.
+* **Top deck tags:** tags are normalized (spaces and underscores collapsed, case ignored), counted once per deck, sorted by count then name, top 12. The panel lists only as many of those as fit beside the charts, always with any tag you are filtering by.
+* **Layout:** the ring, bars, recent games (2 to 4) and tags are sized to the width the section has, so an open iPad sidebar or a narrow window gets a smaller set. Narrow phones use two rows. (`components/deck/stats-layout.ts`)
 
 ## Game statistics
 
