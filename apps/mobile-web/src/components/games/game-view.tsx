@@ -1,7 +1,6 @@
 import { type GameSeatDetail, deleteGame, getCards, getGame, listEntries, setGameSeat, setSeatJournal, updateGame } from '@cluestone/db';
 import type { GameEnding } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { type ReactNode, useState } from 'react';
@@ -10,6 +9,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { DateField } from '@/components/date-field';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { useOpenInDeck } from '@/components/deck/use-open-in-deck';
 import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { journalPrompt } from '@/components/games/game-record-dialog';
 import { GameBanner, SeatGrid } from '@/components/games/game-log';
@@ -227,10 +227,20 @@ function GameToolbar({ actions, name }: { actions: readonly ToolbarAction[]; nam
   return null;
 }
 
-/** The cards of the deck a seat played, as its list stood for this game, so notes can link them. */
-function useSeatCards(revisionId: string | null) {
+interface SeatCard extends NoteCard {
+  oracleId: string;
+}
+
+/**
+ * The cards of the deck a seat played, as its list stood for this game, so notes can link them, and
+ * what opens one: the deck's page, or the version played if the card has left the deck since.
+ */
+function useSeatCards(detail: GameSeatDetail | undefined, onLeave?: () => void) {
   const db = useDatabase();
-  const { data } = useQuery(async (): Promise<NoteCard[]> => {
+  const router = useRouter();
+  const openInDeck = useOpenInDeck();
+  const revisionId = detail?.deck_revision_id;
+  const { data } = useQuery(async (): Promise<SeatCard[]> => {
     if (!revisionId) return [];
     const entries = await listEntries(db, revisionId);
     const printings = await getCards(
@@ -239,34 +249,29 @@ function useSeatCards(revisionId: string | null) {
     );
     return entries.flatMap((entry) => {
       const card = printings.get(entry.printing_id);
-      return card ? [{ key: entry.id, name: card.name, image: card.images[0]?.normal }] : [];
+      return card ? [{ key: entry.id, name: card.name, image: card.images[0]?.normal, oracleId: card.oracleId }] : [];
     });
   }, `seat-cards-${revisionId ?? 'none'}`);
-  return data;
-}
-
-/** A card named in a note, shown large. */
-function CardPeek({ card, onClose }: { card?: NoteCard; onClose: () => void }) {
-  if (!card) return null;
-  return (
-    <Dialog title={card.name} onClose={onClose} maxWidth={380}>
-      {card.image ? (
-        <Image source={{ uri: card.image }} style={styles.peek} contentFit="contain" cachePolicy="memory-disk" accessibilityLabel={`${card.name} card image`} />
-      ) : (
-        <DialogText>{card.name}</DialogText>
-      )}
-      <DialogActions>
-        <DialogButton label="Close" onPress={onClose} />
-      </DialogActions>
-    </Dialog>
-  );
+  const cards = data ?? [];
+  const onOpenCard = (key: string) => {
+    const card = cards.find((candidate) => candidate.key === key);
+    if (!card || !detail?.deck_id) return;
+    const deckId = detail.deck_id;
+    void openInDeck(deckId, card.oracleId, {
+      onLeave,
+      elsewhere: () => {
+        onLeave?.();
+        router.push(`/decks/${deckId}/revision?n=${detail.revision_number}&card=${key}`);
+      },
+    });
+  };
+  return { cards, onOpenCard };
 }
 
 /** One seat's notes at the bottom of the game, for every seated player (an empty one is a box to add a note); they edit in place, saving as typed. */
 function SeatNotes({ seat, detail, onJournal }: { seat: number; detail: GameSeatDetail; onJournal: (text: string) => void }) {
   const colors = usePalette();
-  const cards = useSeatCards(detail.deck_revision_id ?? null);
-  const [peeking, setPeeking] = useState<NoteCard>();
+  const { cards, onOpenCard } = useSeatCards(detail);
   return (
     <View style={styles.notes}>
       <Text style={[styles.notesTitle, { color: colors.text }]}>{seatTitle(detail, seat)}</Text>
@@ -275,13 +280,12 @@ function SeatNotes({ seat, detail, onJournal }: { seat: number; detail: GameSeat
         onSave={(text) => {
           if (text.trim() !== (detail.journal ?? '')) onJournal(text);
         }}
-        cards={cards ?? []}
-        onOpenCard={(key) => setPeeking(cards?.find((card) => card.key === key))}
+        cards={cards}
+        onOpenCard={onOpenCard}
         label={`Notes for ${seatTitle(detail, seat)}`}
         placeholder={journalPrompt}
         saveDelay={800}
       />
-      <CardPeek card={peeking} onClose={() => setPeeking(undefined)} />
     </View>
   );
 }
@@ -302,8 +306,7 @@ function SeatNotesDialog({
   onJournal: (text: string) => void;
   onClose: () => void;
 }) {
-  const cards = useSeatCards(detail?.deck_revision_id ?? null);
-  const [peeking, setPeeking] = useState<NoteCard>();
+  const { cards, onOpenCard } = useSeatCards(detail, onClose);
   // The note saves itself as it's typed, when it loses focus, and when the dialog closes.
   const done = onClose;
   return (
@@ -314,8 +317,8 @@ function SeatNotesDialog({
           onSave={(text) => {
             if (text.trim() !== (detail.journal ?? '')) onJournal(text);
           }}
-          cards={cards ?? []}
-          onOpenCard={(key) => setPeeking(cards?.find((card) => card.key === key))}
+          cards={cards}
+          onOpenCard={onOpenCard}
           label="Notes"
           placeholder={journalPrompt}
           saveDelay={800}
@@ -330,7 +333,6 @@ function SeatNotesDialog({
         )}
         <DialogButton label="Done" kind="primary" onPress={done} />
       </DialogActions>
-      <CardPeek card={peeking} onClose={() => setPeeking(undefined)} />
     </Dialog>
   );
 }
@@ -356,5 +358,4 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 12 },
   notes: { gap: 6 },
   notesTitle: { fontSize: 17, fontWeight: '700' },
-  peek: { width: '100%', aspectRatio: 488 / 680 },
 });

@@ -11,6 +11,7 @@ import { CardLabels } from '@/components/deck/card-labels';
 import { type Hovered, hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { toDeckCard } from '@/components/deck/deck-cards';
 import type { NoteCard } from '@/components/linked-note';
+import { useOpenInDeck } from '@/components/deck/use-open-in-deck';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { forgetSwapChoice, loadSwapChoices, saveSwapChoice } from '@/data/card-swaps';
 import { useDatabase } from '@/data/database';
@@ -187,6 +188,13 @@ export function useCardChanges({
     };
   }, [changed, choices, backwards, roleIndex]);
 
+  // A card named in a note opens in the deck itself, or here, as this version had it, if it has left the deck.
+  const openInDeck = useOpenInDeck();
+  const openNoted = (entryId: string) => {
+    const oracleId = all.find((entry) => entry.id === entryId)?.card?.oracleId;
+    if (oracleId) void openInDeck(deckId, oracleId, { onLeave: () => setOpenId(undefined), elsewhere: () => setOpenId(entryId) });
+  };
+
   // The changed cards in the order they show, for stepping through them.
   const opened = all.find((entry) => entry.id === openId);
   const steps = [...new Set([...newRoles, ...pairs.flatMap((pair) => [pair.left, pair.right]), ...[...onlyRight.keys(), ...onlyLeft.keys()].map((key) => changed.get(key)!)])].filter(
@@ -304,7 +312,7 @@ export function useCardChanges({
                     roleLabels={roleLabels}
                     customStatuses={customStatuses}
                     noteCards={noteCardsOf(from.includes(opened) ? from : (to ?? [])).filter((card) => card.key !== opened.id)}
-                    onOpenCard={setOpenId}
+                    onOpenCard={openNoted}
                     onChange={async (changes) => {
                       await annotateCard(db, deckId, opened.card!.oracleId, changes);
                       onChanged();
@@ -318,7 +326,7 @@ export function useCardChanges({
       )}
     </>
   );
-  return { diff, list, overlay, setOpenId, setHovered };
+  return { diff, list, overlay, setOpenId, openNoted, setHovered };
 }
 
 const isCommander = (entries: readonly ListEntry[], key: string) =>

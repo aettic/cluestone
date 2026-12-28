@@ -36,7 +36,8 @@ const noRevisions: { id: string; number: number }[] = [];
  * between it and another revision. `n` is the revision number; `compare` is another number or "current".
  */
 export default function RevisionScreen() {
-  const { id, n, compare } = useLocalSearchParams<{ id: string; n: string; compare?: string }>();
+  // `card`: an entry to open, as from a game's note naming a card that has left the deck since.
+  const { id, n, compare, card: linked } = useLocalSearchParams<{ id: string; n: string; compare?: string; card?: string }>();
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
@@ -95,7 +96,12 @@ export default function RevisionScreen() {
     games: data?.games ?? [],
     onChanged: reload,
   });
-  const { diff, setOpenId, setHovered } = changes;
+  const { diff, setOpenId, openNoted, setHovered } = changes;
+  const [linkOpened, setLinkOpened] = useState<string>();
+  if (linked && linked !== linkOpened && entries.some((entry) => entry.id === linked)) {
+    setLinkOpened(linked);
+    setOpenId(linked);
+  }
 
   return (
     <CardProblems.Provider value={new Map()}>
@@ -160,7 +166,7 @@ export default function RevisionScreen() {
                       key={`${revision.id}:${revision.note ?? ''}`}
                       revision={revision}
                       cards={noteCardsOf(revision.number === number ? entries : otherEntries)}
-                      onOpenCard={setOpenId}
+                      onOpenCard={openNoted}
                       onSaved={reload}
                     />
                   ))}

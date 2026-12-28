@@ -671,3 +671,50 @@ test('first sign-in on a device whose account has the same deck asks what to do'
   await page.goto('/decks');
   await expect(page.getByText('atraxa')).toBeVisible();
 });
+
+test('a card named in a game note opens in its deck', async ({ page }) => {
+  await fakeScryfall(page);
+  const importList = async (list: string, replace?: boolean) => {
+    await page.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByLabel('Deck list').fill(list);
+    if (replace) await page.getByLabel('Replace the current list').click();
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+  };
+  await page.goto('/decks');
+  await page.getByRole('button', { name: 'New deck' }).first().click();
+  await page.getByLabel('Name').fill('Moth-Eaten');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+/);
+  const deckUrl = page.url().split('?')[0]!;
+  await importList('1 Brainstorm\n1 Dark Ritual\n10 Island');
+  await page.goto('/settings');
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Choose vault folder' }).click();
+  await (await chooser).setFiles('e2e/fixtures/vault');
+  await page.getByRole('button', { name: 'Import 2 games' }).click();
+  await expect(page.getByText('Imported 2 games.')).toBeVisible();
+  // Dark Ritual leaves the deck after the games.
+  await page.goto(deckUrl);
+  await importList('1 Brainstorm\n1 Lotus Petal\n10 Island', true);
+
+  await page.goto('/games');
+  await page.getByRole('button', { name: /2026.*\. / }).first().click();
+  const note = page.getByRole('textbox', { name: /^Notes for .*Moth-Eaten/ });
+  await note.fill('Brainstorm was great, Dark Ritual was not.');
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // Still in the deck: its card view, on the deck's page.
+  await page.getByRole('link', { name: 'Brainstorm' }).click();
+  await page.waitForURL(/\/decks\/[\w-]+\?card=/);
+  await expect(page.getByRole('dialog', { name: 'Brainstorm' }).getByRole('button', { name: 'Edit card' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Games' }).click();
+
+  // No longer in it: the same card in the version that was played.
+  await page.getByRole('link', { name: 'Dark Ritual' }).click();
+  await page.waitForURL(/\/revision\?n=1&card=/);
+  await expect(page.getByRole('dialog', { name: 'Dark Ritual' })).toBeVisible();
+});
