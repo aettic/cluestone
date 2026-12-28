@@ -69,8 +69,11 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         readSetting<unknown>(db, seenTipsKey, []).then((value) => {
           if (writing.current.has(seenTipsKey)) return;
           const ids = Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
-          seenRef.current = ids;
-          setSeenTips(ids);
+          // A tip closed here stays closed, whatever a reload brings back: only closing adds to the list (and
+          // "Show tips again" clears it, which sets the list itself), so what this device already knows is kept.
+          const merged = [...new Set([...seenRef.current, ...ids])];
+          seenRef.current = merged;
+          setSeenTips(merged);
           setTipsLoaded(true);
         }, () => setTipsLoaded(true));
       }
