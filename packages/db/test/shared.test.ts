@@ -133,3 +133,13 @@ describe('signing out', () => {
     expect(await db.getAllAsync('SELECT id FROM game_member', [])).toEqual([]);
   });
 });
+
+describe('seats from other accounts', () => {
+  it("may name a deck revision this device doesn't have", async () => {
+    await signIn('olivia');
+    await db.runAsync("INSERT INTO profile (id, owner_id, kind, display_name, created_at, updated_at) VALUES ('p', 'taylor', 'guest', 'Taylor', 'x', 'x')", []);
+    await db.runAsync("INSERT INTO game (id, played_on, status, seat_count, created_at, updated_at) VALUES ('g', '2026-12-13', 'completed', 2, 'x', 'x')", []);
+    await db.runAsync("INSERT INTO game_seat (id, game_id, seat, profile_id, deck_revision_id, color) VALUES ('s', 'g', 0, 'p', 'taylors-revision', 'red')", []);
+    expect(await db.getFirstAsync('SELECT id FROM game_seat WHERE id = ?', ['s'])).toEqual({ id: 's' });
+  });
+});

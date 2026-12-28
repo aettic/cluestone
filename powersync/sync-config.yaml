@@ -56,6 +56,10 @@ streams:
       - SELECT * FROM game_snapshot WHERE game_id IN my_game_ids
       - SELECT * FROM profile WHERE id IN (SELECT profile_id FROM game_seat WHERE game_id IN my_game_ids)
       - SELECT * FROM opponent_deck WHERE id IN (SELECT opponent_deck_id FROM game_seat WHERE game_id IN my_game_ids)
+      # The decks a friend saved for you, and the friend entry that names you, even before you share a game:
+      # they're what you match to your own decks.
+      - SELECT * FROM profile WHERE linked_account_id = auth.user_id() AND connection.parameter('shared_games') = 'yes'
+      - SELECT * FROM opponent_deck WHERE guest_profile_id IN (SELECT id FROM profile WHERE linked_account_id = auth.user_id()) AND connection.parameter('shared_games') = 'yes'
 
   # Whether each game is waiting for your approval or counts in your history. Only your own
   # memberships come down, never other players'. Games you declined or removed are gone.
