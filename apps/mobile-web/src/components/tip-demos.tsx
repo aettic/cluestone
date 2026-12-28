@@ -155,7 +155,7 @@ const styles = StyleSheet.create({
   lit: { backgroundColor: 'rgba(255,255,255,0.18)' },
   sign: { color: 'rgba(255,255,255,0.7)', fontSize: 30, fontWeight: '300' },
   life: { color: '#fff', fontSize: 84, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  change: { position: 'absolute', right: 16, top: 8, color: 'rgba(255,255,255,0.85)', fontSize: 30 },
+  change: { position: 'absolute', top: 6, left: 0, right: 0, textAlign: 'center', color: 'rgba(255,255,255,0.85)', fontSize: 30 },
   tryIt: { alignItems: 'center', gap: 10, minHeight: 180, justifyContent: 'center' },
   hint: { color: 'rgba(255,255,255,0.55)', fontSize: 14 },
   turn: { color: '#fff', fontSize: 30 },
