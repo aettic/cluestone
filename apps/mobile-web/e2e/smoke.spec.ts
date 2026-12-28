@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 // The welcome card and one-time tips float over the page; closing them is what a new player does first.
 test.beforeEach(async ({ page }, info) => {
   if (info.title.startsWith('tips show once')) return; // this test closes them itself
-  await page.addLocatorHandler(page.getByRole('button', { name: /^(Got it|Let's go|Next)$/ }), (button) => button.click());
+  await page.addLocatorHandler(page.getByRole('button', { name: /^(Got it|Let's go|Skip tips)$/ }), (button) => button.click());
 });
 
 test('opens the tracker and changes life', async ({ page }) => {
