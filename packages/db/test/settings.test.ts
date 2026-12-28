@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { migrate, readSetting, writeSetting } from '../src';
 import { openTestDatabase } from './node-database';
@@ -17,5 +17,15 @@ describe('settings', () => {
     expect(await readSetting(db, 'showArchivedDecks', false)).toBe(true);
     await writeSetting(db, 'showArchivedDecks', false);
     expect(await readSetting(db, 'showArchivedDecks', true)).toBe(false);
+  });
+
+  it('saves a setting where the device has no crypto.randomUUID, as on iPhone and Android', async () => {
+    vi.stubGlobal('crypto', {});
+    try {
+      await writeSetting(db, 'seenTips', ['welcome']);
+      expect(await readSetting(db, 'seenTips', [])).toEqual(['welcome']);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
