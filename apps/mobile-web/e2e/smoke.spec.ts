@@ -294,7 +294,7 @@ test('a game opens beside the timeline where there is room, and on its own page 
   await page.setViewportSize({ width: 868, height: 760 });
   await page.goto('/games');
   const tiles = page.getByRole('button', { name: /2026.*\. / });
-  const timeline = page.getByRole('heading', { name: 'Games', exact: true });
+  const timeline = page.getByRole('heading', { name: 'Insights', exact: true });
   await expect(tiles).toHaveCount(2);
   await expect(page.getByText('By table size')).toBeVisible();
   await tiles.first().click();

@@ -218,17 +218,19 @@ export default function GamesScreen() {
 
   const logButton = !isNativeChrome && <DialogButton label="Log game" icon={NotebookPen} fit onPress={() => router.push(logPath as never)} />;
   // In a narrow column the title and Log game share the first line, and the deck picker gets its own.
+  // With no Log game button here (iOS has it in the bar), the picker stays on the title's line, and wraps only if it must.
+  const stackHeader = stacked && !!logButton;
   const header = (
-    <View style={[styles.header, stacked && styles.headerStacked]}>
+    <View style={[styles.header, stackHeader && styles.headerStacked]}>
       <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-        Games
+        Insights
       </Text>
       {stacked && logButton}
-      <View style={[styles.headerActions, stacked && styles.headerActionsStacked]}>
+      <View style={[styles.headerActions, stackHeader && styles.headerActionsStacked]}>
         {showFilter && (
           <SelectField
             label="Deck"
-            align={stacked ? 'fill' : 'right'}
+            align={stackHeader ? 'fill' : 'right'}
             value={deckFilter}
             options={[{ value: '', label: 'All decks' }, ...[...decks].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))]}
             onChange={(value) => {
