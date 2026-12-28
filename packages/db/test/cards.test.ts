@@ -45,6 +45,16 @@ describe('card cache', () => {
   });
 });
 
+describe('back-face artwork', () => {
+  it('reads a back artwork id as the same printing with its back art', async () => {
+    const dfc = { ...solRing, images: [{ small: 's', normal: 'https://x/normal/front/a.jpg' }, { small: 's2', normal: 'https://x/normal/back/a.jpg' }] };
+    await saveCards(db, [dfc]);
+    const cards = await getCards(db, ['p1:back']);
+    expect(cards.get('p1:back')?.artCrop).toBe('https://x/art_crop/back/a.jpg');
+    expect(cards.get('p1:back')?.id).toBe('p1:back');
+  });
+});
+
 describe('missingPrintingIds', () => {
   it('lists printings used by decks and shortcuts that are not cached yet', async () => {
     const at = '2026-12-14T00:00:00.000Z';

@@ -16,7 +16,7 @@ import {
   saveCards,
   updateOpponentDeck,
 } from '@cluestone/db';
-import type { PrintedCard } from '@cluestone/domain';
+import { type PrintedCard, parseArtworkId } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
@@ -420,6 +420,10 @@ function OpponentDeckDialog({
   const [partner, setPartner] = useState<PrintedCard | undefined>(initialPartner);
   // Other art for the tile; without it, the commander's art shows.
   const [artwork, setArtwork] = useState<PrintedCard | undefined>(initialArtwork);
+  // The real printing behind the artwork, to keep in the card cache (a back-face artwork has its own id).
+  const [artworkSource, setArtworkSource] = useState<PrintedCard | undefined>(
+    initialArtwork && !parseArtworkId(initialArtwork.id).back ? initialArtwork : undefined,
+  );
   const [choosingArt, setChoosingArt] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -432,7 +436,7 @@ function OpponentDeckDialog({
         bracketLevel: bracket,
         artwork: artwork?.id ?? null,
       },
-      [commander, hasPartner ? partner : undefined, artwork].filter((card): card is PrintedCard => card !== undefined),
+      [commander, hasPartner ? partner : undefined, artworkSource].filter((card): card is PrintedCard => card !== undefined),
     ).catch((reason: unknown) =>
       setError(message(reason)),
     );
@@ -481,8 +485,14 @@ function OpponentDeckDialog({
             ...(commander && commanderId ? [{ id: commanderId, card: commander, printing_id: commanderId }] : []),
             ...(hasPartner && partner ? [{ id: partner.id, card: partner, printing_id: partner.id }] : []),
           ]}
-          onChoose={async (printing) => setArtwork(printing)}
-          onUseCommander={async () => setArtwork(undefined)}
+          onChoose={async (art, printing) => {
+            setArtwork(art);
+            setArtworkSource(printing);
+          }}
+          onUseCommander={async () => {
+            setArtwork(undefined);
+            setArtworkSource(undefined);
+          }}
           onClose={() => setChoosingArt(false)}
         />
       )}

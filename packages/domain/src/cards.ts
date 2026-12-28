@@ -142,3 +142,30 @@ export function rememberArtist(artCrop: string | undefined, artist: string | und
 export function artistForArt(artCrop: string | undefined): string | undefined {
   return artCrop ? artists.get(artCrop) : undefined;
 }
+
+/**
+ * Deck artwork is saved as a printing id. A double-faced card's back face is saved as that id with
+ * this suffix, so every place that looks art up by id follows it with no schema change.
+ */
+export const backArtworkSuffix = ':back';
+
+/** The printing an artwork value points at, and whether it is that card's back face. */
+export function parseArtworkId(value: string): { printingId: string; back: boolean } {
+  return value.endsWith(backArtworkSuffix)
+    ? { printingId: value.slice(0, -backArtworkSuffix.length), back: true }
+    : { printingId: value, back: false };
+}
+
+/**
+ * The art crop of a printing's back face, or undefined for a single-faced card. Only the front's
+ * crop is stored, but Scryfall serves every face's crop at the same path as its card image.
+ */
+export function backArtCrop(card: Pick<PrintedCard, 'images'>): string | undefined {
+  return card.images[1]?.normal?.replace('/normal/', '/art_crop/');
+}
+
+/** The card as deck artwork shows it: with `back`, the back face's art under the back artwork id. */
+export function asArtwork(card: PrintedCard, back: boolean): PrintedCard {
+  const art = back ? backArtCrop(card) : undefined;
+  return art ? { ...card, id: card.id + backArtworkSuffix, artCrop: art } : card;
+}

@@ -122,9 +122,9 @@ export function DeckSettingsDialog({
       {choosingArt && (
         <ArtworkPicker
           commanders={commanders}
-          onChoose={async (printing) => {
+          onChoose={async (artwork, printing) => {
             await saveCards(db, [printing]);
-            await onChange({ artwork: printing.id });
+            await onChange({ artwork: artwork.id });
           }}
           onUseCommander={(printingId) => onChange({ artwork: printingId })}
           onClose={() => setChoosingArt(false)}
