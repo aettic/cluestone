@@ -731,8 +731,11 @@ test('tips show once, stay closed, and come back from Settings', async ({ page }
   await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeVisible();
   await page.getByRole('button', { name: "Let's go" }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeHidden();
+  await page.waitForTimeout(1000); // the page is reloaded below, so let the saved setting land first
   await page.goto('/settings');
   await page.getByRole('button', { name: 'Show tips again' }).click();
+  await expect(page.getByRole('button', { name: 'Show tips again' })).toBeDisabled();
+  await page.waitForTimeout(1000);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeVisible();
 });
