@@ -12,10 +12,15 @@ export interface SyncTable {
   name: string;
   /** Columns that sync, `id` first. */
   columns: readonly string[];
+  /** Comes down from the account only: this device never changes it, so nothing is recorded or uploaded. */
+  downloadOnly?: boolean;
 }
 
 export const syncTables: readonly SyncTable[] = [
-  { name: 'profile', columns: ['id', 'account_id', 'kind', 'display_name', 'profile_icon', 'removed_at', 'created_at', 'updated_at'] },
+  {
+    name: 'profile',
+    columns: ['id', 'owner_id', 'account_id', 'linked_account_id', 'kind', 'display_name', 'profile_icon', 'removed_at', 'created_at', 'updated_at'],
+  },
   { name: 'custom_card_status', columns: ['id', 'profile_id', 'label', 'icon', 'color'] },
   { name: 'custom_card_role', columns: ['id', 'profile_id', 'label'] },
   { name: 'app_setting', columns: ['id', 'key', 'value'] },
@@ -32,6 +37,9 @@ export const syncTables: readonly SyncTable[] = [
     name: 'game',
     columns: ['id', 'played_on', 'started_at', 'ended_at', 'status', 'winner_seat', 'starting_life', 'sync_commander_damage', 'starting_seat', 'seat_count', 'created_at', 'updated_at'],
   },
+  // This account's membership of each shared game (pending until approved). Changed only by the account's
+  // approve and decline functions, never by the app.
+  { name: 'game_member', columns: ['id', 'game_id', 'user_id', 'status'], downloadOnly: true },
   { name: 'game_seat', columns: ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'] },
   { name: 'game_snapshot', columns: ['id', 'game_id', 'turn', 'round', 'active_seat', 'life', 'commander_damage'] },
 ];
@@ -53,12 +61,19 @@ export const syncTableNames: readonly string[] = syncTables.map((table) => table
  * stay on this device (game.live_state) survive.
  *
  * The one translation: the account's own profile is kind 'account' on the server, and 'self'
- * on the device.
+ * on the device. Another account's profile (a friend at a shared game) is a plain 'guest' here, since
+ * a device has only one "you".
  */
 export function putStatement(table: SyncTable): { sql: string; params: ({ Column: string } | 'Id')[] } {
   const columns = table.columns;
-  const value = (column: string) => (table.name === 'profile' && column === 'kind' ? "CASE ? WHEN 'account' THEN 'self' ELSE ? END" : '?');
-  const params = columns.flatMap((column) => (table.name === 'profile' && column === 'kind' ? [{ Column: column }, { Column: column }] : [{ Column: column }]));
+  const kind = table.name === 'profile';
+  const value = (column: string) =>
+    kind && column === 'kind'
+      ? `CASE ? WHEN 'account' THEN CASE WHEN ? = (SELECT value FROM sync_state WHERE key = 'sync_user') THEN 'self' ELSE 'guest' END ELSE ? END`
+      : '?';
+  const params = columns.flatMap((column) =>
+    kind && column === 'kind' ? [{ Column: column }, { Column: 'account_id' }, { Column: column }] : [{ Column: column }],
+  );
   const updates = columns.filter((column) => column !== 'id').map((column) => `${column} = excluded.${column}`);
   return {
     sql: `INSERT INTO ${table.name} (${columns.join(', ')}) VALUES (${columns.map(value).join(', ')}) ON CONFLICT (id) DO UPDATE SET ${updates.join(', ')}`,
@@ -108,7 +123,7 @@ export function startRecordingChanges(db: SqlDatabase, toJson: (table: { name: s
   return oneAtATime(db, () =>
     db.transaction(async (tx) => {
       await dropTriggers(tx);
-      for (const table of syncTables) {
+      for (const table of syncTables.filter((candidate) => !candidate.downloadOnly)) {
         const declaration = JSON.stringify(toJson({ name: table.name, schema: { tableName: table.name, syncedColumns: [...table.columns] } }));
         for (const write of writes) {
           try {
@@ -129,11 +144,46 @@ export function stopRecordingChanges(db: SqlDatabase): Promise<void> {
 }
 
 async function dropTriggers(db: SqlDatabase): Promise<void> {
-  for (const table of syncTables) {
+  for (const table of syncTables.filter((candidate) => !candidate.downloadOnly)) {
     for (const write of writes) await db.execAsync(`DROP TRIGGER IF EXISTS ${triggerName(table, write)}`);
   }
 }
 
 function triggerName(table: SyncTable, write: (typeof writes)[number]): string {
   return `sync_${table.name}_${write.toLowerCase()}`;
+}
+
+/**
+ * Removes what other accounts shared with this one, when signing out: their friends and decks at
+ * shared games, and the games themselves unless one of your own profiles sat at them. Your own data
+ * is left alone. (The account still has all of it, and it comes back on the next sign-in.)
+ */
+export async function removeSharedData(db: SqlDatabase): Promise<void> {
+  const account = `(SELECT value FROM sync_state WHERE key = 'sync_user')`;
+  const mine = `(owner_id IS NULL OR owner_id = ${account})`;
+  const foreignGames = `SELECT game.id FROM game
+    WHERE EXISTS (SELECT 1 FROM game_seat WHERE game_seat.game_id = game.id)
+      AND NOT EXISTS (SELECT 1 FROM game_seat JOIN profile ON profile.id = game_seat.profile_id
+        WHERE game_seat.game_id = game.id AND (profile.owner_id IS NULL OR profile.owner_id = ${account}))`;
+  await db.transaction(async (tx) => {
+    const gone = (await tx.getAllAsync<{ id: string }>(foreignGames, [])).map((row) => row.id);
+    for (const id of gone) {
+      await tx.runAsync('DELETE FROM game_snapshot WHERE game_id = ?', [id]);
+      await tx.runAsync('DELETE FROM game_seat WHERE game_id = ?', [id]);
+      await tx.runAsync('DELETE FROM game WHERE id = ?', [id]);
+    }
+    await tx.runAsync('DELETE FROM game_member', []);
+    // Seats of your own games that name someone else's friend entry or shortcut keep pointing at them,
+    // so those profiles and shortcuts stay.
+    await tx.runAsync(
+      `DELETE FROM opponent_deck WHERE guest_profile_id IN (SELECT id FROM profile WHERE NOT ${mine})
+         AND id NOT IN (SELECT opponent_deck_id FROM game_seat WHERE opponent_deck_id IS NOT NULL)`,
+      [],
+    );
+    await tx.runAsync(
+      `DELETE FROM profile WHERE NOT ${mine} AND id NOT IN (SELECT profile_id FROM game_seat)
+         AND id NOT IN (SELECT guest_profile_id FROM opponent_deck)`,
+      [],
+    );
+  });
 }

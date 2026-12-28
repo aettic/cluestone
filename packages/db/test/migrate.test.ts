@@ -46,6 +46,7 @@ describe('migrate', () => {
       'deck_maybeboard_category',
       'deck_revision',
       'game',
+      'game_member',
       'game_seat',
       'game_snapshot',
       'opponent_deck',

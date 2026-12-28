@@ -19,7 +19,7 @@ import type { PrintedCard } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import { useDatabase } from '@/data/database';
-import { Check, Image as ImageIcon, Layers, Trash, UserPlus } from 'lucide-react-native';
+import { Check, Image as ImageIcon, Layers, Link2, Send, Trash, UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -38,12 +38,17 @@ import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { describeError } from '@/components/error-details';
+import { InviteDialog } from '@/components/players/invite-dialog';
+import { refreshFriendDecks } from '@/sync/invites';
+import { getSupabase } from '@/sync/supabase';
+import { useSession } from '@/sync/use-session';
 
 const ids = { newId: randomUUID, now: () => new Date() };
 
 type Editing =
   | { kind: 'new-friend' }
   | { kind: 'rename'; friend: ProfileRow }
+  | { kind: 'invite'; friend: ProfileRow }
   | { kind: 'remove'; friend: ProfileRow; games: number; decks: number }
   | { kind: 'deck'; friend: ProfileRow; deck?: OpponentDeckRow; commander?: PrintedCard; partner?: PrintedCard; artwork?: PrintedCard };
 
@@ -70,6 +75,13 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
   }, 'friends');
   const [editing, setEditing] = useState<Editing>();
   const close = () => setEditing(undefined);
+  // A connected friend's decks stay up to date in your account: new decks, names and art come in when you open Friends.
+  const session = useSession();
+  const connected = data?.friends.filter((friend) => friend.linked_account_id).map((friend) => friend.id).join(',') ?? '';
+  useEffect(() => {
+    if (!session || !connected) return;
+    void Promise.all(connected.split(',').map((id) => refreshFriendDecks(getSupabase(), id))).catch(() => {});
+  }, [session, connected]);
   const deckPage = isNativeChrome && editing?.kind === 'deck';
   useEffect(() => {
     onPage?.(deckPage);
@@ -95,6 +107,22 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
               onPress={() => setEditing({ kind: 'rename', friend })}>
               <Text style={[styles.friendName, { color: colors.text }]}>{friend.display_name}</Text>
             </Pressable>
+            {friend.linked_account_id ? (
+              <View style={styles.connected}>
+                <Link2 size={14} color={colors.textMuted} />
+                <Text style={[styles.connectedText, { color: colors.textMuted }]}>On Cluestone</Text>
+              </View>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Invite ${friend.display_name} to Cluestone`}
+                onPress={() => setEditing({ kind: 'invite', friend })}
+                hitSlop={8}
+                style={({ pressed }) => [styles.invite, pressed && styles.pressed]}>
+                <Send size={15} color={colors.textMuted} />
+                <Text style={[styles.connectedText, { color: colors.textMuted }]}>Invite</Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Remove ${friend.display_name}`}
@@ -162,6 +190,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
       </Pressable>
       </View>
 
+      {editing?.kind === 'invite' && <InviteDialog friend={editing.friend} onClose={close} />}
       {editing?.kind === 'new-friend' && (
         <NameDialog
           title="Add friend"
@@ -566,6 +595,9 @@ const styles = StyleSheet.create({
   friend: { gap: spacing.sm },
   friendHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   friendName: { fontSize: 22, fontWeight: '700' },
+  connected: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  invite: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  connectedText: { fontSize: 13 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: tileGap },
   tile: { height: 190, borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
   art: { height: 110, alignItems: 'center', justifyContent: 'center' },

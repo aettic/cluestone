@@ -6,6 +6,7 @@ import {
   type ProfileRow,
   type SqlDatabase,
   ensureSelfProfile,
+  removeSharedData,
   startRecordingChanges,
   stopRecordingChanges,
   syncTableNames,
@@ -66,7 +67,7 @@ const chunkSize = 200;
 
 /** Sends every row on this device to the account, parents first. With `onlyMissing`, rows the account already has are left alone. */
 export async function uploadEverything(db: SqlDatabase, supabase: SupabaseClient, userId: string, onlyMissing: boolean): Promise<void> {
-  for (const table of syncTables) {
+  for (const table of syncTables.filter((candidate) => !candidate.downloadOnly)) {
     const rows = await db.getAllAsync<Record<string, unknown>>(`SELECT ${table.columns.join(', ')} FROM ${table.name}`, []);
     for (let start = 0; start < rows.length; start += chunkSize) {
       const chunk = rows.slice(start, start + chunkSize).map((row) => toServerRow(table.name, row, userId));
@@ -137,6 +138,8 @@ export async function turnOffSync({ powersync, sql }: SyncParts, choice: SignOut
   await powersync.disconnect();
   await stopRecordingChanges(sql);
   await powersync.disconnectAndClear();
+  // Other people's games and friends go before the account is forgotten (what counts as theirs depends on it).
+  if (choice === 'keep') await removeSharedData(sql);
   await sql.transaction(async (tx) => {
     await writeSyncUser(tx, null);
     if (choice === 'remove') {

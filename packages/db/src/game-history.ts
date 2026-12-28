@@ -2,6 +2,7 @@ import { type GameEnding, type SeatColor, type TurnSnapshot, defaultSeatColors, 
 import type { GameRecord } from '@cluestone/domain';
 
 import { localDate } from './games';
+import { deckSeats, isApproved, isLinkedToMe, isPending } from './shared';
 import type { SqlDatabase } from './migrate';
 import { type GameRow, type GameSeatRow, type GameSnapshotRow, endSnapshotFromRow, isEndSnapshotRow, snapshotFromRow } from './rows';
 
@@ -64,15 +65,15 @@ const ended = `game.status IN ('completed', 'drawn', 'abandoned')`;
 
 const seatColumns = `seat.*,
   profile.display_name AS player_name,
-  profile.kind AS player_kind,
-  revision.deck_id AS deck_id,
+  CASE WHEN profile.kind = 'self' OR ${isLinkedToMe('profile')} THEN 'self' ELSE 'guest' END AS player_kind,
+  COALESCE(revision.deck_id, linked.id) AS deck_id,
   revision.number AS revision_number,
-  COALESCE(deck.name, opponent.name) AS deck_name,
+  COALESCE(deck.name, linked.name, opponent.name) AS deck_name,
   COALESCE(deck.artwork,
     (SELECT entry.printing_id FROM deck_entry entry
       WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
       ORDER BY entry.id LIMIT 1),
-    opponent.artwork, opponent.commander) AS cover_printing_id,
+    linked.artwork, opponent.artwork, opponent.commander) AS cover_printing_id,
   COALESCE(
     (SELECT entry.printing_id FROM deck_entry entry
       WHERE entry.revision_id = revision.id AND entry.section = 'main' AND entry.commander = 1
@@ -88,7 +89,8 @@ const seatJoins = `FROM game_seat seat
   JOIN profile ON profile.id = seat.profile_id
   LEFT JOIN deck_revision revision ON revision.id = seat.deck_revision_id
   LEFT JOIN deck ON deck.id = revision.deck_id
-  LEFT JOIN opponent_deck opponent ON opponent.id = seat.opponent_deck_id`;
+  LEFT JOIN opponent_deck opponent ON opponent.id = seat.opponent_deck_id
+  LEFT JOIN deck linked ON linked.id = opponent.linked_deck_id AND ${isLinkedToMe('profile')}`;
 
 const placeholders = (count: number) => Array<string>(count).fill('?').join(', ');
 
@@ -209,14 +211,20 @@ export async function copyGameSeats(db: SqlDatabase, fromGameId: string, toGameI
   }
 }
 
-/** Ended games, newest first; only those where one of `deckId`'s revisions was played, when given. */
+/**
+ * Ended games that count, newest first; only those where `deckId` was played (one of its revisions, or a
+ * friend's-deck shortcut you matched to it), when given. A game someone else recorded appears once you approve it.
+ */
 export async function listGames(db: SqlDatabase, options: { deckId?: string; limit?: number } = {}): Promise<GameSummary[]> {
-  const filters = [ended];
+  const filters = [ended, isApproved('game')];
   const params: (string | number)[] = [];
   if (options.deckId) {
-    filters.push(`EXISTS (SELECT 1 FROM game_seat seat JOIN deck_revision revision ON revision.id = seat.deck_revision_id
-      WHERE seat.game_id = game.id AND revision.deck_id = ?)`);
-    params.push(options.deckId);
+    filters.push(`EXISTS (SELECT 1 FROM game_seat seat
+      LEFT JOIN deck_revision revision ON revision.id = seat.deck_revision_id
+      LEFT JOIN opponent_deck shortcut ON shortcut.id = seat.opponent_deck_id
+      LEFT JOIN profile friend ON friend.id = seat.profile_id
+      WHERE seat.game_id = game.id AND (revision.deck_id = ? OR (shortcut.linked_deck_id = ? AND ${isLinkedToMe('friend')})))`);
+    params.push(options.deckId, options.deckId);
   }
   let limit = '';
   if (options.limit !== undefined) {
@@ -229,6 +237,22 @@ export async function listGames(db: SqlDatabase, options: { deckId?: string; lim
     params,
   );
   return withSeats(db, rows);
+}
+
+/** Finished games other people recorded that are waiting for your approval, newest first. */
+export async function listPendingGames(db: SqlDatabase): Promise<GameSummary[]> {
+  const rows = await db.getAllAsync<SummaryRow>(
+    `SELECT ${summaryColumns} FROM game WHERE ${ended} AND ${isPending('game')}
+     ORDER BY game.played_on DESC, COALESCE(game.ended_at, game.created_at) DESC`,
+    [],
+  );
+  return withSeats(db, rows);
+}
+
+/** How many games are waiting for your approval (for the badge). */
+export async function countPendingGames(db: SqlDatabase): Promise<number> {
+  const row = await db.getFirstAsync<{ n: number }>(`SELECT count(*) AS n FROM game WHERE ${ended} AND ${isPending('game')}`, []);
+  return row?.n ?? 0;
 }
 
 /** A saved game with everything needed to show and replay it, or null. */
@@ -358,22 +382,17 @@ export interface DeckGameRecord {
  * abandoned and unfinished games are left out, as in the deck library.
  */
 export async function deckGameRecord(db: SqlDatabase, deckId: string): Promise<DeckGameRecord> {
-  const rows = await db.getAllAsync<{ number: number; created_at: string; seat: number; status: GameRow['status']; winner_seat: number | null }>(
-    `SELECT revision.number, revision.created_at, seat.seat, game.status, game.winner_seat
-     FROM game_seat seat
-     JOIN deck_revision revision ON revision.id = seat.deck_revision_id
-     JOIN deck ON deck.id = revision.deck_id AND deck.profile_id = seat.profile_id
-     JOIN game ON game.id = seat.game_id AND game.status IN ('completed', 'drawn')
-     WHERE revision.deck_id = ?
-     ORDER BY revision.number`,
+  const rows = await db.getAllAsync<{ number: number | null; revision_created_at: string | null; seat: number; status: GameRow['status']; winner_seat: number | null }>(
+    `SELECT number, revision_created_at, seat, status, winner_seat FROM (${deckSeats}) WHERE deck_id = ? ORDER BY number`,
     [deckId],
   );
   const outcome = (row: (typeof rows)[number]) => seatOutcome({ status: row.status, winnerSeat: row.winner_seat }, row.seat);
+  // A matched shortcut doesn't say which list was played: it counts overall, not for a revision.
   const byRevision = new Map<number, typeof rows>();
-  for (const row of rows) byRevision.set(row.number, [...(byRevision.get(row.number) ?? []), row]);
+  for (const row of rows) if (row.number !== null) byRevision.set(row.number, [...(byRevision.get(row.number) ?? []), row]);
   return {
     record: gameRecord(rows.map(outcome)),
-    revisions: [...byRevision].map(([number, list]) => ({ number, created_at: list[0]!.created_at, record: gameRecord(list.map(outcome)) })),
+    revisions: [...byRevision].map(([number, list]) => ({ number, created_at: list[0]!.revision_created_at!, record: gameRecord(list.map(outcome)) })),
   };
 }
 

@@ -15,6 +15,10 @@ export interface ProfileRow {
   profile_icon: string | null;
   /** When a friend who played in saved games was removed; they're hidden but keep their name on those games. */
   removed_at: string | null;
+  /** The account whose profile this is, once signed in; null for rows made on this device. Set by the account, never by the app. */
+  owner_id: string | null;
+  /** The account a friend is connected to (they accepted an invite); set by the account only. */
+  linked_account_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -230,4 +234,13 @@ export function snapshotFromRow(row: GameSnapshotRow): TurnSnapshot {
     life,
     commanderDamage: commanderDamageFromEntries(entries, life.length),
   };
+}
+
+/** This account's membership of a shared game. Only ever comes down from the account. */
+export interface GameMemberRow {
+  id: string;
+  game_id: string;
+  user_id: string;
+  /** 'pending' until the player approves a game someone else recorded; only approved games count. */
+  status: 'pending' | 'approved';
 }

@@ -137,9 +137,30 @@ describe('storing rows that came down from the account', () => {
 
   it("stores the account's own profile as 'self'", async () => {
     await migrate(db);
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES ('sync_user', 'me')", []);
     const spec = syncTables.find((candidate) => candidate.name === 'profile')!;
-    const { sql } = putStatement(spec);
-    await db.runAsync(sql, [profile, profile, 'account', 'account', 'Taylor', null, null, at, at]);
+    const { sql, params } = putStatement(spec);
+    const row: Record<string, unknown> = { id: profile, owner_id: 'me', account_id: 'me', kind: 'account', display_name: 'Taylor', created_at: at, updated_at: at };
+    await db.runAsync(sql, params.flatMap((param) => (typeof param === 'string' ? [] : [row[param.Column] ?? null])) as never[]);
     expect((await db.getFirstAsync<{ kind: string }>('SELECT kind FROM profile WHERE id = ?', [profile]))?.kind).toBe('self');
+  });
+
+  it("stores another account's profile as a guest, so a device keeps one 'you'", async () => {
+    await migrate(db);
+    await db.runAsync("INSERT INTO sync_state (key, value) VALUES ('sync_user', 'me')", []);
+    await db.runAsync("INSERT INTO profile (id, kind, display_name, created_at, updated_at) VALUES ('mine', 'self', 'You', ?, ?)", [at, at]);
+    const spec = syncTables.find((candidate) => candidate.name === 'profile')!;
+    const { sql, params } = putStatement(spec);
+    const row: Record<string, unknown> = { id: profile, owner_id: 'them', account_id: 'them', kind: 'account', display_name: 'Taylor', created_at: at, updated_at: at };
+    await db.runAsync(sql, params.flatMap((param) => (typeof param === 'string' ? [] : [row[param.Column] ?? null])) as never[]);
+    const stored = await db.getFirstAsync<{ kind: string; owner_id: string }>('SELECT kind, owner_id FROM profile WHERE id = ?', [profile]);
+    expect(stored).toEqual({ kind: 'guest', owner_id: 'them' });
+  });
+
+  it('never records changes to what only comes down (game_member)', async () => {
+    await migrate(db);
+    await startRecordingChanges(db, toJson);
+    await db.runAsync("INSERT INTO game_member (id, game_id, user_id, status) VALUES ('m', 'g', 'u', 'pending')", []);
+    expect(await crud()).toHaveLength(0);
   });
 });

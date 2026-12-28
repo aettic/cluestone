@@ -20,6 +20,8 @@ export async function ensureSelfProfile(
     display_name: 'You',
     profile_icon: null,
     removed_at: null,
+    owner_id: null,
+    linked_account_id: null,
     created_at: timestamp,
     updated_at: timestamp,
   };

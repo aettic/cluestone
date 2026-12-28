@@ -493,6 +493,25 @@ ALTER TABLE profile ADD COLUMN removed_at TEXT;
 ALTER TABLE deck_revision ADD COLUMN note TEXT;
 `,
   },
+  {
+    version: 12,
+    name: 'Friends who are accounts, and approving shared games',
+    // owner_id and linked_account_id come down with the account's profiles (the app never writes them):
+    // owner_id tells your own friends from the other players at a shared game, and linked_account_id
+    // is the account a friend is connected to. game_member holds this account's membership of each
+    // shared game: a game someone else recorded stays pending until you approve it.
+    sql: `
+ALTER TABLE profile ADD COLUMN owner_id TEXT;
+ALTER TABLE profile ADD COLUMN linked_account_id TEXT;
+CREATE TABLE game_member (
+  id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'approved'))
+);
+CREATE INDEX game_member_game ON game_member (game_id);
+`,
+  },
 ];
 
 /** The schema version this code expects. */

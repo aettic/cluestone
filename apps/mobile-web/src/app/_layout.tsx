@@ -1,10 +1,10 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useSegments } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-import { DatabaseProvider } from '@/data/database';
+import { DatabaseProvider, useDatabaseConnection } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
@@ -18,7 +18,9 @@ import { TrackerStatusProvider, useTrackerFullScreen } from '@/components/tracke
 import { isIPad, isIPhoneDuo, isNativeChrome } from '@/components/use-small-screen';
 import { hoverCss } from '@/components/hover';
 import { cardGrowCss } from '@/components/deck/card-flip';
-import { SyncProvider } from '@/sync/sync-provider';
+import { clearPendingInvite, readPendingInvite } from '@/components/players/accept-invite';
+import { SyncProvider, useSync } from '@/sync/sync-provider';
+import { useSession } from '@/sync/use-session';
 import { palette } from '@/theme/colors';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
@@ -113,13 +115,38 @@ function RootStack() {
   // do the latter, so the <StatusBar hidden> elsewhere has no effect on iPhone and iPad.
   const statusBarHidden = isNativeChrome ? onTracker && trackerFullScreen : undefined;
   return (
+    <>
+    <ResumeInvite />
     <Stack screenOptions={{ headerShown: false }}>
       {/* On iPad each tab's own stack has the bar instead (see tab-stack.tsx). */}
       <Stack.Screen name="(tabs)" options={{ ...(isIPad ? undefined : duoBar), statusBarHidden }} />
       {/* Dialogs on iOS and iPadOS: real full-screen screens with their buttons in the navigation bar. */}
       <Stack.Screen name="dialog" options={{ presentation: 'fullScreenModal', headerShown: true, animation: 'slide_from_bottom' }} />
     </Stack>
+    </>
   );
+}
+
+/**
+ * Someone who opened an invite link while signed out comes back to it after signing in (the web's Apple and
+ * Google sign-in return to the start of the app, not to the link).
+ */
+function ResumeInvite() {
+  const session = useSession();
+  const { phase } = useSync();
+  const { sql } = useDatabaseConnection();
+  const router = useRouter();
+  const ready = Boolean(useRootNavigationState()?.key);
+  const onInvite = (useSegments() as string[]).includes('invite');
+  useEffect(() => {
+    if (!ready || !session || phase !== 'on' || onInvite) return;
+    void readPendingInvite(sql).then(async (token) => {
+      if (!token) return;
+      await clearPendingInvite(sql);
+      router.replace(`/invite/${token}` as never);
+    });
+  }, [ready, session, phase, onInvite, sql, router]);
+  return null;
 }
 
 function Loading({ background }: { background: string }) {

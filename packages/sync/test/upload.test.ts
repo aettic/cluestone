@@ -16,6 +16,10 @@ describe('toServerRow', () => {
     expect(toServerRow('profile', { kind: 'guest', account_id: null }, user)).toEqual({ kind: 'guest' });
   });
 
+  it("never sends the columns only the account sets", () => {
+    expect(toServerRow('profile', { kind: 'guest', owner_id: null, linked_account_id: 'x', display_name: 'Sam' }, user)).toEqual({ kind: 'guest', display_name: 'Sam' });
+  });
+
   it("leaves a partial profile change alone, and doesn't send an empty account id", () => {
     expect(toServerRow('profile', { display_name: 'Taylor' }, user)).toEqual({ display_name: 'Taylor' });
     expect(toServerRow('profile', { account_id: null, display_name: 'Taylor' }, user)).toEqual({ display_name: 'Taylor' });

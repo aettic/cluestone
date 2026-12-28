@@ -168,7 +168,7 @@ async function writeEndSnapshot(db: SqlDatabase, id: string, game: TrackerGame, 
  */
 export async function loadUnfinishedGame(db: SqlDatabase): Promise<{ id: string; game: TrackerGame } | null> {
   const row = await db.getFirstAsync<GameRow>(
-    `SELECT * FROM game WHERE status IN ('in_progress', 'paused') ORDER BY updated_at DESC LIMIT 1`,
+    `SELECT * FROM game WHERE status IN ('in_progress', 'paused') AND live_state IS NOT NULL ORDER BY updated_at DESC LIMIT 1`,
     [],
   );
   if (!row?.live_state) return null;

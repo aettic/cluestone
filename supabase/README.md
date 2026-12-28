@@ -46,5 +46,23 @@ differences (all explained in the migration comments):
   transaction, so a batch of rows can arrive in any order if it is uploaded in one
   transaction (for example through a database function). Single-row requests must
   arrive parent first.
-* `profile.linked_account_id` can't be set by the app; accepting an invite (step 6e)
-  will set it from a server function.
+* `profile.linked_account_id` can't be set by the app; `accept_invite` sets it (step 6e).
+
+## Friends and shared games (step 6e)
+
+These are database functions the app calls with `supabase.rpc(...)`; each changes
+something that belongs to two accounts, so the app can't write it directly.
+
+| Function | What it does |
+| --- | --- |
+| `create_invite(friend)` | Makes the friend entry's one-time link (7 days); returns the secret. Only a hash is stored. |
+| `preview_invite(token)` | Who invited you and how many games wait. Works signed out. |
+| `accept_invite(token, existing_friend)` | Links the inviter's friend entry to you, and adds the inviter and their decks as a friend in your account. |
+| `refresh_friend_decks(friend)` | Brings a connected friend's decks up to date as shortcuts. |
+| `link_opponent_deck(shortcut, target_deck)` | The friend a shortcut stands for matches it to their real deck. |
+| `respond_to_game(game, approve)` / `approve_all_games()` | Approve a game someone else logged, or decline it (it leaves your account only). |
+
+A game's members are `pending` until they approve it; only approved members can
+change it, and changing its result, date or seats sends the others back to
+`pending` (`private.reset_approvals`). `cluestone.server_write` is a setting these
+functions turn on for their own transaction so they can set columns the app can't.

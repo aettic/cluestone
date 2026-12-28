@@ -2,6 +2,7 @@ import { isSpotlightCard } from '@cluestone/domain';
 
 import { getCards } from './cards';
 import type { SqlDatabase, SqlValue } from './migrate';
+import { deckSeats } from './shared';
 import type { DeckEntryRow, DeckRevisionRow, DeckRow } from './rows';
 
 /**
@@ -129,17 +130,14 @@ export async function listDecks(db: SqlDatabase, profileId: string): Promise<Dec
        COALESCE(record.games, 0) AS games
      FROM deck
      LEFT JOIN (
-       SELECT revision.deck_id,
-         SUM(game.status = 'completed' AND game.winner_seat = seat.seat) AS wins,
+       SELECT played.deck_id,
+         SUM(played.status = 'completed' AND played.winner_seat = played.seat) AS wins,
          -- A completed game without a winner seat is one whose winner wasn't recorded: a loss.
-         SUM(game.status = 'completed' AND (game.winner_seat IS NULL OR game.winner_seat <> seat.seat)) AS losses,
-         SUM(game.status = 'drawn') AS draws,
+         SUM(played.status = 'completed' AND (played.winner_seat IS NULL OR played.winner_seat <> played.seat)) AS losses,
+         SUM(played.status = 'drawn') AS draws,
          COUNT(*) AS games
-       FROM game_seat seat
-       JOIN deck_revision revision ON revision.id = seat.deck_revision_id
-       JOIN deck owner ON owner.id = revision.deck_id AND owner.profile_id = seat.profile_id
-       JOIN game ON game.id = seat.game_id AND game.status IN ('completed', 'drawn')
-       GROUP BY revision.deck_id
+       FROM (${deckSeats}) played
+       GROUP BY played.deck_id
      ) record ON record.deck_id = deck.id
      WHERE deck.profile_id = ? ORDER BY deck.updated_at DESC`,
     [profileId],
