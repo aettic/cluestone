@@ -79,6 +79,7 @@ export function CardDialog({
   const colors = usePalette();
   const { width } = useWindowDimensions();
   const [editingCard, setEditingCard] = useState(false);
+  const [choosingPrinting, setChoosingPrinting] = useState(false);
   const [hint, setHint] = useState<string>();
   const card = entry.card;
   const edit = (changes: Extract<EntryEdit, { kind: 'update' }>['changes']) => onEdit([{ kind: 'update', entryId: entry.id, changes }]);
@@ -165,6 +166,32 @@ export function CardDialog({
     return <EditCard entry={entry} card={card} primary={primary} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
   }
 
+  if (choosingPrinting && card) {
+    return (
+      <PrintingPicker
+        card={card}
+        onClose={() => setChoosingPrinting(false)}
+        onChoose={async (chosen) => {
+          setChoosingPrinting(false);
+          if (chosen.id === card.id) return;
+          await onEdit(
+            [
+              {
+                kind: 'update',
+                entryId: entry.id,
+                changes: {
+                  printing_id: chosen.id,
+                  ...(chosen.finishes.includes(entry.finish) ? {} : { finish: chosen.finishes[0] ?? 'nonfoil' }),
+                },
+              },
+            ],
+            chosen,
+          );
+        }}
+      />
+    );
+  }
+
   const wide = width >= 760;
   const content = (
     <>
@@ -196,10 +223,11 @@ export function CardDialog({
             )}
           </View>
         )}
-        {onStep && (
+        {(onStep || (card && !readOnly)) && (
           <View style={styles.stepRow}>
-            <RoundButton label="Previous card" Icon={ArrowLeft} onPress={() => onStep(-1)} />
-            <RoundButton label="Next card" Icon={ArrowRight} onPress={() => onStep(1)} />
+            {onStep && <RoundButton label="Previous card" Icon={ArrowLeft} onPress={() => onStep(-1)} />}
+            {card && !readOnly && <RoundButton label="Choose a printing" Icon={Images} onPress={() => setChoosingPrinting(true)} />}
+            {onStep && <RoundButton label="Next card" Icon={ArrowRight} onPress={() => onStep(1)} />}
           </View>
         )}
       </View>
