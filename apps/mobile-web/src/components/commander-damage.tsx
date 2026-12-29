@@ -1,5 +1,5 @@
 import { type CommanderSlot, type TrackerGame, commanderDamageLimit, turnOrder } from '@cluestone/domain';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -375,7 +375,7 @@ export function CommanderDamageDealt({
             <View key={slot} style={[styles.half, partner && styles.splitHalf]}>
               {partner && art?.[slot] ? (
                 <>
-                  <Image source={{ uri: art[slot] }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+                  <ArtImage source={{ uri: art[slot] }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
                   <View style={[StyleSheet.absoluteFill, styles.dim]} />
                 </>
               ) : null}

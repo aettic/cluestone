@@ -14,7 +14,7 @@ import {
 } from '@cluestone/domain';
 import { useDatabase } from '@/data/database';
 import { Archive, ChevronDown, CircleCheckBig, Hammer, Image as ImageIcon } from 'lucide-react-native';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
@@ -136,7 +136,7 @@ export function DeckSettingsDialog({
       <View style={styles.artRow}>
         <View style={styles.artThumbColumn}>
           {bannerArt ? (
-            <Image source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+            <ArtImage source={{ uri: bannerArt }} style={styles.artThumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           ) : (
             <View style={[styles.artThumb, { backgroundColor: colors.surfaceRaised }]} />
           )}
@@ -410,7 +410,7 @@ export function ArtBanner({ uri, onPress }: { uri?: string; onPress: () => void 
         return (
           <>
             {uri ? (
-              <Image source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+              <ArtImage source={{ uri }} style={styles.bannerImage} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
             ) : (
               <View style={[styles.bannerImage, { backgroundColor: colors.surfaceRaised }]} />
             )}

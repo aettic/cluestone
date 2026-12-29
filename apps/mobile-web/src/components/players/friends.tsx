@@ -18,7 +18,7 @@ import {
 } from '@cluestone/db';
 import { type PrintedCard, parseArtworkId } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useDatabase } from '@/data/database';
 import { Check, Image as ImageIcon, Layers, Link2, Send, Trash, UserPlus } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
@@ -155,7 +155,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
                       pressed && styles.pressed,
                     ]}>
                     {art ? (
-                      <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" />
+                      <ArtImage source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" />
                     ) : (
                       <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]}>
                         <Layers size={28} color={colors.textMuted} />
@@ -382,7 +382,7 @@ function CommanderSearch({ label, onChoose }: { label: string; onChoose: (card: 
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          {card.artCrop && <ArtImage source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}
@@ -501,7 +501,7 @@ function OpponentDeckDialog({
       <DialogText muted>Commander</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          {commander.artCrop && <ArtImage source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <View style={styles.chosenInfo}>
             <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
             <ArtistCredit artist={commander.artist} />
@@ -531,7 +531,7 @@ function OpponentDeckDialog({
         <>
           {partner && (
             <View style={styles.chosen}>
-              {partner.artCrop && <Image source={{ uri: partner.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+              {partner.artCrop && <ArtImage source={{ uri: partner.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
               <View style={styles.chosenInfo}>
                 <Text style={[styles.resultName, { color: colors.text }]}>{partner.name}</Text>
                 <ArtistCredit artist={partner.artist} />
@@ -546,7 +546,7 @@ function OpponentDeckDialog({
       <View style={styles.chosen}>
         <View style={styles.artColumn}>
           {artCard?.artCrop ? (
-            <Image source={{ uri: artCard.artCrop }} style={styles.thumbWide} contentFit="cover" cachePolicy="memory-disk" />
+            <ArtImage source={{ uri: artCard.artCrop }} style={styles.thumbWide} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.thumbWide, { backgroundColor: colors.surfaceRaised }]} />
           )}

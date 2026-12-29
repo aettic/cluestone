@@ -1,5 +1,5 @@
 import type { GameSummary } from '@cluestone/db';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { ChessKnight, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -67,7 +67,7 @@ export function GameTile({
           {resultIcon && outcome ? (
             outcome === 'win' ? <Trophy size={22} color={winColor} /> : <Swords size={22} color={lossColor} />
           ) : image ? (
-            <Image source={{ uri: image }} style={[styles.art, styles.smallArt]} contentFit="cover" cachePolicy="memory-disk" />
+            <ArtImage source={{ uri: image }} style={[styles.art, styles.smallArt]} contentFit="cover" cachePolicy="memory-disk" />
           ) : (
             <View style={[styles.art, styles.smallArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
               <ChessKnight size={18} color={colors.textMuted} />
@@ -105,7 +105,7 @@ export function GameTile({
         <View style={styles.resultIcon}>{outcome === 'win' ? <Trophy size={24} color={winColor} /> : <Swords size={24} color={lossColor} />}</View>
       ) : image ? (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt]}>
-          <Image source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+          <ArtImage source={{ uri: image }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         </View>
       ) : (
         <View style={[styles.art, small && styles.smallArt, brief && styles.briefArt, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>

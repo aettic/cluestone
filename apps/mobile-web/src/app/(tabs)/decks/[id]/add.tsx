@@ -1,6 +1,6 @@
 import { type PrintedCard, canBeCommander } from '@cluestone/domain';
 import type { CardPage } from '@cluestone/scryfall';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { Check, ChevronLeft, Crown, Plus } from 'lucide-react-native';
@@ -224,7 +224,7 @@ function ResultRow({
   return (
     <View style={[styles.row, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {image ? (
-        <Image source={{ uri: image }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+        <ArtImage source={{ uri: image }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
       )}

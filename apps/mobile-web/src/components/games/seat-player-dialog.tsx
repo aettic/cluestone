@@ -1,6 +1,6 @@
 import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useDatabase } from '@/data/database';
 import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
@@ -249,7 +249,7 @@ function DeckTile({
     <Tile label={name} selected={selected} onPress={onPress} style={styles.deckTile}>
       {art ? (
         <View style={styles.art}>
-          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+          <ArtImage source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         </View>
       ) : (
         <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>

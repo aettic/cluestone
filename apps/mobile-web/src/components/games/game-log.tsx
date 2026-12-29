@@ -1,6 +1,6 @@
 import type { GameDetail, GameSeatDetail } from '@cluestone/db';
 import { type GameOutcome, type TurnSnapshot, commanderDamageLimit, seatOutcome, seatRows } from '@cluestone/domain';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { ChevronLeft, ChevronRight, Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
@@ -164,7 +164,7 @@ function SeatTile({
       {art && (
         // Clipped to the border's inner corners: on iPhone the seat's own clip ignores its border, so the art would poke past the rounded border.
         <View style={styles.artClip} pointerEvents="none">
-          <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+          <ArtImage source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           {/* Darkened so the white text reads over any art, with the seat's color along the bottom. */}
           <View style={[StyleSheet.absoluteFill, styles.shade]} />
           <View style={[styles.colorEdge, { backgroundColor: color }]} />

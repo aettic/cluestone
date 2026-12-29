@@ -1,6 +1,6 @@
 import { type GameSummary, deleteGame, listAllRevisions, listGames, updateGame } from '@cluestone/db';
 import { type GameEnding, gameRecord } from '@cluestone/domain';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeftRight, ChartLine, ChessKnight, GitCommitVertical, Handshake, Layers, type LucideIcon, NotebookPen, NotebookText, Swords, Trash2, Trophy } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
@@ -377,7 +377,7 @@ export default function GamesScreen() {
     <View style={styles.widgets}>
       <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
         <View style={styles.deckHead}>
-          {deckArt ? <Image source={{ uri: deckArt }} style={styles.deckArt} contentFit="cover" cachePolicy="memory-disk" /> : null}
+          {deckArt ? <ArtImage source={{ uri: deckArt }} style={styles.deckArt} contentFit="cover" cachePolicy="memory-disk" /> : null}
           <View style={styles.deckHeadText}>
             <Text numberOfLines={2} style={[styles.deckTitle, { color: colors.text }]}>
               {deckName}
@@ -623,7 +623,7 @@ function Summary({ record, played, art }: { record: ReturnType<typeof gameRecord
             onPress={() => router.push(`/decks/${top.deckId}`)}
             style={({ pressed }) => [styles.topDeck, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
             {top.cover && art?.get(top.cover) ? (
-              <Image source={{ uri: art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
+              <ArtImage source={{ uri: art.get(top.cover) }} style={styles.topArt} contentFit="cover" cachePolicy="memory-disk" />
             ) : (
               <View style={[styles.topArt, styles.noArt]}>
                 <Layers size={28} color={colors.textMuted} />
