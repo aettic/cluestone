@@ -18,7 +18,7 @@ import {
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
 import { readSelfProfile, useDatabase } from '@/data/database';
@@ -127,7 +127,7 @@ type Panel =
 function SeatArt({ art }: { art: string }) {
   return (
     <View style={styles.art}>
-      <Image source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+      <ArtImage source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
     </View>
   );
 }

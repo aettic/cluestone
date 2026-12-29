@@ -1,5 +1,5 @@
 import { type GameEnding, seatRows } from '@cluestone/domain';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { Check, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -54,7 +54,7 @@ export function LogSeats({
                   style={[styles.face, { backgroundColor: info.color ?? defaultSeatColorValue(seat) }]}>
                   {info.art && (
                     <>
-                      <Image source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
+                      <ArtImage source={{ uri: info.art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
                       <View style={styles.shade} />
                     </>
                   )}

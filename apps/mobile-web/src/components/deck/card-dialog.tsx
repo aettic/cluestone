@@ -140,12 +140,32 @@ export function CardDialog({
     `${entry.id} ${entry.section} ${!!card} ${!!onChooseCategory}`,
   );
 
+  // If the picture won't load (Scryfall's image server can be down), show the card's name in its place
+  // and ask again after a pause, rather than leaving a blank card.
+  const sources = [faces[face]?.normal, faces[face]?.small].filter((url): url is string => !!url);
+  // Failures are counted per picture, so turning to the other face or stepping to another card starts fresh.
+  const imageKey = sources[0] ?? '';
+  const [failureCount, setFailureCount] = useState({ key: imageKey, count: 0 });
+  const failures = failureCount.key === imageKey ? failureCount.count : 0;
+  const setFailures = (update: (count: number) => number) =>
+    setFailureCount((current) => ({ key: imageKey, count: update(current.key === imageKey ? current.count : 0) }));
+  const [attempt, setAttempt] = useState(0);
+  const failed = sources.length > 0 && failures >= sources.length;
+  useEffect(() => {
+    if (!failed || attempt >= 3) return;
+    const timer = setTimeout(() => {
+      setAttempt((count) => count + 1);
+      setFailures(() => 0);
+    }, 8000 * (attempt + 1));
+    return () => clearTimeout(timer);
+  }, [failed, attempt]);
+  const image = failures < sources.length ? sources[failures] : undefined;
+
   if (editingCard && card) {
     return <EditCard entry={entry} card={card} primary={primary} onEdit={onEdit} onClose={() => setEditingCard(false)} />;
   }
 
   const wide = width >= 760;
-  const image = faces[face]?.normal;
   const content = (
     <>
     {/* Rebuilt when the layout switches (turning the phone), so no width measured for the other layout lingers. */}
@@ -155,7 +175,9 @@ export function CardDialog({
           <View style={styles.cardFrame} onLayout={(event) => setCardWidth(event.nativeEvent.layout.width)}>
             <Animated.View style={[styles.card, turning]}>
               <Image
+                key={`${image}-${attempt}`}
                 source={{ uri: image }}
+                onError={() => setFailures((count) => count + 1)}
                 style={[StyleSheet.absoluteFill, styles.noSelect]}
                 contentFit="contain"
                 cachePolicy="memory-disk"
@@ -166,7 +188,13 @@ export function CardDialog({
             {faces.length > 1 && <FlipButton cardWidth={cardWidth} onFlip={flip} />}
           </View>
         ) : (
-          <View style={[styles.card, { backgroundColor: colors.surfaceRaised }]} />
+          <View style={[styles.card, styles.imageFallback, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}>
+            {failed && (
+              <Text accessibilityLabel={`${name}, card image unavailable`} style={[styles.fallbackName, { color: colors.text }]}>
+                {name}
+              </Text>
+            )}
+          </View>
         )}
         {onStep && (
           <View style={styles.stepRow}>
@@ -556,6 +584,8 @@ const styles = StyleSheet.create({
   // Rounded to the card's own corners, so the white corners of the photo are clipped.
   cardFrame: { width: '100%' },
   card: { width: '100%', aspectRatio: 488 / 680, borderRadius: 22, overflow: 'hidden' },
+  imageFallback: { alignItems: 'center', justifyContent: 'center', padding: 16, borderWidth: StyleSheet.hairlineWidth },
+  fallbackName: { fontSize: 20, fontWeight: '700', textAlign: 'center' },
   noSelect: { userSelect: 'none', pointerEvents: 'none' },
   details: { flex: 1, gap: spacing.md, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

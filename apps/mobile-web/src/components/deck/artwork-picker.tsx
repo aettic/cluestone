@@ -1,5 +1,5 @@
 import { type PrintedCard, asArtwork, backArtCrop } from '@cluestone/domain';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -37,7 +37,7 @@ function ArtTile({
       style={({ pressed }) => [styles.tile, { borderColor: selected ? colors.tint : colors.border }, pressed && styles.pressed]}>
       {card.artCrop ? (
         <View style={styles.art}>
-          <Image source={{ uri: card.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+          <ArtImage source={{ uri: card.artCrop }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
         </View>
       ) : (
         <View style={[styles.art, { backgroundColor: colors.surfaceRaised }]} />

@@ -1,5 +1,5 @@
 import type { GameSummary } from '@cluestone/db';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { ChessKnight, Flag, Handshake, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -48,7 +48,7 @@ export function RecentGameCard({
       onPress={onPress}
       style={({ pressed }) => [styles.card, { backgroundColor: colors.surface, borderColor: colors.border }, pressed && styles.pressed]}>
       {image ? (
-        <Image source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+        <ArtImage source={{ uri: image }} style={styles.banner} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
       ) : (
         <View style={[styles.banner, styles.noArt, { backgroundColor: colors.surfaceRaised }]}>
           <ChessKnight size={28} color={colors.textMuted} />

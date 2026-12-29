@@ -1,5 +1,6 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
@@ -148,11 +149,11 @@ function Slides({ leaving, onDismiss, onGone }: { leaving: boolean; onDismiss: (
       <Animated.View style={[StyleSheet.absoluteFill, styles.black, { opacity: blackIn }]} />
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: entrance }]}>
         <View style={StyleSheet.absoluteFill}>
-          <Image source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+          <ArtImage source={slides[0]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
           {caption(slides[0])}
         </View>
         <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>
-          <Image source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
+          <ArtImage source={slides[1]?.artCrop} style={StyleSheet.absoluteFill} contentFit="cover" transition={0} />
           {caption(slides[1])}
         </Animated.View>
       </Animated.View>

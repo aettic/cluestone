@@ -14,7 +14,7 @@ import {
   updateDeck,
 } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
-import { Image } from 'expo-image';
+import { ArtImage } from '@/components/art-image';
 import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
@@ -761,7 +761,7 @@ function DeckTile({
       <View pointerEvents="box-none">
         {art ? (
           <View pointerEvents="none">
-            <Image source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+            <ArtImage source={{ uri: art }} style={styles.art} contentFit="cover" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
           </View>
         ) : (
           <View pointerEvents="none" style={[styles.art, styles.artPlaceholder, { backgroundColor: colors.surfaceRaised }]}>
@@ -906,7 +906,7 @@ function NewDeckDialog({
       <DialogText muted>Commander (optional)</DialogText>
       {commander && (
         <View style={styles.chosen}>
-          {commander.artCrop && <Image source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          {commander.artCrop && <ArtImage source={{ uri: commander.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{commander.name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Remove the commander" onPress={() => setCommander(undefined)} hitSlop={8}>
             <X size={18} color={colors.textMuted} />
@@ -946,14 +946,14 @@ function NewDeckDialog({
             setSearch('');
           }}
           style={({ pressed }) => [styles.result, { borderColor: colors.border }, pressed && styles.pressed]}>
-          {card.artCrop && <Image source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
+          {card.artCrop && <ArtImage source={{ uri: card.artCrop }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />}
           <Text style={[styles.resultName, { color: colors.text }]}>{card.name}</Text>
         </Pressable>
       ))}
       <DialogText muted>Deck artwork (optional)</DialogText>
       <View style={styles.chosen}>
         {art ? (
-          <Image source={{ uri: art }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
+          <ArtImage source={{ uri: art }} style={styles.thumb} contentFit="cover" cachePolicy="memory-disk" />
         ) : (
           <View style={[styles.thumb, { backgroundColor: colors.surfaceRaised }]} />
         )}
