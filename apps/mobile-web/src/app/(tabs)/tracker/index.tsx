@@ -18,6 +18,7 @@ import {
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
+import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
 import { ArtImage } from '@/components/art-image';
 import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -197,9 +198,9 @@ function Tracker({
   const [dialog, setDialog] = useState<GameMenuAction>();
   /** The commander damage each seat is editing, if any. */
   const [editing, setEditing] = useState<Partial<Record<number, DamageSource>>>({});
-  // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
+  // iPhone, iPad and the web (dragging with the mouse): swiping a seat sideways opens the commander damage view for it (the other
   // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
-  const swipes = Platform.OS === 'ios';
+  const swipes = Platform.OS === 'ios' || Platform.OS === 'web';
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
   // Life taps so far per seat, so the net change only shows what a player tapped.
@@ -367,7 +368,7 @@ function Tracker({
     <View
       style={[
         styles.screen,
-        { backgroundColor: colors.background, paddingTop: swipes ? 0 : duo ? 0 : inset },
+        { backgroundColor: colors.background, paddingTop: duo || (swipes && Platform.OS !== 'web') ? 0 : inset },
         // On iPhone and iPad the seats run right up to the edges of the display.
         swipes && styles.edgeToEdge,
         duo && !fullScreen && { paddingLeft: Math.max(swipes ? 0 : spacing.sm, safe.left), paddingRight: Math.max(swipes ? 0 : spacing.sm, safe.right) },
@@ -421,6 +422,7 @@ function Tracker({
       <View
         style={[styles.board, paused && styles.locked]}
         onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
+        <LayoutAnimationConfig skipEntering>
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
             {row.map((seat, place) => {
@@ -499,7 +501,14 @@ function Tracker({
                   ) : (
                     <>
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      {swipes ? (
+                        // Back from the commander damage view, the life total fades in as the damage fades out (not when the board first appears).
+                        <Animated.View entering={FadeIn.duration(220)} pointerEvents="none" style={styles.lifeLayer}>
+                          <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                        </Animated.View>
+                      ) : (
+                        <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      )}
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -634,6 +643,7 @@ function Tracker({
             })}
           </View>
         ))}
+        </LayoutAnimationConfig>
         <View style={styles.center}>
           <TurnButton
             size={centerSize}
@@ -732,6 +742,7 @@ const styles = StyleSheet.create({
   // No border (the active seat's white one is drawn by SeatShade): every corner is rounded the same.
   plainSeat: { borderWidth: 0, borderRadius: radius.lg - 3 },
   edgeToEdge: { padding: 0 },
+  lifeLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   upsideDown: { transform: [{ rotate: '180deg' }] },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   loading: { alignItems: 'center', justifyContent: 'center' },
@@ -740,7 +751,7 @@ const styles = StyleSheet.create({
   // Taps pass through the text to the tap zones underneath.
 });
 
-/** The tracker's one-time tips, in the order a player needs them. Swipes only exist on iPhone and iPad. */
+/** The tracker's one-time tips, in the order a player needs them. Swipes exist on iPhone, iPad and the web. */
 function trackerTips(swipes: boolean): TipStep[] {
   return [
     {

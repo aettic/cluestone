@@ -3,7 +3,7 @@ import { ArtImage } from '@/components/art-image';
 import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useLifeFont } from '@/components/life-font';
@@ -362,6 +362,7 @@ export function CommanderDamageDealt({
   return (
     <Animated.View
       entering={FadeIn.duration(260)}
+      // Opening and closing only fade: the damage view in, out, and the seat's life total back in.
       exiting={FadeOut.duration(200)}
       onLayout={onLayout}
       style={[StyleSheet.absoluteFill, styles.editor]}>
@@ -386,7 +387,7 @@ export function CommanderDamageDealt({
                 onChange={(delta) => onChange(slot, delta)}
               />
               <View style={[StyleSheet.absoluteFill, styles.center]}>
-                <Animated.View key={value} entering={ZoomIn.duration(160)}>
+                <Animated.View key={value} entering={FadeIn.duration(160)}>
                   <Text
                     adjustsFontSizeToFit
                     numberOfLines={1}

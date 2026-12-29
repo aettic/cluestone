@@ -1,5 +1,6 @@
 import { Check, Dices, Flag, Minimize, Pause, Play, Plus, RotateCcw, Settings, Undo2, X } from 'lucide-react-native';
 import { type ComponentRef, type ComponentType, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { noHover } from '@/components/hover';
 import { AccessibilityInfo, Animated, Easing, type GestureResponderEvent, Modal, Pressable, StyleSheet, Text, type TextStyle, View, useWindowDimensions } from 'react-native';
 
 import { CoinHeadsIcon, CoinTailsIcon, D4Icon, D6Icon, D8Icon, D10Icon, D12Icon, D20Icon } from '@/components/dice-icons';
@@ -234,6 +235,7 @@ export function GameMenu({
                   accessibilityRole="button"
                   accessibilityLabel={label}
                   accessibilityState={{ disabled: off }}
+                  {...noHover}
                   onPressIn={() => setLit(index)}
                   onPressOut={() => setLit(undefined)}
                   onHoverIn={() => setLit(index)}
@@ -256,6 +258,7 @@ export function GameMenu({
             )}
             </ModeSwap>
             <Pressable
+              {...noHover}
               accessibilityRole="button"
               accessibilityLabel={
                 rewindMode ? (rewindBack > 0 ? 'Rewind to this turn' : 'Back to game options') : randomMode ? 'Back to game options' : 'Close game options'
