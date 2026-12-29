@@ -17,6 +17,7 @@ import {
   revertToRevision,
   saveCards,
   updateDeck,
+  writeSetting,
  SqlDatabase } from '@cluestone/db';
 import { type DeckSection, type DiffCard, type Finish, type PrintedCard, diffRevisions, roleId, statusIdFor } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
@@ -154,6 +155,22 @@ export async function addCard(
       ? { kind: 'update', entryId: existing.id, changes: { quantity: existing.quantity + 1 } }
       : { kind: 'add', printingId: card.id, finish, section, commander: options.commander },
   ]);
+}
+
+/** The setting that names a deck's companion by Oracle ID. The card itself is kept in the deck's tokens section, outside the 100 cards. */
+export const companionSettingKey = (deckId: string) => `deck-companion:${deckId}`;
+
+/** Makes a card the deck's companion, replacing the one it had (found by Oracle ID, since adding can copy the list into a new version). */
+export async function setCompanion(db: SqlDatabase, deckId: string, card: PrintedCard, previousOracleId?: string): Promise<void> {
+  await addCard(db, deckId, card, { section: 'tokens' });
+  if (previousOracleId && previousOracleId !== card.oracleId) {
+    const revision = await currentRevision(db, deckId);
+    const rows = revision ? await listEntries(db, revision.id) : [];
+    const cards = await getCards(db, rows.filter((row) => row.section === 'tokens').map((row) => row.printing_id));
+    const old = rows.find((row) => row.section === 'tokens' && cards.get(row.printing_id)?.oracleId === previousOracleId);
+    if (old) await changeDeckList(db, deckId, [{ kind: 'remove', entryId: old.id }]);
+  }
+  await writeSetting(db, companionSettingKey(deckId), card.oracleId);
 }
 
 /**

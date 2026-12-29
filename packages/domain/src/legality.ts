@@ -3,6 +3,7 @@
  * Ported from the plugin's commander-legality.ts. Warnings never block anything.
  */
 import { type CardInfo, type DeckCard, canBeCommander } from './cards';
+import { pairingProblem } from './partners';
 
 const writtenLimits = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 
@@ -26,12 +27,12 @@ export function copyLimit(card: CardInfo): number {
 
 /**
  * Warnings for cards that aren't explicitly legal in Commander (banned, not legal, restricted), are
- * over their copy limit, or are a wrong commander (not one that can lead a deck, or more than two).
+ * over their copy limit, or are a wrong commander (not one that can lead a deck, more than two, or a second one that doesn't pair with the first).
  * A card being a Game Changer is not a warning. Unknown legality (not loaded yet) isn't either.
  * Copies are grouped by Oracle ID (falling back to name), so different printings count together.
  * Only the main section is checked; maybeboard and tokens are ignored.
  */
-export function commanderWarnings<T extends DeckCard>(cards: readonly T[]): Map<T, string> {
+export function commanderWarnings<T extends DeckCard>(cards: readonly T[], primary?: T): Map<T, string> {
   const entries = cards.filter((card) => card.section === 'main');
   const oracleByName = new Map(
     entries.flatMap(({ card }) => (card.oracleId ? [[card.name.toLowerCase(), card.oracleId] as const] : [])),
@@ -44,7 +45,10 @@ export function commanderWarnings<T extends DeckCard>(cards: readonly T[]): Map<
     quantities.set(id, (quantities.get(id) ?? 0) + quantity);
     limits.set(id, Math.max(limits.get(id) ?? 1, copyLimit(card)));
   }
-  const commanderCount = entries.filter((entry) => entry.commander).length;
+  const commanders = entries.filter((entry) => entry.commander);
+  const commanderCount = commanders.length;
+  // With two commanders that pair, the one that isn't the primary is the second, and carries any pairing note.
+  const lead = commanders.find((entry) => entry === primary) ?? commanders[0];
   const warnings = new Map<T, string>();
   for (const entry of entries) {
     const { card } = entry;
@@ -55,6 +59,10 @@ export function commanderWarnings<T extends DeckCard>(cards: readonly T[]): Map<
     if (entry.commander) {
       if (commanderCount > 2) reasons.push(`Too many commanders (${commanderCount})`);
       if (card.typeLine && !canBeCommander(card)) reasons.push('Can’t be a commander');
+      else if (commanderCount === 2 && lead && entry !== lead && lead.card.typeLine && canBeCommander(lead.card) && card.typeLine) {
+        const problem = pairingProblem(lead.card, card);
+        if (problem) reasons.push(problem);
+      }
     }
     const id = key(card);
     const quantity = quantities.get(id) ?? 0;

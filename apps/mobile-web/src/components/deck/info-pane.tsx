@@ -59,9 +59,12 @@ export function CommanderPane({
   width,
   compact,
   primaryId,
+  companion,
   onOpen,
 }: {
   commanders: readonly ListEntry[];
+  /** The deck's companion, kept outside the 100 cards. */
+  companion?: ListEntry;
   /** With two commanders, the one that starts in front of the other. */
   primaryId?: string;
   width: number;
@@ -72,7 +75,7 @@ export function CommanderPane({
   return (
     <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length} compact={compact}>
       {commanders.length === 0 ? (
-        <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Add card.</Text>
+        <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Deck settings.</Text>
       ) : commanders.length === 2 ? (
         <CommanderStack
           // A new primary (from Edit card) starts the stack over with that one in front.
@@ -90,6 +93,20 @@ export function CommanderPane({
               )}
             </CardWithButtons>
           ))}
+        </View>
+      )}
+      {companion && (
+        <View style={styles.companion}>
+          <Text accessibilityRole="header" style={{ color: colors.textMuted, fontWeight: '600' }}>
+            Companion
+          </Text>
+          <CardWithButtons entry={companion} width={width}>
+            {(turn) => (
+              <Pressable accessibilityRole="button" accessibilityLabel={`Companion ${companion.card?.name ?? ''}`} onPress={() => onOpen(companion)}>
+                <CardImage entry={companion} width={width} turn={turn} />
+              </Pressable>
+            )}
+          </CardWithButtons>
         </View>
       )}
     </FoldSection>
@@ -355,6 +372,7 @@ const styles = StyleSheet.create({
   unchosen: { opacity: 0.4, filter: 'grayscale(1)' } as object,
   pane: { gap: spacing.xl },
   commanders: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  companion: { gap: spacing.sm, marginTop: spacing.md },
   overview: { fontSize: 15, lineHeight: 22 },
   note: { fontSize: 14 },
   curve: { flexDirection: 'row', gap: 4 },
