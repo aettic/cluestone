@@ -3,7 +3,7 @@ import { ArtImage } from '@/components/art-image';
 import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useLifeFont } from '@/components/life-font';
@@ -362,6 +362,8 @@ export function CommanderDamageDealt({
   return (
     <Animated.View
       entering={FadeIn.duration(260)}
+      // Closing: the damage shrinks and fades while the seat's life total grows back in.
+      exiting={ZoomOut.duration(180)}
       onLayout={onLayout}
       style={[StyleSheet.absoluteFill, styles.editor]}>
       {/* A dark wash over whatever the seat already shows (its art, say). */}

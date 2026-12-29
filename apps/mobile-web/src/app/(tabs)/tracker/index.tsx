@@ -18,6 +18,7 @@ import {
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
+import Animated, { LayoutAnimationConfig, ZoomIn } from 'react-native-reanimated';
 import { ArtImage } from '@/components/art-image';
 import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -421,6 +422,7 @@ function Tracker({
       <View
         style={[styles.board, paused && styles.locked]}
         onLayout={(event) => setBoardSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
+        <LayoutAnimationConfig skipEntering>
         {rows.map((row, index) => (
           <View key={index} style={styles.row}>
             {row.map((seat, place) => {
@@ -499,7 +501,14 @@ function Tracker({
                   ) : (
                     <>
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
-                      <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      {swipes ? (
+                        // Back from the commander damage view, the life total grows in as the damage shrinks away (not when the board first appears).
+                        <Animated.View entering={ZoomIn.duration(220)} pointerEvents="none" style={styles.lifeLayer}>
+                          <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                        </Animated.View>
+                      ) : (
+                        <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
+                      )}
                       {swipes ? (
                         // The name is only a label; swiping up or down chooses who sits here.
                         <SeatLabel text={names[seat]!} metrics={metrics} below />
@@ -634,6 +643,7 @@ function Tracker({
             })}
           </View>
         ))}
+        </LayoutAnimationConfig>
         <View style={styles.center}>
           <TurnButton
             size={centerSize}
@@ -732,6 +742,7 @@ const styles = StyleSheet.create({
   // No border (the active seat's white one is drawn by SeatShade): every corner is rounded the same.
   plainSeat: { borderWidth: 0, borderRadius: radius.lg - 3 },
   edgeToEdge: { padding: 0 },
+  lifeLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   upsideDown: { transform: [{ rotate: '180deg' }] },
   art: { ...StyleSheet.absoluteFill, pointerEvents: 'none' },
   loading: { alignItems: 'center', justifyContent: 'center' },
