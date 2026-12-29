@@ -154,6 +154,8 @@ function Tracker({
   // A seat whose deck has a partner also shows the partner's art, on its second half.
   const [commanderArt, setCommanderArt] = useState<ReadonlyMap<number, string>>(new Map());
   const [partnerArt, setPartnerArt] = useState<ReadonlyMap<number, string>>(new Map());
+  // Seats whose second commander is a creature (or a card that fights like one): only those can deal commander damage.
+  const [partnerFights, setPartnerFights] = useState<ReadonlySet<number>>(new Set());
   const reloadSeats = useCallback(() => {
     withGame(async (gameId) => {
       const loaded = await listGameSeats(db, gameId);
@@ -176,16 +178,25 @@ function Tracker({
         const art = entry.partner_printing_id ? cards.get(entry.partner_printing_id)?.artCrop : undefined;
         return art ? [[entry.seat, art] as const] : [];
       })));
-
+      // A second commander that isn't a creature (a Background) deals no damage. A card not cached yet counts as one.
+      setPartnerFights(
+        new Set(
+          loaded.flatMap((entry) => {
+            if (!entry.partner_printing_id) return [];
+            const type = cards.get(entry.partner_printing_id)?.typeLine?.split('//')[0];
+            return type === undefined || /\b(?:Creature|Vehicle|Spacecraft)\b/.test(type) ? [entry.seat] : [];
+          }),
+        ),
+      );
     }).catch((error: unknown) => console.warn('Could not load the players', error));
   }, [db, id, withGame]);
-  // A deck with two commanders turns Partner on for its seat (so damage from either is counted).
-  // A game already set to Partner by hand keeps it.
+  // A deck whose second commander is a creature turns Partner on for its seat (so damage from either is counted);
+  // a Background doesn't, as it deals no damage. A game already set to Partner by hand keeps it.
   useEffect(() => {
     for (const entry of seats) {
-      if (entry.partner_printing_id) setGame((current) => setPartner(current, entry.seat, true));
+      if (entry.partner_printing_id && partnerFights.has(entry.seat)) setGame((current) => setPartner(current, entry.seat, true));
     }
-  }, [seats, setGame]);
+  }, [seats, partnerFights, setGame]);
   // Again when the tracker comes back into view, as a deck may have been renamed.
   useFocusEffect(reloadSeats);
   const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
