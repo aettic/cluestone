@@ -6,6 +6,20 @@ test.beforeEach(async ({ page }, info) => {
   await page.addLocatorHandler(page.getByRole('button', { name: /^(Got it|Let's go|Skip tips)$/ }), (button) => button.click());
 });
 
+/** Drags across a seat with the mouse, the way a finger swipes it on a phone. */
+async function swipeSeat(page: Page, seat: number, dx: number, dy: number) {
+  const box = (await page.getByTestId(`seat-${seat}`).boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  for (let step = 1; step <= 12; step++) {
+    await page.mouse.move(x + (dx * step) / 12, y + (dy * step) / 12);
+    await page.waitForTimeout(20);
+  }
+  await page.mouse.up();
+}
+
 test('opens the tracker and changes life', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -133,7 +147,7 @@ test('holding the center button opens the game menu', async ({ page }) => {
   // Now that you're seated, the result is yours.
   await expect(page.getByLabel('Result: Loss')).toBeVisible();
   await page.getByRole('textbox', { name: 'Notes' }).fill('Seat 3 drew every card.');
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Game over' }).getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Game over' })).toBeHidden();
   // In-app navigation, as a person would: a reload could cut off the notes' save.
   await page.getByRole('tab', { name: 'Insights', exact: true }).click();
@@ -197,8 +211,8 @@ test('opens the on-device database and creates your profile (shown as Your name)
 
 test('commander damage syncs with life and splits for partners', async ({ page }) => {
   await page.goto('/tracker');
-  // Tapping a circle turns the seat into a commander damage counter.
-  await page.getByLabel('Seat 1 damage from Seat 2', { exact: true }).click();
+  // Swiping a seat sideways turns it into the commander damage view; its counters are the other seats'.
+  await swipeSeat(page, 1, -240, 0);
   const damage = page.getByLabel('Seat 1 commander damage from Seat 2', { exact: true });
   await expect(damage).toHaveText('0');
   const add = page.getByLabel('Seat 1 damage from Seat 2: gain 1 damage');
@@ -210,8 +224,7 @@ test('commander damage syncs with life and splits for partners', async ({ page }
   await expect(damage).toHaveText('12');
   await page.getByLabel('Seat 1 damage from Seat 2: lose 1 damage').click();
   await expect(damage).toHaveText('11');
-  await page.getByRole('button', { name: 'Close commander damage' }).click();
-  await expect(page.getByLabel('Seat 1 damage from Seat 2', { exact: true })).toHaveText('11');
+  await page.getByTestId('seat-1').getByRole('button', { name: 'Done' }).click();
   await expect(page.getByLabel('Seat 1 life')).toHaveText('29');
 });
 
@@ -232,7 +245,8 @@ test('imports games from an Obsidian vault folder', async ({ page }) => {
 
 test('a seat’s name picks its player, and the ended game is saved with them', async ({ page }) => {
   await page.goto('/tracker');
-  await page.getByRole('button', { name: 'Choose who sits in seat 2' }).click();
+  // Swiping a seat up or down opens its player drawer.
+  await swipeSeat(page, 2, 0, 200);
   await page.getByRole('button', { name: 'You', exact: true }).click();
   await page.getByRole('button', { name: 'No deck', exact: true }).click();
   await expect(page.getByTestId('seat-2').getByText('You', { exact: true })).toBeVisible();

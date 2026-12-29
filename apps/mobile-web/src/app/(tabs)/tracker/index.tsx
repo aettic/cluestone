@@ -197,9 +197,9 @@ function Tracker({
   const [dialog, setDialog] = useState<GameMenuAction>();
   /** The commander damage each seat is editing, if any. */
   const [editing, setEditing] = useState<Partial<Record<number, DamageSource>>>({});
-  // iPhone and iPad: swiping a seat sideways opens the commander damage view for it (the other
+  // iPhone, iPad and the web (dragging with the mouse): swiping a seat sideways opens the commander damage view for it (the other
   // seats show the damage each dealt to it), and up or down opens the drawer for who sits there.
-  const swipes = Platform.OS === 'ios';
+  const swipes = Platform.OS === 'ios' || Platform.OS === 'web';
   // The seat whose damage view is open; its face slides off the way it was swiped, and back.
   const [damageFor, setDamageFor] = useState<number>();
   // Life taps so far per seat, so the net change only shows what a player tapped.
@@ -367,7 +367,7 @@ function Tracker({
     <View
       style={[
         styles.screen,
-        { backgroundColor: colors.background, paddingTop: swipes ? 0 : duo ? 0 : inset },
+        { backgroundColor: colors.background, paddingTop: duo || (swipes && Platform.OS !== 'web') ? 0 : inset },
         // On iPhone and iPad the seats run right up to the edges of the display.
         swipes && styles.edgeToEdge,
         duo && !fullScreen && { paddingLeft: Math.max(swipes ? 0 : spacing.sm, safe.left), paddingRight: Math.max(swipes ? 0 : spacing.sm, safe.right) },
@@ -740,7 +740,7 @@ const styles = StyleSheet.create({
   // Taps pass through the text to the tap zones underneath.
 });
 
-/** The tracker's one-time tips, in the order a player needs them. Swipes only exist on iPhone and iPad. */
+/** The tracker's one-time tips, in the order a player needs them. Swipes exist on iPhone, iPad and the web. */
 function trackerTips(swipes: boolean): TipStep[] {
   return [
     {

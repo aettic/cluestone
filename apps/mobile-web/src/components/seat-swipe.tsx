@@ -167,7 +167,8 @@ export function SeatSwipe({
         if (!mode.open && mode.edge === 0) return;
         const down = turned ? -event.translationY : event.translationY;
         dragY.set(down);
-        if (mode.open && !startedDrawer.get()) {
+        // The web's first update can come with no movement yet, which has no direction to open toward.
+        if (mode.open && !startedDrawer.get() && down !== 0) {
           startedDrawer.set(true);
           openingDown.set(down < 0 ? -1 : 1);
           scheduleOnRN(drawerStart, down < 0);

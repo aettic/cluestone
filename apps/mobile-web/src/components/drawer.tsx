@@ -6,8 +6,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { useSeatDrag } from '@/components/seat-swipe';
 
-import { radius, spacing } from '@/theme/colors';
-import { usePalette } from '@/theme/use-palette';
+import { palette, radius, spacing } from '@/theme/colors';
+import { PaletteOverride, usePalette } from '@/theme/use-palette';
 
 /**
  * A drawer that slides up from the bottom of the screen over a dimmed backdrop, as a smooth
@@ -111,12 +111,14 @@ export function Drawer({
             style={[styles.sheet, styles.inlineSheet, { backgroundColor: color ?? colors.surface, borderColor: colors.border }]}>
             {/* A seat's drawer never scrolls up or down: swiping that way opens and closes it. The top inset keeps
                 everything clear of the Next turn button, which reaches into the seat. */}
-            <View style={[styles.content, styles.inlineContent, styles.inlineFixed, { paddingTop: spacing.md + topInset }]}>
-              <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-                {title}
-              </Text>
-              {children}
-            </View>
+            <PaletteOverride.Provider value={palette.dark}>
+              <View style={[styles.content, styles.inlineContent, styles.inlineFixed, { paddingTop: spacing.md + topInset }]}>
+                <Text accessibilityRole="header" style={[styles.title, { color: palette.dark.text }]}>
+                  {title}
+                </Text>
+                {children}
+              </View>
+            </PaletteOverride.Provider>
           </View>
         </View>
       ) : (
