@@ -29,6 +29,7 @@ const solRing: PrintedCard = {
   language: 'en',
   finishes: ['nonfoil'],
   promoTypes: [],
+  rarity: 'uncommon',
   artist: 'Mike Bierek',
   images: [{ small: 's', normal: 'n' }],
   artCrop: 'a',
@@ -66,5 +67,17 @@ describe('missingPrintingIds', () => {
     await db.runAsync("INSERT INTO opponent_deck (id, guest_profile_id, name, commander, artwork, created_at, updated_at) VALUES ('o', 'f', 'Theirs', 'c1', NULL, ?, ?)", [at, at]);
     await saveCards(db, [solRing]);
     expect(await missingPrintingIds(db)).toEqual(['art1', 'c1', 'p2']);
+  });
+
+  it('asks again for a printing cached before rarity was kept', async () => {
+    const at = '2026-12-14T00:00:00.000Z';
+    await db.runAsync("INSERT INTO profile (id, kind, display_name, created_at, updated_at) VALUES ('me', 'self', 'You', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck (id, profile_id, name, created_at, updated_at) VALUES ('d', 'me', 'Deck', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES ('r', 'd', 1, ?)", [at]);
+    await db.runAsync("INSERT INTO deck_entry (id, revision_id, printing_id, quantity) VALUES ('e1', 'r', 'p1', 1)", []);
+    await saveCards(db, [{ ...solRing, rarity: undefined }]);
+    expect(await missingPrintingIds(db)).toEqual(['p1']);
+    await saveCards(db, [solRing]);
+    expect(await missingPrintingIds(db)).toEqual([]);
   });
 });

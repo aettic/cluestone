@@ -108,6 +108,7 @@ export interface CardPrintingRow {
   art_crop: string | null;
   artist: string | null;
   promo_types: string | null;
+  rarity: string | null;
   updated_at: string;
 }
 

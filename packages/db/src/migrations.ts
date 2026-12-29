@@ -541,6 +541,15 @@ ${rebuild(
 )}
 `,
   },
+  {
+    version: 14,
+    name: 'Rarity on cached printings',
+    // Scryfall's rarity (common to mythic), kept so a deck's cards can be sorted by it. Printings cached
+    // earlier have none until the next fetch, which missingPrintingIds asks for.
+    sql: `
+ALTER TABLE card_printing ADD COLUMN rarity TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

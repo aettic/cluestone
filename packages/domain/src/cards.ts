@@ -99,6 +99,8 @@ export interface PrintedCard {
   language: string;
   finishes: Finish[];
   promoTypes: string[];
+  /** common, uncommon, rare, mythic, special or bonus. Missing on cards cached before it was saved. */
+  rarity?: string;
   artist?: string;
   /** One entry per face that has its own image. */
   images: FaceImages[];

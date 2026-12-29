@@ -23,6 +23,7 @@ import {
   EllipsisVertical,
   LayoutGrid,
   List,
+  ArrowDownUp,
   ListFilter,
   Plus,
   SquareDashedMousePointer,
@@ -76,6 +77,9 @@ import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resiz
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
+import { type DeckSort, type SortKey, defaultSort, readSort, sortKeys, sortLabels, withPrimary } from '@/components/deck/deck-sort';
+import { type SortGroup, SortButton, SortDialog } from '@/components/sort-menu';
+import { useSavedChoice } from '@/components/use-saved-choice';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { describeError } from '@/components/error-details';
@@ -85,7 +89,7 @@ import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles';
+type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'sort';
 
 const viewIcons = { grid: LayoutGrid, list: List };
 const viewSymbols = { grid: 'square.grid.2x2', list: 'list.bullet' } as const;
@@ -206,6 +210,19 @@ export default function DeckScreen() {
   const [view, setView] = useState<CardView>('grid');
   const [filter, setFilter] = useState<CardFilter>(noFilter);
   const filtering = isFiltering(filter);
+  // How the cards are grouped and ordered, kept between visits.
+  const [sort, setSort] = useSavedChoice<DeckSort>('deckSort', defaultSort, readSort);
+  const sortChoices = (keys: readonly SortKey[]) => keys.map((key) => ({ value: key, label: sortLabels[key] }));
+  const sortGroups: SortGroup[] = [
+    { title: 'Group by', options: sortChoices(sortKeys), value: sort.primary, onChange: (value) => setSort(withPrimary(sort, value as SortKey)) },
+    {
+      title: 'Then by',
+      options: sortChoices(sortKeys.filter((key) => key !== sort.primary)),
+      value: sort.secondary,
+      onChange: (value) => setSort({ ...sort, secondary: value as SortKey }),
+    },
+  ];
+  const sorted = sort.primary !== defaultSort.primary || sort.secondary !== defaultSort.secondary;
   const shown = filtering ? entries.filter((entry, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
   // The filters narrow the deck; the maybeboard always shows in full, by category, as in the plugin.
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
@@ -233,7 +250,7 @@ export default function DeckScreen() {
         ? tokens.flatMap((group) => group.entries)
         : [
             ...[...commanders].sort((a, b) => Number(b.id === primaryId) - Number(a.id === primaryId)),
-            ...groupEntries(mainShown).flatMap((group) => group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'))),
+            ...groupEntries(mainShown, sort).flatMap((group) => group.entries.filter((entry) => !(entry.commander === 1 && entry.section === 'main'))),
           ];
   const stepCard = (delta: 1 | -1) => {
     if (!opened || cardOrder.length < 2) return;
@@ -465,6 +482,14 @@ export default function DeckScreen() {
           selected: filtering,
           onPress: () => setEditing('filter'),
         },
+        {
+          key: 'sort',
+          label: 'Sort cards',
+          Icon: ArrowDownUp,
+          sfSymbol: 'arrow.up.arrow.down',
+          selected: sorted,
+          onPress: () => setEditing('sort'),
+        },
         ...(compact
           ? []
           : cardViews.map((option) => ({
@@ -485,7 +510,7 @@ export default function DeckScreen() {
         },
         more,
       ];
-  useToolbarActions(actions, `${id} ${view} ${filtering} ${compact} ${choosing}`);
+  useToolbarActions(actions, `${id} ${view} ${filtering} ${sorted} ${compact} ${choosing}`);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/decks'));
   // On iPhone Duo Back is the first button in the side bar, so the page doesn't draw its own.
@@ -632,6 +657,7 @@ export default function DeckScreen() {
                   <ListControls
                     filtering={filtering}
                     onFilter={() => setEditing('filter')}
+                    sort={<SortButton groups={sortGroups} changed={sorted} />}
                     views={cardViews.map((option) => ({ key: option.id, label: `${option.label} view`, Icon: viewIcons[option.id], iconOnly: true }))}
                     view={view}
                     onView={setView}
@@ -647,7 +673,7 @@ export default function DeckScreen() {
                     </Body>
                   </Card>
                 ) : (
-                  <DeckCards view={view} groups={groupEntries(mainShown)} {...cardProps} />
+                  <DeckCards view={view} groups={groupEntries(mainShown, sort)} {...cardProps} />
                 )}
                 {entries.length > 0 && (
                   <MaybeboardSection
@@ -861,6 +887,7 @@ export default function DeckScreen() {
       {identified !== undefined && (
         <NoticeDialog title="Identify tokens" message={identified} onClose={() => setIdentified(undefined)} />
       )}
+      {editing === 'sort' && <SortDialog title="Sort cards" groups={sortGroups} onClose={close} />}
       {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
         <DeckSettingsDialog

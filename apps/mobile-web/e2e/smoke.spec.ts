@@ -467,7 +467,7 @@ async function fakeScryfall(page: Page): Promise<void> {
     const data = identifiers.map(({ name }) => {
       const id = name.toLowerCase().replace(/\W+/g, '-');
       const land = ['Island', 'Swamp'].includes(name);
-      return { id, oracle_id: `oracle-${id}`, name, type_line: land ? `Basic Land — ${name}` : 'Instant', cmc: land ? 0 : 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'] };
+      return { id, oracle_id: `oracle-${id}`, name, type_line: land ? `Basic Land — ${name}` : 'Instant', cmc: land ? 0 : 1, set: 'tst', collector_number: '1', lang: 'en', finishes: ['nonfoil'], rarity: 'common' };
     });
     await route.fulfill({ json: { data, not_found: [] } });
   });

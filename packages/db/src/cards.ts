@@ -38,12 +38,12 @@ export async function saveCards(db: SqlDatabase, cards: readonly PrintedCard[], 
       );
       await tx.runAsync(
         `INSERT INTO card_printing (id, oracle_id, set_code, set_name, collector_number, language, finishes, image_uris, art_crop, artist,
-           promo_types, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           promo_types, rarity, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET oracle_id = excluded.oracle_id, set_code = excluded.set_code, set_name = excluded.set_name,
            collector_number = excluded.collector_number, language = excluded.language, finishes = excluded.finishes,
            image_uris = excluded.image_uris, art_crop = excluded.art_crop, artist = excluded.artist,
-           promo_types = excluded.promo_types, updated_at = excluded.updated_at`,
+           promo_types = excluded.promo_types, rarity = excluded.rarity, updated_at = excluded.updated_at`,
         [
           card.id,
           card.oracleId,
@@ -56,6 +56,7 @@ export async function saveCards(db: SqlDatabase, cards: readonly PrintedCard[], 
           card.artCrop ?? null,
           card.artist ?? null,
           JSON.stringify(card.promoTypes),
+          card.rarity ?? null,
           at,
         ],
       );
@@ -95,6 +96,7 @@ function toCard(row: CardRow): PrintedCard {
     language: row.language,
     finishes: readJsonList(row.finishes) as Finish[],
     promoTypes: readJsonList(row.promo_types),
+    rarity: row.rarity ?? undefined,
     artist: row.artist ?? undefined,
     images: readImages(row.image_uris),
     artCrop: row.art_crop ?? undefined,
@@ -131,8 +133,8 @@ export async function getCards(db: SqlDatabase, printingIds: readonly string[]):
 /**
  * Printings that decks and friends' deck shortcuts use but this device hasn't cached yet. That is
  * what a device has after syncing: the account carries the deck lists, never the card data, so
- * each device fetches it from Scryfall itself. A printing saved without its images counts as
- * missing too, so its art is asked for again.
+ * each device fetches it from Scryfall itself. A printing saved without its images, or without
+ * its rarity (cached before that was kept), counts as missing too, so it is asked for again.
  */
 export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
   const rows = await db.getAllAsync<{ id: string }>(
@@ -142,7 +144,7 @@ export async function missingPrintingIds(db: SqlDatabase): Promise<string[]> {
        UNION SELECT commander FROM opponent_deck WHERE commander IS NOT NULL
        UNION SELECT partner_commander FROM opponent_deck WHERE partner_commander IS NOT NULL
        UNION SELECT REPLACE(artwork, ':back', '') FROM opponent_deck WHERE artwork IS NOT NULL
-     ) WHERE id NOT IN (SELECT id FROM card_printing WHERE image_uris IS NOT NULL AND image_uris <> '[]' AND art_crop IS NOT NULL)
+     ) WHERE id NOT IN (SELECT id FROM card_printing WHERE image_uris IS NOT NULL AND image_uris <> '[]' AND art_crop IS NOT NULL AND rarity IS NOT NULL)
      ORDER BY id`,
     [],
   );

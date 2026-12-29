@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ListFilter, SquareDashedMousePointer } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -6,13 +7,14 @@ import { withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /**
- * Filter, the card view and Select, in a row above the card list. On iPhone Duo these sit with
+ * Filter, Sort, the card view and Select, in a row above the card list. On iPhone Duo these sit with
  * the list they affect instead of in the side bar: Apple keeps controls near the content they
  * change, and a segmented control is too wide for the bar.
  */
 export function ListControls<View extends string>({
   filtering,
   onFilter,
+  sort,
   views,
   view,
   onView,
@@ -21,6 +23,8 @@ export function ListControls<View extends string>({
 }: {
   filtering: boolean;
   onFilter: () => void;
+  /** The Sort button, beside Filter. */
+  sort?: ReactNode;
   views: readonly SwitchOption<View>[];
   view: View;
   onView: (view: View) => void;
@@ -31,6 +35,7 @@ export function ListControls<View extends string>({
   return (
     <ViewRow>
       <PillButton label="Filter" Icon={ListFilter} selected={filtering} onPress={onFilter} />
+      {sort}
       {views.length > 0 && <SegmentedSwitch options={views} value={view} onChange={onView} />}
       {onChoose && <PillButton label={choosing ? 'Done selecting' : 'Select'} Icon={SquareDashedMousePointer} selected={choosing} onPress={onChoose} />}
     </ViewRow>
@@ -41,7 +46,7 @@ function ViewRow({ children }: { children: React.ReactNode }) {
   return <View style={styles.row}>{children}</View>;
 }
 
-function PillButton({
+export function PillButton({
   label,
   Icon,
   selected,
@@ -50,7 +55,8 @@ function PillButton({
   label: string;
   Icon: typeof ListFilter;
   selected: boolean;
-  onPress: () => void;
+  /** Left out when something else (a native menu around the pill) takes the press. */
+  onPress?: () => void;
 }) {
   const colors = usePalette();
   const color = selected ? '#fff' : colors.textMuted;
