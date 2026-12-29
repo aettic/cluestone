@@ -14,7 +14,7 @@ import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
-import { addCard } from '@/data/deck-list';
+import { addCard, setCompanion } from '@/data/deck-list';
 import { scryfall } from '@/data/scryfall';
 import { maxContentWidth, radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -30,7 +30,9 @@ import { describeError } from '@/components/error-details';
 export default function AddCardsScreen() {
   // `to=maybeboard`: opened from the Maybeboard section, so adding starts out going there.
   // `kind=tokens`: opened from the Tokens section, so the Tokens tab starts open.
-  const { id, to, kind: startKind } = useLocalSearchParams<{ id: string; to?: string; kind?: string }>();
+  // `as=commander` or `as=companion`: opened from Deck settings to choose that card; any card can be picked,
+  // and one that doesn't qualify gets a note on the deck page instead of being refused.
+  const { id, to, kind: startKind, as: role, previous } = useLocalSearchParams<{ id: string; to?: string; kind?: string; as?: string; previous?: string }>();
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
@@ -82,10 +84,13 @@ export default function AddCardsScreen() {
 
   const add = async (card: PrintedCard, kind: 'deck' | 'maybe' | 'commander' | 'token') => {
     try {
-      await addCard(db, id, card, {
-        section: kind === 'maybe' ? 'maybeboard' : kind === 'token' ? 'tokens' : 'main',
-        commander: kind === 'commander',
-      });
+      if (role === 'companion') await setCompanion(db, id, card, previous);
+      else {
+        await addCard(db, id, card, {
+          section: kind === 'maybe' ? 'maybeboard' : kind === 'token' ? 'tokens' : 'main',
+          commander: kind === 'commander',
+        });
+      }
       setAdded((current) => {
         const count = current[card.id] ?? { deck: 0, maybe: 0, commander: false };
         return {
@@ -112,10 +117,12 @@ export default function AddCardsScreen() {
                 <ChevronLeft size={26} color={colors.text} />
               </Pressable>
             )}
-            <Text style={[styles.title, { color: colors.text }]}>Add cards</Text>
+            <Text style={[styles.title, { color: colors.text }]}>
+              {role === 'commander' ? 'Add a commander' : role === 'companion' ? 'Add a companion' : 'Add cards'}
+            </Text>
           </View>
           <View style={styles.options}>
-            <View accessibilityRole="tablist" style={styles.kinds}>
+            <View accessibilityRole="tablist" style={[styles.kinds, role ? { display: 'none' } : undefined]}>
               {(['cards', 'tokens'] as const).map((option) => {
                 const selected = kind === option;
                 return (
@@ -147,7 +154,7 @@ export default function AddCardsScreen() {
               }}
             />
           </View>
-          {kind === 'cards' && (
+          {kind === 'cards' && !role && (
             <View style={styles.destination}>
               <Text style={[styles.destinationText, { color: toMaybeboard ? colors.textMuted : colors.text }]}>Add to deck</Text>
               <Switch
@@ -195,6 +202,7 @@ export default function AddCardsScreen() {
             card={item}
             token={kind === 'tokens'}
             toMaybeboard={toMaybeboard}
+            role={role === 'commander' || role === 'companion' ? role : undefined}
             added={added[item.id]}
             onAdd={(choice) => add(item, choice)}
           />
@@ -210,12 +218,15 @@ function ResultRow({
   card,
   token,
   toMaybeboard,
+  role,
   added,
   onAdd,
 }: {
   card: PrintedCard;
   token: boolean;
   toMaybeboard: boolean;
+  /** Choosing a commander or companion from Deck settings: one button, and any card can be chosen. */
+  role?: 'commander' | 'companion';
   added?: { deck: number; maybe: number; commander: boolean };
   onAdd: (kind: 'deck' | 'maybe' | 'commander' | 'token') => void;
 }) {
@@ -241,7 +252,15 @@ function ResultRow({
         </Text>
       </View>
       <View style={styles.actions}>
-        {token ? (
+        {role ? (
+          <ActionButton
+            label={added?.commander ? 'Added' : role === 'commander' ? 'Commander' : 'Companion'}
+            done={added?.commander}
+            Icon={added?.commander ? Check : Crown}
+            onPress={() => onAdd('commander')}
+            accessibilityLabel={`Add ${card.name} as ${role === 'commander' ? 'a commander' : 'the companion'}`}
+          />
+        ) : token ? (
           <ActionButton
             label={added?.deck ? `Added ${added.deck}` : 'Add token'}
             done={!!added?.deck}

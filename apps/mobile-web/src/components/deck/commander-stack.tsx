@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
 
 import { CardWithButtons } from '@/components/deck/card-flip';
@@ -44,6 +44,8 @@ export function CommanderStack({
   const [onTop, setOnTop] = useState(primaryIndex);
   const [swapping, setSwapping] = useState(false);
   const native = Platform.OS !== 'web';
+  // True while a swap runs, so moving the mouse (hover in or out) can't touch the animations and cut it short.
+  const swappingNow = useRef(false);
 
   useEffect(() => {
     const listener = order.addListener(({ value }) => setOnTop(value < 0.5 ? 0 : 1));
@@ -55,16 +57,21 @@ export function CommanderStack({
   const dy = cardHeight * offsetY;
 
   const peekTo = (index: number, value: number) =>
+    !swappingNow.current &&
     Animated.timing(peeks[index]!, { toValue: value, duration: peekTime, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
   const bringForward = () => {
-    if (swapping) return;
+    if (swapping || swappingNow.current) return;
     const target = 1 - frontIndex;
+    swappingNow.current = true;
     setSwapping(true);
     direction.setValue(target === 1 ? 1 : -1);
-    Animated.parallel([
-      Animated.timing(order, { toValue: target, duration: swapTime, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }),
-      Animated.timing(peeks[target]!, { toValue: 0, duration: swapTime, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-    ]).start(() => {
+    // Each runs on its own (not in a parallel group, which stops them all when one is interrupted), and
+    // hover changes are ignored until the swap is done, so the swap always plays out.
+    for (const peek of peeks) {
+      Animated.timing(peek, { toValue: 0, duration: swapTime, easing: Easing.out(Easing.quad), useNativeDriver: native }).start();
+    }
+    Animated.timing(order, { toValue: target, duration: swapTime, easing: Easing.inOut(Easing.cubic), useNativeDriver: native }).start(() => {
+      swappingNow.current = false;
       setFrontIndex(target);
       setSwapping(false);
     });

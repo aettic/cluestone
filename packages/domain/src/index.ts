@@ -15,3 +15,4 @@ export * from './spotlight';
 export * from './card-mentions';
 export * from './revision-diff';
 export * from './card-swaps';
+export * from './partners';

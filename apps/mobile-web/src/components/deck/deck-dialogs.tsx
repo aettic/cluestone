@@ -45,12 +45,25 @@ export function readTagList(value: string): string[] {
 export function DeckSettingsDialog({
   deck,
   commanders,
+  companion,
+  problems,
+  companionUnchecked,
+  onAddCommander,
+  onAddCompanion,
   onChange,
   onDelete,
   customStatuses,
   onClose,
 }: {
   deck: DeckRow;
+  /** The deck's companion, kept outside the 100 cards. */
+  companion?: ListEntry;
+  /** Why a card breaks Commander rules, by entry id: shown beside the commanders and companion. */
+  problems: ReadonlyMap<string, string | undefined>;
+  /** Set when the companion's deck condition couldn't be fully checked. */
+  companionUnchecked?: string;
+  onAddCommander: () => void;
+  onAddCompanion: () => void;
   /** The deck's commanders: their art shows on the tile unless other art is chosen. */
   commanders: readonly ListEntry[];
   /** Custom statuses the deck's cards use. */
@@ -148,6 +161,25 @@ export function DeckSettingsDialog({
           </Text>
           <ArtistCredit artist={artCard?.artist} />
         </View>
+      </View>
+      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
+        Commanders and companion
+      </Text>
+      <DialogText muted>
+        A deck can have up to two commanders (Partner, Choose a Background and the like) and one companion, which is kept outside the 100 cards. Any card can be chosen; one that doesn’t qualify gets a red border and a note.
+      </DialogText>
+      {[...commanders.map((entry) => ({ entry, role: 'Commander' })), ...(companion ? [{ entry: companion, role: 'Companion' }] : [])].map(({ entry, role }) => (
+        <View key={entry.id} style={styles.partnerRow}>
+          <Text style={{ color: colors.text }}>
+            {role}: {entry.card?.name ?? 'Unknown card'}
+          </Text>
+          {problems.get(entry.id) ? <Text style={{ color: '#ff2d2d' }}>{problems.get(entry.id)}</Text> : null}
+        </View>
+      ))}
+      {companion && companionUnchecked ? <DialogText muted>{companionUnchecked}.</DialogText> : null}
+      <View style={styles.partnerButtons}>
+        <DialogButton fit label="Add a commander" onPress={onAddCommander} />
+        <DialogButton fit label={companion ? 'Change companion' : 'Add a companion'} onPress={onAddCompanion} />
       </View>
       <Text accessibilityRole="header" style={[styles.sectionTitle, { color: colors.text }]}>
         Status
@@ -354,6 +386,8 @@ export function MoreMenu({
 }
 
 const styles = StyleSheet.create({
+  partnerRow: { gap: spacing.xs },
+  partnerButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
   artRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, zIndex: 5 },
   artThumbColumn: { gap: spacing.sm, alignItems: 'flex-start' },
   artThumb: { width: 112, height: 66, borderRadius: radius.sm },

@@ -11,7 +11,7 @@ import {
   updateDeck,
   writeSetting,
 } from '@cluestone/db';
-import { type PrintedCard, commanderWarnings, mainCount } from '@cluestone/domain';
+import { type PrintedCard, commanderWarnings, companionCheck, mainCount } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
@@ -85,7 +85,7 @@ import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { describeError } from '@/components/error-details';
 import { scryfall } from '@/data/scryfall';
-import { type ListEntry, addTokens, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
+import { type ListEntry, addTokens, companionSettingKey, annotateCard, changeDeckList, importCards, loadDeckList, moveToCategory } from '@/data/deck-list';
 import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -149,16 +149,35 @@ export default function DeckScreen() {
     [entries],
   );
   const customStatuses = useMemo(() => [...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))], [entries]);
+  // The companion is named by a setting (its Oracle ID) and kept in the tokens section, outside the 100 cards.
+  const companionKey = companionSettingKey(id);
+  const { data: companionOracle } = useQuery(() => readSetting<string | null>(db, companionKey, null), companionKey);
+  const companion = companionOracle ? entries.find((entry) => entry.section === 'tokens' && entry.card?.oracleId === companionOracle) : undefined;
+  // The primary commander (see below), by Oracle ID, kept as a setting.
+  const primaryKey = `deck-primary-commander:${id}`;
+  const { data: primaryOracle, reload: reloadPrimary } = useQuery(() => readSetting<string | null>(db, primaryKey, null), primaryKey);
+  const companionNote = useMemo(() => {
+    if (!companion?.card) return undefined;
+    const main = entries.flatMap((entry, index) => (entry.section === 'main' && entry.card ? [{ entry, info: deckCards[index]!.card }] : []));
+    return companionCheck(
+      deckCards[entries.indexOf(companion)]!.card,
+      main.filter(({ entry }) => entry.commander === 1).map(({ info }) => info),
+      main.flatMap(({ entry, info }) => Array.from({ length: Math.max(1, entry.quantity) }, () => info)),
+    );
+  }, [companion, entries, deckCards]);
+  const addCommander = () => router.push(`/decks/${id}/add?as=commander`);
+  const addCompanion = () => router.push(`/decks/${id}/add?as=companion${companionOracle ? `&previous=${companionOracle}` : ''}`);
   const warnings = useMemo(() => {
-    const found = commanderWarnings(deckCards);
-    return new Map(entries.map((entry, index) => [entry.id, found.get(deckCards[index]!)]));
-  }, [entries, deckCards]);
+    const primaryIndex = entries.findIndex((entry) => entry.commander === 1 && entry.section === 'main' && entry.card?.oracleId === primaryOracle);
+    const found = commanderWarnings(deckCards, primaryIndex >= 0 ? deckCards[primaryIndex] : undefined);
+    const map = new Map(entries.map((entry, index) => [entry.id, found.get(deckCards[index]!)]));
+    if (companion && companionNote?.problems.length) map.set(companion.id, companionNote.problems.join(' · '));
+    return map;
+  }, [entries, deckCards, companion, companionNote, primaryOracle]);
   const identity = useMemo(() => readColorIdentity(data?.deck?.color_identity ?? null), [data]);
   const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
   // With two commanders, the primary one (by Oracle ID, so it holds across printings and
   // revisions) shows in front. It's kept as a setting, so it syncs without a new column.
-  const primaryKey = `deck-primary-commander:${id}`;
-  const { data: primaryOracle, reload: reloadPrimary } = useQuery(() => readSetting<string | null>(db, primaryKey, null), primaryKey);
   const primaryId = commanders.find((entry) => entry.card?.oracleId === primaryOracle)?.id;
 
   const scrollRef = useRef<{ scrollTo(options: { y: number; animated: boolean }): void; getInnerViewRef(): unknown }>(null);
@@ -240,7 +259,7 @@ export default function DeckScreen() {
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');
   const categories = useMemo(() => data?.categories ?? [], [data]);
   const maybeboard = useMemo(() => maybeboardGroups(entries, categories), [entries, categories]);
-  const tokens = useMemo(() => tokenGroups(mainShown), [mainShown]);
+  const tokens = useMemo(() => tokenGroups(mainShown.filter((entry) => entry !== companion)), [mainShown, companion]);
   const tokenCount = tokens.reduce((total, group) => total + group.entries.reduce((sum, entry) => sum + entry.quantity, 0), 0);
   const maybeboardCount = maybeboard.reduce((total, group) => total + group.entries.reduce((sum, entry) => sum + entry.quantity, 0), 0);
   /** Maybeboard cards to move to a category, by entry id, while that dialog is open. */
@@ -563,7 +582,7 @@ export default function DeckScreen() {
       ? Math.floor(columnWidth)
       : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
-    <CommanderPane commanders={commanders} primaryId={primaryId} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
+    <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
   // Beside the commander, the stats are compact and the overview moves under the commander.
   const deckStats = deck && (
@@ -716,7 +735,7 @@ export default function DeckScreen() {
             style={styles.fill}
             contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
             contentContainerStyle={[styles.asideContent, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm }]}>
-            <CommanderPane commanders={commanders} primaryId={primaryId} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
+            <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
               identity={identity}
@@ -905,6 +924,11 @@ export default function DeckScreen() {
         <DeckSettingsDialog
           deck={deck}
           commanders={commanders}
+          companion={companion}
+          problems={warnings}
+          companionUnchecked={companionNote?.unchecked}
+          onAddCommander={addCommander}
+          onAddCompanion={addCompanion}
           customStatuses={customStatuses}
           onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
       )}
