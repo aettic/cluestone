@@ -59,6 +59,9 @@ export function CardRoleSettings() {
   );
 }
 
+/** Scryfall writes tag names in lowercase; roles read better starting with a capital, like Ramp and Draw. */
+const sentenceCase = (label: string) => label.charAt(0).toUpperCase() + label.slice(1);
+
 /** How many tags the picker shows at once; typing narrows them. */
 const tagLimit = 40;
 
@@ -104,11 +107,11 @@ function TagPicker({ onClose }: { onClose: () => void }) {
           key={tag.id}
           accessibilityRole="button"
           accessibilityLabel={`Add tag ${tag.label}`}
-          onPress={() => add({ slug: tag.slug, label: tag.label, tagId: tag.id })}
+          onPress={() => add({ slug: tag.slug, label: sentenceCase(tag.label), tagId: tag.id })}
           style={[styles.row, { backgroundColor: colors.surfaceRaised }]}>
           <View style={styles.tagText}>
             <Text numberOfLines={1} style={[styles.rowLabel, { color: colors.text }]}>
-              {tag.label}
+              {sentenceCase(tag.label)}
             </Text>
             {!!tag.description && (
               <Text numberOfLines={2} style={{ color: colors.textMuted, fontSize: 13 }}>
