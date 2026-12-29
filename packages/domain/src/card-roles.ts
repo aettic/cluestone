@@ -58,15 +58,27 @@ export function roleId(label: string): string {
   return builtIn ? builtIn.id : `custom:${key}`;
 }
 
+/** What the player changed about the default roles, by id, and the custom roles they made. */
+export interface RoleSettings {
+  /** A new label for a default role, or `deleted` to take it off the list. */
+  changes?: Readonly<Record<string, { label?: string; deleted?: boolean }>>;
+  /** Labels of custom roles the player keeps even when no card has them. */
+  custom?: readonly string[];
+}
+
 /** Every role id used by these cards, with a label to show: the defaults first, then custom roles. */
-export function roleDefinitions(cards: readonly Pick<DeckCard, 'addedRoles'>[]): Map<string, string> {
-  const labels = new Map<string, string>(cardRoles.map(({ id, label }) => [id, label]));
-  for (const card of cards) {
-    for (const label of card.addedRoles ?? []) {
-      const id = roleId(label);
-      if (!labels.has(id)) labels.set(id, label);
-    }
+export function roleDefinitions(cards: readonly Pick<DeckCard, 'addedRoles'>[], settings: RoleSettings = {}): Map<string, string> {
+  const labels = new Map<string, string>();
+  for (const { id, label } of cardRoles) {
+    const change = settings.changes?.[id];
+    if (!change?.deleted) labels.set(id, change?.label ?? label);
   }
+  const add = (label: string) => {
+    const id = roleId(label);
+    if (!labels.has(id) && !settings.changes?.[id]?.deleted) labels.set(id, label);
+  };
+  for (const label of settings.custom ?? []) add(label);
+  for (const card of cards) for (const label of card.addedRoles ?? []) add(label);
   return labels;
 }
 

@@ -69,3 +69,15 @@ describe('editCardRoles', () => {
     });
   });
 });
+
+describe('role settings', () => {
+  it('applies renamed, deleted and saved custom roles', () => {
+    const labels = roleDefinitions([{ addedRoles: ['Ramp'] }], {
+      changes: { ramp: { label: 'Mana' }, draw: { deleted: true } },
+      custom: ['Finisher'],
+    });
+    expect(labels.get('ramp')).toBe('Mana');
+    expect(labels.has('draw')).toBe(false);
+    expect(labels.get('custom:finisher')).toBe('Finisher');
+  });
+});

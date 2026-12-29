@@ -28,7 +28,7 @@ export interface MeasureChange {
 const colorNames: Record<Pip, string> = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
 
 /** The deck facts that can change from one revision to the next: card types, mana, Game Changers and roles. */
-export function measureRevision(cards: readonly DeckCard[], identity: readonly string[], roleIndex?: CardRoleIndex): Measures {
+export function measureRevision(cards: readonly DeckCard[], identity: readonly string[], roleIndex?: CardRoleIndex, defineRoles: (cards: readonly DeckCard[]) => Map<string, string> = (list) => roleDefinitions(list)): Measures {
   const types = new Map<string, number>();
   for (const { card, quantity, commander } of mainCards(cards)) {
     if (commander) continue;
@@ -43,7 +43,7 @@ export function measureRevision(cards: readonly DeckCard[], identity: readonly s
   const made = manaProduction(cards, identity);
   const production = new Map(pipCodes.map((code) => [colorNames[code], made[code]] as const));
   const roles = new Map<string, number>();
-  const labels = roleDefinitions(cards);
+  const labels = defineRoles(cards);
   for (const [id, count] of roleCounts(cards, roleIndex)) roles.set(labels.get(id) ?? id, count);
   return {
     'Card types': types,

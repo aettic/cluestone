@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
 import { CustomStatusSettings } from '@/components/deck/status-settings';
+import { CardRoleSettings } from '@/components/deck/role-settings';
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
 import { SyncCard } from '@/components/sync/sync-card';
 import { NameDialog } from '@/components/players/friends';
@@ -142,6 +143,10 @@ export default function SettingsScreen() {
       <Card>
         <Body>Card statuses</Body>
         <CustomStatusSettings />
+      </Card>
+      <Card>
+        <Body>Card roles</Body>
+        <CardRoleSettings />
       </Card>
       <Card>
         <View style={styles.row}>

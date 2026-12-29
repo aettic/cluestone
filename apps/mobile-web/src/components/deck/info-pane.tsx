@@ -1,3 +1,4 @@
+import { useCardRoles } from '@/components/card-roles';
 import {
   type CardRoleIndex,
   type DeckCard,
@@ -9,7 +10,6 @@ import {
   maxCurveBucket,
   pipCodes,
   roleCounts,
-  roleDefinitions,
   statusCounts,
 } from '@cluestone/domain';
 import type { ReactNode } from 'react';
@@ -132,7 +132,8 @@ export function DeckStats({
   const statuses = statusCounts(cards);
   const choices = useStatusChoices();
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onFilter(toggleFilter(filter, kind, value));
-  const roleRows = [...roleDefinitions(cards)]
+  const { define: defineRoles } = useCardRoles();
+  const roleRows = [...defineRoles(cards)]
     .map(([id, label]) => ({ id, label, count: roles.get(id) ?? 0 }))
     .filter((row) => row.count > 0 || filter.roles.includes(row.id))
     .sort((a, b) => a.label.localeCompare(b.label));

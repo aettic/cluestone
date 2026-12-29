@@ -11,7 +11,7 @@ import {
   updateDeck,
   writeSetting,
 } from '@cluestone/db';
-import { type PrintedCard, commanderWarnings, mainCount, roleDefinitions } from '@cluestone/domain';
+import { type PrintedCard, commanderWarnings, mainCount } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
@@ -71,6 +71,7 @@ import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
 import { DeckRevisions } from '@/components/deck/deck-revisions';
 import { DeckGames } from '@/components/games/deck-games';
+import { useCardRoles } from '@/components/card-roles';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { useStatusChoices } from '@/components/deck/filter-choices';
 import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
@@ -135,7 +136,13 @@ export default function DeckScreen() {
   const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
   const count = mainCount(deckCards);
   const roleIndex = useCardRoleIndex();
-  const roleLabels = useMemo(() => roleDefinitions(deckCards), [deckCards]);
+  const { define: defineRoles, revision: roleRevision } = useCardRoles();
+  const roleLabels = useMemo(() => defineRoles(deckCards), [defineRoles, deckCards]);
+  const firstRoleRevision = useRef(roleRevision);
+  useEffect(() => {
+    if (roleRevision !== firstRoleRevision.current) reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roleRevision]);
   // Every card in the list, deck and maybeboard, for linking the names in a card's note.
   const noteCards = useMemo(
     () => entries.flatMap((entry) => (entry.card ? [{ key: entry.id, name: entry.card.name, image: entry.card.images[0]?.normal }] : [])),
