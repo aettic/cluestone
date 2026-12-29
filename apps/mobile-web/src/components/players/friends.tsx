@@ -24,6 +24,7 @@ import { Check, Image as ImageIcon, Layers, Link2, Send, Trash, UserPlus } from 
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { type FriendsView, defaultFriendsView, noBracket, sortFriendDecks } from '@/components/deck/gallery-controls';
 import { ArtworkPicker } from '@/components/deck/artwork-picker';
 import { ArtistCredit } from '@/components/card-text';
 import { NewTile } from '@/components/new-tile';
@@ -60,7 +61,7 @@ const message = (reason: unknown) => describeError(reason);
  * shortcut for picking it in the tracker and the game history: a name, the
  * commander (whose art shows on the tile) and a bracket, never a full list.
  */
-export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
+export function Friends({ onPage, view = defaultFriendsView }: { onPage?: (open: boolean) => void; view?: FriendsView }) {
   const db = useDatabase();
   const [gridWidth, setGridWidth] = useState(0);
   const columns = Math.max(1, Math.floor((gridWidth + tileGap) / (minTileWidth + tileGap)));
@@ -83,6 +84,17 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
     if (!session || !connected) return;
     void Promise.all(connected.split(',').map((id) => refreshFriendDecks(getSupabase(), id))).catch(() => {});
   }, [session, connected]);
+  // Players in the chosen order, each with their decks sorted and filtered by bracket. While a bracket filter is on,
+  // players with no deck that matches are left out.
+  const filteringBrackets = view.brackets.length > 0;
+  const shownFriends = (data?.friends ?? [])
+    .map((friend) => {
+      const own = (data?.decks ?? []).filter((deck) => deck.guest_profile_id === friend.id);
+      const decks = filteringBrackets ? own.filter((deck) => view.brackets.includes(deck.bracket_level ?? noBracket)) : own;
+      return { friend, total: own.length, decks: sortFriendDecks(decks, view.decks) };
+    })
+    .filter((entry) => !filteringBrackets || entry.decks.length > 0)
+    .sort((a, b) => (view.players === 'decks' ? b.total - a.total : 0) || a.friend.display_name.localeCompare(b.friend.display_name));
   const deckPage = isNativeChrome && editing?.kind === 'deck';
   useEffect(() => {
     onPage?.(deckPage);
@@ -100,7 +112,7 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
           <Body muted>Add the people you play with, and their decks, to pick them when you start a game and see how you do against them.</Body>
         </Card>
       )}
-      {data?.friends.map((friend) => (
+      {shownFriends.map(({ friend, decks }) => (
         <View key={friend.id} style={styles.friend}>
           <View style={styles.friendHeader}>
             <Pressable
@@ -137,18 +149,16 @@ export function Friends({ onPage }: { onPage?: (open: boolean) => void }) {
             </Pressable>
           </View>
           <View style={styles.grid} onLayout={(event) => setGridWidth(event.nativeEvent.layout.width)}>
-            {data.decks
-              .filter((deck) => deck.guest_profile_id === friend.id)
-              .map((deck) => {
-                const commander = deck.commander ? data.cards.get(deck.commander) : undefined;
-                const artwork = deck.artwork ? data.cards.get(deck.artwork) : undefined;
+            {decks.map((deck) => {
+                const commander = deck.commander ? data?.cards.get(deck.commander) : undefined;
+                const artwork = deck.artwork ? data?.cards.get(deck.artwork) : undefined;
                 const art = (artwork ?? commander)?.artCrop;
                 return (
                   <Pressable
                     key={deck.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${friend.display_name}’s ${deck.name}`}
-                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander, partner: deck.partner_commander ? data.cards.get(deck.partner_commander) : undefined, artwork })}
+                    onPress={() => setEditing({ kind: 'deck', friend, deck, commander, partner: deck.partner_commander ? data?.cards.get(deck.partner_commander) : undefined, artwork })}
                     style={({ pressed }) => [
                       styles.tile,
                       { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.border },
