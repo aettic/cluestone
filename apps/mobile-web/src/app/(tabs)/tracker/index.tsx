@@ -18,7 +18,7 @@ import {
 } from '@cluestone/domain';
 import { type GameSeatDetail, getCards, listGameSeats, setGameSeat, setSeatJournal } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
-import Animated, { LayoutAnimationConfig, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, LayoutAnimationConfig } from 'react-native-reanimated';
 import { ArtImage } from '@/components/art-image';
 import { Maximize, NotebookPen, Plus } from 'lucide-react-native';
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router';
@@ -502,8 +502,8 @@ function Tracker({
                     <>
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
                       {swipes ? (
-                        // Back from the commander damage view, the life total grows in as the damage shrinks away (not when the board first appears).
-                        <Animated.View entering={ZoomIn.duration(220)} pointerEvents="none" style={styles.lifeLayer}>
+                        // Back from the commander damage view, the life total fades in as the damage fades out (not when the board first appears).
+                        <Animated.View entering={FadeIn.duration(220)} pointerEvents="none" style={styles.lifeLayer}>
                           <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
                         </Animated.View>
                       ) : (
