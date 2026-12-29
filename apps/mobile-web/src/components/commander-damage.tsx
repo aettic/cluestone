@@ -3,7 +3,7 @@ import { ArtImage } from '@/components/art-image';
 import { Check, X } from 'lucide-react-native';
 import { useId, useState } from 'react';
 import { type LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeOut, ZoomIn, ZoomOut } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useLifeFont } from '@/components/life-font';
@@ -362,13 +362,12 @@ export function CommanderDamageDealt({
   return (
     <Animated.View
       entering={FadeIn.duration(260)}
-      // Closing: the damage shrinks and fades while the seat's life total grows back in.
-      exiting={ZoomOut.duration(180)}
       onLayout={onLayout}
       style={[StyleSheet.absoluteFill, styles.editor]}>
       {/* A dark wash over whatever the seat already shows (its art, say). */}
-      <View style={[StyleSheet.absoluteFill, styles.dim]} />
-      <View style={[StyleSheet.absoluteFill, { flexDirection: sideBySide ? 'row' : 'column', gap: partner ? 3 : 0 }]}>
+      {/* Closing: the wash only fades, while the numbers shrink and fade, as the seat's life total grows back in. */}
+      <Animated.View exiting={FadeOut.duration(180)} style={[StyleSheet.absoluteFill, styles.dim]} />
+      <Animated.View exiting={ZoomOut.duration(180)} style={[StyleSheet.absoluteFill, { flexDirection: sideBySide ? 'row' : 'column', gap: partner ? 3 : 0 }]}>
         {slots.map((slot) => {
           const value = game.commanderDamage[receiver]?.[source]?.[slot] ?? 0;
           const name = partner ? `Seat ${source + 1} commander ${slot + 1}` : `Seat ${source + 1}`;
@@ -400,7 +399,7 @@ export function CommanderDamageDealt({
             </View>
           );
         })}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
