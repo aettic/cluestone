@@ -32,7 +32,7 @@ import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/de
 import { SmoothItem, SmoothItems, SmoothScale, SmoothSize } from '@/components/smooth';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
-import { type GalleryOptions, GalleryOptionsDialog, galleryChanged, galleryMenu, noBracket, readGallerySort, sortDecks } from '@/components/deck/gallery-controls';
+import { OptionsDialog, defaultFriendsView, friendsOptions, myDecksOptions, noBracket, optionsMenu, readFriendsView, readGalleryOrder, defaultGalleryOrder, sortDecks } from '@/components/deck/gallery-controls';
 import { useSavedChoice } from '@/components/use-saved-choice';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
@@ -101,7 +101,7 @@ export default function DecksScreen() {
   const [selectedColors, setSelectedColors] = useState<string[]>([]);
   const [selectedResults, setSelectedResults] = useState<Result[]>([]);
   const [selectedBrackets, setSelectedBrackets] = useState<number[]>([]);
-  const [gallerySort, setGallerySort] = useSavedChoice('deckGallerySort', 'modified', readGallerySort);
+  const [galleryOrder, setGalleryOrder] = useSavedChoice('deckGallerySort', defaultGalleryOrder, readGalleryOrder);
   const [view, setView] = useState<'mine' | 'friends'>('mine');
   // A friend's deck open as a page (iPhone Duo) takes the heading's place.
   const [friendDeckOpen, setFriendDeckOpen] = useState(false);
@@ -118,39 +118,40 @@ export default function DecksScreen() {
   ];
   // Sort and filter are one toolbar button: the system's menu on iPhone and iPad, a dialog elsewhere.
   const [showOptions, setShowOptions] = useState(false);
-  const options: GalleryOptions = {
-    colors: selectedColors,
-    onColor: (color) => setSelectedColors((current) => toggled(current, color)),
-    brackets: selectedBrackets,
-    onBracket: (bracket) => setSelectedBrackets((current) => toggled(current, bracket)),
-    onClear: () => {
-      setSelectedColors([]);
-      setSelectedBrackets([]);
-    },
-    sort: gallerySort,
-    onSort: setGallerySort,
-  };
-  const optionsAction: ToolbarAction[] =
+  const [friendsView, setFriendsView] = useSavedChoice('friendsView', defaultFriendsView, readFriendsView);
+  const options =
     view === 'mine'
-      ? [
-          {
-            key: 'sort-filter',
-            label: 'Sort and filter',
-            Icon: ListFilter,
-            sfSymbol: 'line.3.horizontal.decrease',
-            selected: galleryChanged(options),
-            menu: isNativeChrome ? galleryMenu(options) : undefined,
-            onPress: () => setShowOptions(true),
+      ? myDecksOptions({
+          colors: selectedColors,
+          onColor: (color) => setSelectedColors((current) => toggled(current, color)),
+          brackets: selectedBrackets,
+          onBracket: (bracket) => setSelectedBrackets((current) => toggled(current, bracket)),
+          onClear: () => {
+            setSelectedColors([]);
+            setSelectedBrackets([]);
           },
-        ]
-      : [];
+          order: galleryOrder,
+          onOrder: setGalleryOrder,
+        })
+      : friendsOptions(friendsView, setFriendsView);
+  const optionsAction: ToolbarAction[] = [
+    {
+      key: 'sort-filter',
+      label: 'Sort and filter',
+      Icon: ListFilter,
+      sfSymbol: 'line.3.horizontal.decrease',
+      selected: options.changed,
+      menu: isNativeChrome ? optionsMenu(options) : undefined,
+      onPress: () => setShowOptions(true),
+    },
+  ];
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
     isNativeChrome ? [newDeckAction, ...views, ...optionsAction] : [...views, ...optionsAction, newDeckAction],
-    `${view} ${gallerySort} ${selectedColors.join('')} ${selectedBrackets.join('')}`,
+    `${view} ${galleryOrder.sort}${galleryOrder.descending} ${selectedColors.join('')} ${selectedBrackets.join('')} ${JSON.stringify(friendsView)}`,
   );
 
-  const matching = sortDecks(decks ?? [], gallerySort).filter(
+  const matching = sortDecks(decks ?? [], galleryOrder).filter(
     (deck) =>
       (selectedBrackets.length === 0 || selectedBrackets.includes(deck.bracket_level ?? noBracket)) &&
       selectedTags.every((tag) => readTagList(deck.tags).includes(tag)) &&
@@ -213,7 +214,7 @@ export default function DecksScreen() {
           ]}
         />
       )}
-      {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} />}
+      {view === 'friends' && !creatingPage && <Friends onPage={setFriendDeckOpen} view={friendsView} />}
       {view === 'mine' && !creatingPage && (
         <View style={styles.gallery} onLayout={(event) => setColumns(Math.max(1, Math.floor((event.nativeEvent.layout.width + tileGap) / (minTileWidth + tileGap))))}>
           <PendingGamesBanner />
@@ -263,7 +264,7 @@ export default function DecksScreen() {
         </View>
       )}
       {menuElement}
-      {showOptions && <GalleryOptionsDialog options={options} onClose={() => setShowOptions(false)} />}
+      {showOptions && <OptionsDialog options={options} onClose={() => setShowOptions(false)} />}
       {deleting && (
         <ConfirmDialog
           title={`Delete ${deleting.name}?`}
