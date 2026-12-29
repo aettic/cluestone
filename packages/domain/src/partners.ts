@@ -136,9 +136,7 @@ export function companionCheck(companion: CardInfo, commanders: readonly CardInf
     if (failing.length) problems.push(`Deck doesn’t meet ${companion.name}’s condition (${text}): ${[...new Set(failing)].slice(0, 3).join(', ')}${new Set(failing).size > 3 ? ' and more' : ''}`);
     if (deck.some((card) => allows(card, deck) === undefined)) unchecked = 'Some cards’ data isn’t loaded yet, so the deck condition couldn’t be fully checked';
   } else if (key === 'lutri') {
-    const names = deck.filter(isNonland).map((card) => card.name);
-    const repeated = names.filter((name, index) => names.indexOf(name) !== index);
-    if (repeated.length) problems.push(`Deck doesn’t meet ${companion.name}’s condition (each nonland card must have a different name): ${[...new Set(repeated)].slice(0, 3).join(', ')}`);
+    problems.push('Banned as a companion in Commander (it can still be in the deck or be a commander)');
   } else if (key === 'umori') {
     const nonland = deck.filter(isNonland);
     const shared = nonland.length ? typesOf(nonland[0]!).filter((type) => nonland.every((card) => typesOf(card).includes(type))) : [];

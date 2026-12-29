@@ -48,6 +48,11 @@ describe('companionCheck', () => {
     expect(companionCheck(lurrus, [{ name: 'Cmd', colorIdentity: ['W'] }], [cheap]).problems).toEqual(['Color identity isn’t within the commander’s']);
   });
 
+  it('always flags Lutri, which is banned as a companion', () => {
+    const lutri = { name: 'Lutri, the Spellchaser', oracleText: 'Companion — Each nonland card in your starting deck has a different name.', colorIdentity: ['U', 'R'] };
+    expect(companionCheck(lutri, [], []).problems[0]).toMatch(/Banned as a companion/);
+  });
+
   it('rejects cards without the Companion ability and says when it cannot check', () => {
     expect(companionCheck(cheap, [], []).problems).toEqual(['Doesn’t have the Companion ability']);
     const unknown = { name: 'New Companion, Whoever', oracleText: 'Companion — Something new.' };
