@@ -1,9 +1,10 @@
-import { ArrowDownUp, Check } from 'lucide-react-native';
+import { ArrowDown, ArrowDownUp, ArrowUp, Check } from 'lucide-react-native';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { PillButton } from '@/components/deck/list-controls';
+import { SegmentedSwitch } from '@/components/segmented-switch';
 import { NativeSortMenu } from '@/components/native-sort-menu';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -14,6 +15,9 @@ export interface SortGroup {
   options: readonly { value: string; label: string }[];
   value: string;
   onChange: (value: string) => void;
+  /** Whether the sort runs backwards (Z to A, newest first), and how to change that. */
+  descending: boolean;
+  onDirection: (descending: boolean) => void;
 }
 
 /**
@@ -76,9 +80,19 @@ export function SortChoices({ group }: { group: SortGroup }) {
           );
         })}
       </View>
+      <SegmentedSwitch
+        options={directions}
+        value={group.descending ? 'descending' : 'ascending'}
+        onChange={(direction) => group.onDirection(direction === 'descending')}
+      />
     </>
   );
 }
+
+const directions = [
+  { key: 'ascending', label: 'Ascending', Icon: ArrowUp },
+  { key: 'descending', label: 'Descending', Icon: ArrowDown },
+] as const;
 
 const styles = StyleSheet.create({
   list: { gap: spacing.sm },

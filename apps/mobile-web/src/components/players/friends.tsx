@@ -91,10 +91,13 @@ export function Friends({ onPage, view = defaultFriendsView }: { onPage?: (open:
     .map((friend) => {
       const own = (data?.decks ?? []).filter((deck) => deck.guest_profile_id === friend.id);
       const decks = filteringBrackets ? own.filter((deck) => view.brackets.includes(deck.bracket_level ?? noBracket)) : own;
-      return { friend, total: own.length, decks: sortFriendDecks(decks, view.decks) };
+      return { friend, total: own.length, decks: sortFriendDecks(decks, view.decks, view.decksDescending) };
     })
     .filter((entry) => !filteringBrackets || entry.decks.length > 0)
-    .sort((a, b) => (view.players === 'decks' ? b.total - a.total : 0) || a.friend.display_name.localeCompare(b.friend.display_name));
+    .sort((a, b) => {
+      const direction = view.playersDescending ? -1 : 1;
+      return direction * (view.players === 'decks' ? a.total - b.total : a.friend.display_name.localeCompare(b.friend.display_name)) || a.friend.display_name.localeCompare(b.friend.display_name);
+    });
   const deckPage = isNativeChrome && editing?.kind === 'deck';
   useEffect(() => {
     onPage?.(deckPage);

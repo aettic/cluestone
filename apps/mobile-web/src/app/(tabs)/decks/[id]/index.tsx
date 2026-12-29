@@ -77,7 +77,7 @@ import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resiz
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
-import { type DeckSort, type SortKey, defaultSort, readSort, sortKeys, sortLabels, withPrimary } from '@/components/deck/deck-sort';
+import { type DeckSort, type SortKey, defaultSort, isDefaultSort, readSort, sortKeys, sortLabels, withPrimary, withSecondary } from '@/components/deck/deck-sort';
 import { type SortGroup, SortButton, SortDialog } from '@/components/sort-menu';
 import { useSavedChoice } from '@/components/use-saved-choice';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
@@ -214,15 +214,20 @@ export default function DeckScreen() {
   const [sort, setSort] = useSavedChoice<DeckSort>('deckSort', defaultSort, readSort);
   const sortChoices = (keys: readonly SortKey[]) => keys.map((key) => ({ value: key, label: sortLabels[key] }));
   const sortGroups: SortGroup[] = [
-    { title: 'Group by', options: sortChoices(sortKeys), value: sort.primary, onChange: (value) => setSort(withPrimary(sort, value as SortKey)) },
+    { title: 'Group by', options: sortChoices(sortKeys), value: sort.primary, onChange: (value) => setSort(withPrimary(sort, value as SortKey)),
+      descending: sort.primaryDescending,
+      onDirection: (primaryDescending) => setSort({ ...sort, primaryDescending }),
+    },
     {
       title: 'Then by',
       options: sortChoices(sortKeys.filter((key) => key !== sort.primary)),
       value: sort.secondary,
-      onChange: (value) => setSort({ ...sort, secondary: value as SortKey }),
+      onChange: (value) => setSort(withSecondary(sort, value as SortKey)),
+      descending: sort.secondaryDescending,
+      onDirection: (secondaryDescending) => setSort({ ...sort, secondaryDescending }),
     },
   ];
-  const sorted = sort.primary !== defaultSort.primary || sort.secondary !== defaultSort.secondary;
+  const sorted = !isDefaultSort(sort);
   const shown = filtering ? entries.filter((entry, index) => matchesFilter(deckCards[index]!, filter, roleIndex, identity)) : entries;
   // The filters narrow the deck; the maybeboard always shows in full, by category, as in the plugin.
   const mainShown = shown.filter((entry) => entry.section !== 'maybeboard');

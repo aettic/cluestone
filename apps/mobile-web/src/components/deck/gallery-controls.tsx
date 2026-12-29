@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { PipButton } from '@/components/deck/filter-choices';
-import { SortChoices } from '@/components/sort-menu';
+import { type SortGroup, SortChoices } from '@/components/sort-menu';
 import type { ToolbarMenuItem } from '@/components/toolbar-actions';
 import { spacing } from '@/theme/colors';
 
@@ -12,19 +12,33 @@ export const gallerySorts = ['modified', 'name', 'games'] as const;
 export type GallerySort = (typeof gallerySorts)[number];
 export const gallerySortLabels: Record<GallerySort, string> = { modified: 'Date modified', name: 'Name', games: 'Total games played' };
 
-export function readGallerySort(saved: unknown): GallerySort {
-  return gallerySorts.includes(saved as GallerySort) ? (saved as GallerySort) : 'modified';
+/** A sort and which way it runs. */
+export interface GalleryOrder {
+  sort: GallerySort;
+  descending: boolean;
 }
 
-/** The decks in a gallery sort. A tie falls to the name, so the order doesn't jump about. */
-export function sortDecks<T extends { name: string; updated_at: string; games: number }>(decks: readonly T[], sort: GallerySort): T[] {
+/** The direction each sort starts in: newest and most-played first, names A to Z. */
+export const galleryStartsDescending: Record<GallerySort, boolean> = { modified: true, name: false, games: true };
+export const defaultGalleryOrder: GalleryOrder = { sort: 'modified', descending: true };
+
+export function readGalleryOrder(saved: unknown): GalleryOrder {
+  // Earlier versions saved just the sort's name.
+  const record = typeof saved === 'string' ? { sort: saved } : typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {};
+  const sort = gallerySorts.includes(record.sort as GallerySort) ? (record.sort as GallerySort) : defaultGalleryOrder.sort;
+  return { sort, descending: typeof record.descending === 'boolean' ? record.descending : galleryStartsDescending[sort] };
+}
+
+/** The decks in a gallery order. A tie falls to the name A to Z, so the order doesn't jump about. */
+export function sortDecks<T extends { name: string; updated_at: string; games: number }>(decks: readonly T[], order: GalleryOrder): T[] {
   const byName = (a: T, b: T) => a.name.localeCompare(b.name);
+  const direction = order.descending ? -1 : 1;
   const compare: Record<GallerySort, (a: T, b: T) => number> = {
-    modified: (a, b) => b.updated_at.localeCompare(a.updated_at) || byName(a, b),
-    name: byName,
-    games: (a, b) => b.games - a.games || byName(a, b),
+    modified: (a, b) => direction * a.updated_at.localeCompare(b.updated_at) || byName(a, b),
+    name: (a, b) => direction * byName(a, b),
+    games: (a, b) => direction * (a.games - b.games) || byName(a, b),
   };
-  return [...decks].sort(compare[sort]);
+  return [...decks].sort(compare[order.sort]);
 }
 
 /** Bracket 0 stands for an Unclassified deck (no bracket set). */
@@ -32,12 +46,7 @@ export const noBracket = 0;
 const colorPips: readonly Pip[] = ['W', 'U', 'B', 'R', 'G'];
 
 /** One thing to sort by: its choices, the chosen one, and how to change it. */
-export interface SortSection {
-  title: string;
-  options: readonly { value: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-}
+export type SortSection = SortGroup;
 
 /** One kind of filter: choices that each switch on or off, any number at once. `pip` draws a mana symbol button in the dialog. */
 export interface FilterSection {
@@ -67,16 +76,19 @@ export function myDecksOptions(state: {
   brackets: readonly number[];
   onBracket: (bracket: number) => void;
   onClear: () => void;
-  sort: GallerySort;
-  onSort: (sort: GallerySort) => void;
+  order: GalleryOrder;
+  onOrder: (order: GalleryOrder) => void;
 }): SortFilterOptions {
   return {
     sorts: [
       {
         title: 'Sort by',
         options: gallerySorts.map((value) => ({ value, label: gallerySortLabels[value] })),
-        value: state.sort,
-        onChange: (value) => state.onSort(value as GallerySort),
+        value: state.order.sort,
+        // A different sort starts in its own direction; the choice below flips it.
+        onChange: (value) => state.onOrder({ sort: value as GallerySort, descending: galleryStartsDescending[value as GallerySort] }),
+        descending: state.order.descending,
+        onDirection: (descending) => state.onOrder({ ...state.order, descending }),
       },
     ],
     filters: [
@@ -93,7 +105,7 @@ export function myDecksOptions(state: {
       },
     ],
     onClear: state.onClear,
-    changed: state.colors.length + state.brackets.length > 0 || state.sort !== 'modified',
+    changed: state.colors.length + state.brackets.length > 0 || state.order.sort !== defaultGalleryOrder.sort || state.order.descending !== defaultGalleryOrder.descending,
   };
 }
 
@@ -107,15 +119,23 @@ export const friendDeckSortLabels: Record<FriendDeckSort, string> = { name: 'Dec
 export interface FriendsView {
   players: PlayerSort;
   decks: FriendDeckSort;
+  playersDescending: boolean;
+  decksDescending: boolean;
   brackets: number[];
 }
-export const defaultFriendsView: FriendsView = { players: 'name', decks: 'name', brackets: [] };
+/** Players by name A to Z but by deck count most first; decks A to Z or lowest bracket first. */
+const playersStartDescending: Record<PlayerSort, boolean> = { name: false, decks: true };
+export const defaultFriendsView: FriendsView = { players: 'name', decks: 'name', playersDescending: false, decksDescending: false, brackets: [] };
 
 export function readFriendsView(saved: unknown): FriendsView {
   const record = typeof saved === 'object' && saved !== null ? (saved as Record<string, unknown>) : {};
+  const players = friendSorts.players.includes(record.players as PlayerSort) ? (record.players as PlayerSort) : 'name';
+  const decks = friendSorts.decks.includes(record.decks as FriendDeckSort) ? (record.decks as FriendDeckSort) : 'name';
   return {
-    players: friendSorts.players.includes(record.players as PlayerSort) ? (record.players as PlayerSort) : 'name',
-    decks: friendSorts.decks.includes(record.decks as FriendDeckSort) ? (record.decks as FriendDeckSort) : 'name',
+    players,
+    decks,
+    playersDescending: typeof record.playersDescending === 'boolean' ? record.playersDescending : playersStartDescending[players],
+    decksDescending: typeof record.decksDescending === 'boolean' ? record.decksDescending : false,
     brackets: Array.isArray(record.brackets) ? record.brackets.filter((level): level is number => typeof level === 'number') : [],
   };
 }
@@ -128,13 +148,17 @@ export function friendsOptions(view: FriendsView, onChange: (view: FriendsView) 
         title: 'Sort players by',
         options: friendSorts.players.map((value) => ({ value, label: playerSortLabels[value] })),
         value: view.players,
-        onChange: (value) => onChange({ ...view, players: value as PlayerSort }),
+        onChange: (value) => onChange({ ...view, players: value as PlayerSort, playersDescending: playersStartDescending[value as PlayerSort] }),
+        descending: view.playersDescending,
+        onDirection: (playersDescending) => onChange({ ...view, playersDescending }),
       },
       {
         title: 'Sort decks by',
         options: friendSorts.decks.map((value) => ({ value, label: friendDeckSortLabels[value] })),
         value: view.decks,
-        onChange: (value) => onChange({ ...view, decks: value as FriendDeckSort }),
+        onChange: (value) => onChange({ ...view, decks: value as FriendDeckSort, decksDescending: false }),
+        descending: view.decksDescending,
+        onDirection: (decksDescending) => onChange({ ...view, decksDescending }),
       },
     ],
     filters: [
@@ -148,14 +172,25 @@ export function friendsOptions(view: FriendsView, onChange: (view: FriendsView) 
       },
     ],
     onClear: () => onChange({ ...view, brackets: [] }),
-    changed: view.brackets.length > 0 || view.players !== 'name' || view.decks !== 'name',
+    changed:
+      view.brackets.length > 0 ||
+      view.players !== 'name' ||
+      view.decks !== 'name' ||
+      view.playersDescending !== defaultFriendsView.playersDescending ||
+      view.decksDescending !== defaultFriendsView.decksDescending,
   };
 }
 
 /** A friend's decks in the chosen order: by name, or by bracket with unclassified last. */
-export function sortFriendDecks<T extends { name: string; bracket_level: number | null }>(decks: readonly T[], sort: FriendDeckSort): T[] {
+export function sortFriendDecks<T extends { name: string; bracket_level: number | null }>(decks: readonly T[], sort: FriendDeckSort, descending = false): T[] {
+  const direction = descending ? -1 : 1;
   const byName = (a: T, b: T) => a.name.localeCompare(b.name);
-  return [...decks].sort(sort === 'name' ? byName : (a, b) => (a.bracket_level ?? Infinity) - (b.bracket_level ?? Infinity) || byName(a, b));
+  const byBracket = (a: T, b: T) => {
+    // Unclassified decks stay last either way.
+    if ((a.bracket_level === null) !== (b.bracket_level === null)) return a.bracket_level === null ? 1 : -1;
+    return direction * ((a.bracket_level ?? 0) - (b.bracket_level ?? 0));
+  };
+  return [...decks].sort(sort === 'name' ? (a, b) => direction * byName(a, b) : (a, b) => byBracket(a, b) || byName(a, b));
 }
 
 /**
