@@ -30,6 +30,7 @@ import {
 } from '@/components/deck/filter-choices';
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
+import { DialogButton } from '@/components/dialog';
 import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
 import { CommanderStack } from '@/components/deck/commander-stack';
 import { CardWithButtons } from '@/components/deck/card-flip';
@@ -60,8 +61,13 @@ export function CommanderPane({
   compact,
   primaryId,
   companion,
+  onAddCommander,
+  onAddCompanion,
   onOpen,
 }: {
+  /** Buttons under the commanders to add a commander (while there are fewer than two) or a companion (while there is none). */
+  onAddCommander?: () => void;
+  onAddCompanion?: () => void;
   commanders: readonly ListEntry[];
   /** The deck's companion, kept outside the 100 cards. */
   companion?: ListEntry;
@@ -107,6 +113,14 @@ export function CommanderPane({
               </Pressable>
             )}
           </CardWithButtons>
+        </View>
+      )}
+      {((onAddCommander && commanders.length < 2) || (onAddCompanion && !companion)) && (
+        <View style={styles.addButtons}>
+          {onAddCommander && commanders.length < 2 && (
+            <DialogButton fit label={commanders.length === 0 ? 'Add a commander' : 'Add a second commander'} onPress={onAddCommander} />
+          )}
+          {onAddCompanion && !companion && <DialogButton fit label="Add a companion" onPress={onAddCompanion} />}
         </View>
       )}
     </FoldSection>
@@ -372,6 +386,7 @@ const styles = StyleSheet.create({
   unchosen: { opacity: 0.4, filter: 'grayscale(1)' } as object,
   pane: { gap: spacing.xl },
   commanders: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  addButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md },
   companion: { gap: spacing.sm, marginTop: spacing.md },
   overview: { fontSize: 15, lineHeight: 22 },
   note: { fontSize: 14 },

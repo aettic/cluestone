@@ -165,6 +165,8 @@ export default function DeckScreen() {
       main.flatMap(({ entry, info }) => Array.from({ length: Math.max(1, entry.quantity) }, () => info)),
     );
   }, [companion, entries, deckCards]);
+  const addCommander = () => router.push(`/decks/${id}/add?as=commander`);
+  const addCompanion = () => router.push(`/decks/${id}/add?as=companion${companionOracle ? `&previous=${companionOracle}` : ''}`);
   const warnings = useMemo(() => {
     const primaryIndex = entries.findIndex((entry) => entry.commander === 1 && entry.section === 'main' && entry.card?.oracleId === primaryOracle);
     const found = commanderWarnings(deckCards, primaryIndex >= 0 ? deckCards[primaryIndex] : undefined);
@@ -580,7 +582,7 @@ export default function DeckScreen() {
       ? Math.floor(columnWidth)
       : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
-    <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
+    <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
   // Beside the commander, the stats are compact and the overview moves under the commander.
   const deckStats = deck && (
@@ -733,7 +735,7 @@ export default function DeckScreen() {
             style={styles.fill}
             contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
             contentContainerStyle={[styles.asideContent, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm }]}>
-            <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
+            <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
               identity={identity}
@@ -925,8 +927,8 @@ export default function DeckScreen() {
           companion={companion}
           problems={warnings}
           companionUnchecked={companionNote?.unchecked}
-          onAddCommander={() => router.push(`/decks/${id}/add?as=commander`)}
-          onAddCompanion={() => router.push(`/decks/${id}/add?as=companion${companionOracle ? `&previous=${companionOracle}` : ''}`)}
+          onAddCommander={addCommander}
+          onAddCompanion={addCompanion}
           customStatuses={customStatuses}
           onChange={change} onDelete={() => setEditing('delete')} onClose={close} />
       )}
