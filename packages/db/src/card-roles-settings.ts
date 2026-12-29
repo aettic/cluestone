@@ -17,13 +17,48 @@ export interface CustomCardRole {
 const defaultKey = (id: string) => `builtin-role:${id}`;
 
 /** What the player changed about each default role, by id. */
-export async function listBuiltInRoleChanges(db: SqlDatabase): Promise<Record<string, { label?: string; deleted?: boolean }>> {
+export async function listBuiltInRoleChanges(
+  db: SqlDatabase,
+  tags: readonly { id: string }[] = [],
+): Promise<Record<string, { label?: string; deleted?: boolean }>> {
   const out: Record<string, { label?: string; deleted?: boolean }> = {};
-  for (const role of cardRoles) {
-    const change = await readSetting<{ label?: string; deleted?: boolean } | null>(db, defaultKey(role.id), null);
-    if (change) out[role.id] = change;
+  for (const id of [...cardRoles.map((role) => role.id), ...tags.map((tag) => tag.id)]) {
+    const change = await readSetting<{ label?: string; deleted?: boolean } | null>(db, defaultKey(id), null);
+    if (change) out[id] = change;
   }
   return out;
+}
+
+/** A Scryfall oracle tag the player turned into a role. */
+export interface ScryfallTagRole {
+  /** The role id cards use: `otag:` and the tag's id. */
+  id: string;
+  /** What to search Scryfall for: `otag:<slug>`. */
+  slug: string;
+  label: string;
+}
+
+const tagsKey = 'otag-roles';
+
+export const listScryfallTagRoles = (db: SqlDatabase): Promise<ScryfallTagRole[]> => readSetting<ScryfallTagRole[]>(db, tagsKey, []);
+
+/** Adds a Scryfall oracle tag as a role. `tagId` is Scryfall's stable id for it when known. */
+export async function addScryfallTagRole(db: SqlDatabase, profileId: string, tag: { slug: string; label: string; tagId?: string }): Promise<void> {
+  const slug = tag.slug.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) throw new Error('That is not a Scryfall tag name.');
+  const label = clean(tag.label || slug.replace(/-/g, ' ').replace(/^./, (letter) => letter.toUpperCase()));
+  const id = `otag:${tag.tagId ?? slug}`;
+  const existing = await listScryfallTagRoles(db);
+  if (existing.some((other) => other.id === id || other.slug === slug)) throw new Error(`${label} is already a role.`);
+  if (cardRoles.some((role) => role.id === slug)) throw new Error(`${label} is already a role.`);
+  if ((await takenLabels(db, profileId, '')).some((other) => roleId(other) === roleId(label))) throw new Error(`There is already a role called ${label}.`);
+  await writeSetting(db, tagsKey, [...existing, { id, slug, label }]);
+}
+
+/** Takes a Scryfall tag off the list of roles, and its saved card list with it. */
+export async function removeScryfallTagRole(db: SqlDatabase, id: string): Promise<void> {
+  await writeSetting(db, tagsKey, (await listScryfallTagRoles(db)).filter((tag) => tag.id !== id));
+  await db.runAsync('DELETE FROM card_role_list WHERE id = ?', [id]);
 }
 
 export async function listCustomRoles(db: SqlDatabase, profileId: string): Promise<CustomCardRole[]> {
@@ -47,7 +82,8 @@ async function usedCustomLabels(db: SqlDatabase): Promise<string[]> {
 
 /** The settings roleDefinitions needs: default changes and every custom role (saved or used by a card). */
 export async function loadRoleSettings(db: SqlDatabase, profileId: string): Promise<Required<RoleSettings>> {
-  const [changes, custom, used] = await Promise.all([listBuiltInRoleChanges(db), listCustomRoles(db, profileId), usedCustomLabels(db)]);
+  const tags = await listScryfallTagRoles(db);
+  const [changes, custom, used] = await Promise.all([listBuiltInRoleChanges(db, tags), listCustomRoles(db, profileId), usedCustomLabels(db)]);
   const seen = new Set<string>();
   const labels: string[] = [];
   for (const label of [...custom.map((role) => role.label), ...used]) {
@@ -55,14 +91,14 @@ export async function loadRoleSettings(db: SqlDatabase, profileId: string): Prom
     seen.add(roleId(label));
     labels.push(label);
   }
-  return { changes, custom: labels };
+  return { changes, custom: labels, tags };
 }
 
 /** Every role label now in use, ids included, to reject a name that another role has. */
 async function takenLabels(db: SqlDatabase, profileId: string, exceptId: string): Promise<string[]> {
   const settings = await loadRoleSettings(db, profileId);
   const labels: string[] = [];
-  for (const role of cardRoles) {
+  for (const role of [...cardRoles, ...settings.tags]) {
     const change = settings.changes[role.id];
     if (role.id !== exceptId && !change?.deleted) labels.push(change?.label ?? role.label);
   }

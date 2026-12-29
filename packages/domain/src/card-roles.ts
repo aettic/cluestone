@@ -18,7 +18,8 @@ export const cardRoles = [
 export type CardRole = (typeof cardRoles)[number]['id'];
 
 /** Card names per default role, as downloaded from Scryfall Tagger. */
-export type CardRoleLists = Record<CardRole, readonly string[]>;
+/** Keyed by role id: the defaults, and `otag:…` for Scryfall tags the player added. */
+export type CardRoleLists = Record<string, readonly string[]>;
 
 function cardKey(name: string): string {
   return name.normalize('NFC').trim().toLowerCase();
@@ -30,11 +31,11 @@ function roleKey(label: string): string {
 
 /** Looks up a card's default roles by name. */
 export class CardRoleIndex {
-  private byName = new Map<string, CardRole[]>();
+  private byName = new Map<string, string[]>();
 
   constructor(lists: CardRoleLists) {
-    for (const { id } of cardRoles) {
-      for (const name of new Set((lists[id] ?? []).map(cardKey))) {
+    for (const [id, names] of Object.entries(lists)) {
+      for (const name of new Set(names.map(cardKey))) {
         const roles = this.byName.get(name) ?? [];
         roles.push(id);
         this.byName.set(name, roles);
@@ -42,7 +43,7 @@ export class CardRoleIndex {
     }
   }
 
-  rolesFor(name: string): readonly CardRole[] {
+  rolesFor(name: string): readonly string[] {
     return this.byName.get(cardKey(name)) ?? [];
   }
 }
@@ -62,6 +63,8 @@ export function roleId(label: string): string {
 export interface RoleSettings {
   /** A new label for a default role, or `deleted` to take it off the list. */
   changes?: Readonly<Record<string, { label?: string; deleted?: boolean }>>;
+  /** Scryfall oracle tags the player turned into roles, by role id (`otag:…`). */
+  tags?: readonly { id: string; label: string; slug: string }[];
   /** Labels of custom roles the player keeps even when no card has them. */
   custom?: readonly string[];
 }
@@ -72,6 +75,10 @@ export function roleDefinitions(cards: readonly Pick<DeckCard, 'addedRoles'>[], 
   for (const { id, label } of cardRoles) {
     const change = settings.changes?.[id];
     if (!change?.deleted) labels.set(id, change?.label ?? label);
+  }
+  for (const tag of settings.tags ?? []) {
+    const change = settings.changes?.[tag.id];
+    if (!change?.deleted) labels.set(tag.id, change?.label ?? tag.label);
   }
   const add = (label: string) => {
     const id = roleId(label);

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
+  addScryfallTagRole,
+  removeScryfallTagRole,
   createDeck,
   deleteBuiltInRole,
   deleteCustomRole,
@@ -46,5 +48,20 @@ describe('card roles', () => {
     await expect(saveCustomRole(db, profileId, { id: 'r2', label: 'Removal' })).rejects.toThrow('already a role');
     await deleteBuiltInRole(db, 'ramp');
     expect((await loadRoleSettings(db, profileId)).changes.ramp).toEqual({ deleted: true });
+  });
+});
+
+describe('scryfall tag roles', () => {
+  it('adds, renames and removes a tag role', async () => {
+    const profileId = (await ensureSelfProfile(db, ids.newId)).id;
+    await addScryfallTagRole(db, profileId, { slug: 'mana-rock', label: 'Mana rock', tagId: 'abc' });
+    await expect(addScryfallTagRole(db, profileId, { slug: 'mana-rock', label: 'Mana rock' })).rejects.toThrow('already');
+    await expect(addScryfallTagRole(db, profileId, { slug: 'ramp', label: 'Ramp' })).rejects.toThrow('already');
+    await saveBuiltInRole(db, profileId, 'otag:abc', 'Rocks');
+    const settings = await loadRoleSettings(db, profileId);
+    expect(settings.tags).toEqual([{ id: 'otag:abc', slug: 'mana-rock', label: 'Mana rock' }]);
+    expect(settings.changes['otag:abc']).toEqual({ label: 'Rocks' });
+    await removeScryfallTagRole(db, 'otag:abc');
+    expect((await loadRoleSettings(db, profileId)).tags).toEqual([]);
   });
 });

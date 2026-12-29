@@ -81,3 +81,12 @@ describe('role settings', () => {
     expect(labels.get('custom:finisher')).toBe('Finisher');
   });
 });
+
+describe('scryfall tag roles', () => {
+  it('lists added tags and indexes any role id', () => {
+    const labels = roleDefinitions([], { tags: [{ id: 'otag:abc', label: 'Mana rock', slug: 'mana-rock' }], changes: { 'otag:abc': { label: 'Rocks' } } });
+    expect(labels.get('otag:abc')).toBe('Rocks');
+    const index = new CardRoleIndex({ 'otag:abc': ['Sol Ring'] });
+    expect(index.rolesFor('sol ring')).toEqual(['otag:abc']);
+  });
+});

@@ -2,7 +2,9 @@ import {
   type CustomCardRole,
   deleteBuiltInRole,
   deleteCustomRole,
+  addScryfallTagRole,
   loadRoleSettings,
+  removeScryfallTagRole,
   saveBuiltInRole,
   saveCustomRole,
 } from '@cluestone/db';
@@ -23,9 +25,11 @@ interface CardRoles {
   removeCustom: (label: string) => Promise<void>;
   saveBuiltIn: (id: string, label: string) => Promise<void>;
   removeBuiltIn: (id: string) => Promise<void>;
+  /** Makes a Scryfall oracle tag a role. */
+  addTag: (tag: { slug: string; label: string; tagId?: string }) => Promise<void>;
 }
 
-const empty: Required<RoleSettings> = { changes: {}, custom: [] };
+const empty: Required<RoleSettings> = { changes: {}, custom: [], tags: [] };
 
 const CardRolesContext = createContext<CardRoles>({
   settings: empty,
@@ -35,6 +39,7 @@ const CardRolesContext = createContext<CardRoles>({
   removeCustom: async () => {},
   saveBuiltIn: async () => {},
   removeBuiltIn: async () => {},
+  addTag: async () => {},
 });
 
 /** Your card roles (the default ones renamed or deleted, and your own), shared by every deck. */
@@ -75,7 +80,12 @@ export function CardRolesProvider({ children }: { children: ReactNode }) {
         bump();
       },
       removeBuiltIn: async (id) => {
-        await deleteBuiltInRole(db, id);
+        if (id.startsWith('otag:')) await removeScryfallTagRole(db, id);
+        else await deleteBuiltInRole(db, id);
+        bump();
+      },
+      addTag: async (tag) => {
+        await addScryfallTagRole(db, await profileId(), tag);
         bump();
       },
     }),
