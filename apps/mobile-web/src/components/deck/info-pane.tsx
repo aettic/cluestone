@@ -79,6 +79,7 @@ export function CommanderPane({
 }) {
   const colors = usePalette();
   return (
+    <View style={styles.pane}>
     <FoldSection title={commanders.length === 1 ? 'Commander' : 'Commanders'} count={commanders.length} compact={compact}>
       {commanders.length === 0 ? (
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Deck settings.</Text>
@@ -101,11 +102,16 @@ export function CommanderPane({
           ))}
         </View>
       )}
-      {companion && (
-        <View style={styles.companion}>
-          <Text accessibilityRole="header" style={{ color: colors.textMuted, fontWeight: '600' }}>
-            Companion
-          </Text>
+      {onAddCommander && commanders.length < 2 && (
+        <View style={styles.addButtons}>
+          <DialogButton fit label={commanders.length === 0 ? 'Add a commander' : 'Add a second commander'} onPress={onAddCommander} />
+        </View>
+      )}
+    </FoldSection>
+    {/* The companion is its own area, with its own heading, below the commanders and their button. */}
+    {(companion || onAddCompanion) && (
+      <FoldSection title="Companion" count={companion ? 1 : 0} compact={compact}>
+        {companion && (
           <CardWithButtons entry={companion} width={width}>
             {(turn) => (
               <Pressable accessibilityRole="button" accessibilityLabel={`Companion ${companion.card?.name ?? ''}`} onPress={() => onOpen(companion)}>
@@ -113,17 +119,15 @@ export function CommanderPane({
               </Pressable>
             )}
           </CardWithButtons>
-        </View>
-      )}
-      {((onAddCommander && commanders.length < 2) || (onAddCompanion && !companion)) && (
-        <View style={styles.addButtons}>
-          {onAddCommander && commanders.length < 2 && (
-            <DialogButton fit label={commanders.length === 0 ? 'Add a commander' : 'Add a second commander'} onPress={onAddCommander} />
-          )}
-          {onAddCompanion && !companion && <DialogButton fit label="Add a companion" onPress={onAddCompanion} />}
-        </View>
-      )}
-    </FoldSection>
+        )}
+        {!companion && onAddCompanion && (
+          <View style={styles.addButtons}>
+            <DialogButton fit label="Add a companion" onPress={onAddCompanion} />
+          </View>
+        )}
+      </FoldSection>
+    )}
+    </View>
   );
 }
 
