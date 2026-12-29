@@ -19,7 +19,7 @@ import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, ListFilter, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentProps, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -32,7 +32,7 @@ import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/de
 import { SmoothItem, SmoothItems, SmoothScale, SmoothSize } from '@/components/smooth';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
-import { GalleryControls, noBracket, readGallerySort, sortDecks } from '@/components/deck/gallery-controls';
+import { type GalleryOptions, GalleryOptionsDialog, galleryChanged, galleryMenu, noBracket, readGallerySort, sortDecks } from '@/components/deck/gallery-controls';
 import { useSavedChoice } from '@/components/use-saved-choice';
 import { Friends } from '@/components/players/friends';
 import { Body, Screen } from '@/components/screen';
@@ -116,10 +116,38 @@ export default function DecksScreen() {
     { key: 'mine', label: 'My decks', Icon: PlayingCards, sfSymbol: 'rectangle.stack', toggle: 'view', selected: view === 'mine', onPress: () => setView('mine') },
     { key: 'friends', label: 'Friends', Icon: Users, sfSymbol: 'person.2', toggle: 'view', selected: view === 'friends', onPress: () => setView('friends') },
   ];
+  // Sort and filter are one toolbar button: the system's menu on iPhone and iPad, a dialog elsewhere.
+  const [showOptions, setShowOptions] = useState(false);
+  const options: GalleryOptions = {
+    colors: selectedColors,
+    onColor: (color) => setSelectedColors((current) => toggled(current, color)),
+    brackets: selectedBrackets,
+    onBracket: (bracket) => setSelectedBrackets((current) => toggled(current, bracket)),
+    onClear: () => {
+      setSelectedColors([]);
+      setSelectedBrackets([]);
+    },
+    sort: gallerySort,
+    onSort: setGallerySort,
+  };
+  const optionsAction: ToolbarAction[] =
+    view === 'mine'
+      ? [
+          {
+            key: 'sort-filter',
+            label: 'Sort and filter',
+            Icon: ListFilter,
+            sfSymbol: 'line.3.horizontal.decrease',
+            selected: galleryChanged(options),
+            menu: isNativeChrome ? galleryMenu(options) : undefined,
+            onPress: () => setShowOptions(true),
+          },
+        ]
+      : [];
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
-    isNativeChrome ? [newDeckAction, ...views] : [...views, newDeckAction],
-    view,
+    isNativeChrome ? [newDeckAction, ...views, ...optionsAction] : [...views, ...optionsAction, newDeckAction],
+    `${view} ${gallerySort} ${selectedColors.join('')} ${selectedBrackets.join('')}`,
   );
 
   const matching = sortDecks(decks ?? [], gallerySort).filter(
@@ -219,20 +247,6 @@ export default function DecksScreen() {
               <Text style={[styles.clearTagText, { color: colors.text }]}>Clear filter · {filters}</Text>
             </Pressable>
           )}
-          {(decks?.length ?? 0) > 0 && (
-            <GalleryControls
-              colors={selectedColors}
-              onColor={(color) => setSelectedColors(toggled(selectedColors, color))}
-              brackets={selectedBrackets}
-              onBracket={(bracket) => setSelectedBrackets(toggled(selectedBrackets, bracket))}
-              onClear={() => {
-                setSelectedColors([]);
-                setSelectedBrackets([]);
-              }}
-              sort={gallerySort}
-              onSort={setGallerySort}
-            />
-          )}
           {columns > 0 && (
             <Masonry columns={columns}>{[...ready.map(tile), <NewDeckTile key="new" label="New Ready deck" onPress={() => setCreating('ready')} />]}</Masonry>
           )}
@@ -249,6 +263,7 @@ export default function DecksScreen() {
         </View>
       )}
       {menuElement}
+      {showOptions && <GalleryOptionsDialog options={options} onClose={() => setShowOptions(false)} />}
       {deleting && (
         <ConfirmDialog
           title={`Delete ${deleting.name}?`}

@@ -3,12 +3,29 @@ import type { NativeStackHeaderItem, NativeStackNavigationOptions } from 'expo-r
 import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useToolbarActionList, useToolbarBackItem } from '@/components/toolbar-actions';
+import { type ToolbarMenuItem, useToolbarActionList, useToolbarBackItem } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerFullScreen } from '@/components/tracker-status';
 import { isNativeChrome } from '@/components/use-small-screen';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+
+/** A page's menu as the system's: choices with a check where they're on, and submenus. */
+function menuItems(items: ToolbarMenuItem[]): NonNullable<Extract<NativeStackHeaderItem, { type: 'menu' }>['menu']['items']> {
+  return items.map((item) => {
+    const icon = item.sfSymbol ? { type: 'sfSymbol' as const, name: item.sfSymbol } : undefined;
+    if (item.submenu) return { type: 'submenu' as const, label: item.label, icon, inline: item.inline, items: menuItems(item.submenu) };
+    return {
+      type: 'action' as const,
+      label: item.label,
+      icon,
+      destructive: item.destructive,
+      state: item.on === undefined ? undefined : item.on ? ('on' as const) : ('off' as const),
+      keepsMenuPresented: item.keepsOpen,
+      onPress: item.onPress,
+    };
+  });
+}
 
 /**
  * iPhone Duo, in every position: the app uses Apple's side bar, like Safari, Books and Notes.
@@ -65,15 +82,7 @@ export function useDuoBarOptions(): NativeStackNavigationOptions {
           identifier: action.key,
           variant: action.primary ? 'prominent' : 'plain',
           tintColor: action.primary ? colors.tint : undefined,
-          menu: {
-            items: action.menu.map((item) => ({
-              type: 'action' as const,
-              label: item.label,
-              icon: { type: 'sfSymbol' as const, name: item.sfSymbol },
-              destructive: item.destructive,
-              onPress: item.onPress,
-            })),
-          },
+          menu: { items: menuItems(action.menu) },
         }
       : {
       type: 'button',

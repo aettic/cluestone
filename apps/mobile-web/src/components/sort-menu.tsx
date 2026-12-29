@@ -47,7 +47,7 @@ export function SortDialog({ groups, onClose, title = 'Sort' }: { groups: readon
 }
 
 /** One thing to choose, as a list down the dialog: every row the same height, a check on the chosen one. */
-function SortChoices({ group }: { group: SortGroup }) {
+export function SortChoices({ group }: { group: SortGroup }) {
   const colors = usePalette();
   return (
     <>
