@@ -1,4 +1,5 @@
 import { type DeckChanges, type DeckRow, deckNameLimit, deckStatuses, getCards, saveCards } from '@cluestone/db';
+import { useCardRoles } from '@/components/card-roles';
 import {
   type CardRoleIndex,
   type DeckCard,
@@ -9,7 +10,6 @@ import {
   maxCurveBucket,
   pipCodes,
   producedColors,
-  roleDefinitions,
   rolesForCard,
 } from '@cluestone/domain';
 import { useDatabase } from '@/data/database';
@@ -263,7 +263,8 @@ export function FilterDialog({
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onChange(toggleFilter(filter, kind, value));
   const choices = useStatusChoices();
   const statuses = [...choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]), uncategorizedStatus];
-  const roles = [...roleDefinitions(cards)].sort((a, b) => a[1].localeCompare(b[1]));
+  const { define: defineRoles } = useCardRoles();
+  const roles = [...defineRoles(cards)].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <Dialog title="Filter cards" onClose={onClose}>
       <DialogText muted>Mana value</DialogText>

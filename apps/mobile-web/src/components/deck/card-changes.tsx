@@ -1,5 +1,5 @@
 import type { GameSummary } from '@cluestone/db';
-import { type DiffCard, type SwapCard, type SwapChoice, diffRevisions, findCardMentions, pairSwaps, roleDefinitions, rolesForCard } from '@cluestone/domain';
+import { type DiffCard, type SwapCard, type SwapChoice, diffRevisions, findCardMentions, pairSwaps, rolesForCard } from '@cluestone/domain';
 import { useRouter } from 'expo-router';
 import { ArrowLeftRight, ArrowRight, Crown, NotebookText } from 'lucide-react-native';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -12,6 +12,7 @@ import { type Hovered, hoveredRect, useCardPreview } from '@/components/deck/car
 import { toDeckCard } from '@/components/deck/deck-cards';
 import type { NoteCard } from '@/components/linked-note';
 import { useOpenInDeck } from '@/components/deck/use-open-in-deck';
+import { useCardRoles } from '@/components/card-roles';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { forgetSwapChoice, loadSwapChoices, saveSwapChoice } from '@/data/card-swaps';
 import { useDatabase } from '@/data/database';
@@ -74,7 +75,8 @@ export function useCardChanges({
   const { setHovered, preview } = useCardPreview();
   const diff = useMemo(() => (to ? diffRevisions(listed(from), listed(to)) : undefined), [from, to]);
   const all = useMemo(() => [...from, ...(to ?? [])], [from, to]);
-  const roleLabels = useMemo(() => roleDefinitions(all.map(toDeckCard)), [all]);
+  const { define: defineRoles } = useCardRoles();
+  const roleLabels = useMemo(() => defineRoles(all.map(toDeckCard)), [defineRoles, all]);
   const customStatuses = useMemo(() => [...new Set(all.flatMap((entry) => entry.annotation?.statuses ?? []))], [all]);
 
   // Game notes (each seat's journal, for this deck) that name a card that changed, with the revision played.

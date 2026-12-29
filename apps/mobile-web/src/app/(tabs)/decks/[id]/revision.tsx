@@ -20,6 +20,7 @@ import { Body, Card } from '@/components/screen';
 import { useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
+import { useCardRoles } from '@/components/card-roles';
 import { useCardRoleIndex } from '@/data/card-roles';
 import { useDatabase } from '@/data/database';
 import { loadDeckList } from '@/data/deck-list';
@@ -43,6 +44,7 @@ export default function RevisionScreen() {
   const colors = usePalette();
   const inset = useToolbarInset();
   const roleIndex = useCardRoleIndex();
+  const { define: defineRoles } = useCardRoles();
   const number = Number(n);
   const { data, error, reload } = useQuery(async () => {
     const revisions = await listRevisions(db, id);
@@ -71,8 +73,8 @@ export default function RevisionScreen() {
   const allMeasures = useMemo(() => {
     if (!data?.other) return undefined;
     const otherCards = otherEntries.map(toDeckCard);
-    return compareMeasures(measureRevision(deckCards, identity, roleIndex), measureRevision(otherCards, identity, roleIndex));
-  }, [data, otherEntries, deckCards, identity, roleIndex]);
+    return compareMeasures(measureRevision(deckCards, identity, roleIndex, defineRoles), measureRevision(otherCards, identity, roleIndex, defineRoles));
+  }, [data, otherEntries, deckCards, identity, roleIndex, defineRoles]);
   const bracketChange = allMeasures?.find((block) => block.section === 'Bracket')?.changes[0];
   const measures = allMeasures?.filter((block) => block.section !== 'Bracket');
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/decks/${id}`));

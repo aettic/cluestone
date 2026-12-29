@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DatabaseProvider, useDatabaseConnection } from '@/data/database';
 import { DatabaseErrorBoundary } from '@/data/database-error';
 import { AppSettingsProvider } from '@/components/app-settings';
+import { CardRolesProvider } from '@/components/card-roles';
 import { CustomStatusesProvider } from '@/components/custom-statuses';
 import { useDuoBarOptions } from '@/components/duo-bar';
 import { ToolbarActionsProvider } from '@/components/toolbar-actions';
@@ -69,6 +70,7 @@ export default function RootLayout() {
             <SyncProvider>
               <AppSettingsProvider>
                 <CustomStatusesProvider>
+                  <CardRolesProvider>
                   <ToolbarInsetProvider>
                     <ToolbarActionsProvider>
                       <TrackerSettingsProvider>
@@ -80,6 +82,7 @@ export default function RootLayout() {
                       </TrackerSettingsProvider>
                     </ToolbarActionsProvider>
                   </ToolbarInsetProvider>
+                </CardRolesProvider>
                 </CustomStatusesProvider>
               </AppSettingsProvider>
             </SyncProvider>
