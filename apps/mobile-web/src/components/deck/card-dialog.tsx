@@ -143,17 +143,19 @@ export function CardDialog({
   // If the picture won't load (Scryfall's image server can be down), show the card's name in its place
   // and ask again after a pause, rather than leaving a blank card.
   const sources = [faces[face]?.normal, faces[face]?.small].filter((url): url is string => !!url);
-  const [failures, setFailures] = useState(0);
+  // Failures are counted per picture, so turning to the other face or stepping to another card starts fresh.
+  const imageKey = sources[0] ?? '';
+  const [failureCount, setFailureCount] = useState({ key: imageKey, count: 0 });
+  const failures = failureCount.key === imageKey ? failureCount.count : 0;
+  const setFailures = (update: (count: number) => number) =>
+    setFailureCount((current) => ({ key: imageKey, count: update(current.key === imageKey ? current.count : 0) }));
   const [attempt, setAttempt] = useState(0);
   const failed = sources.length > 0 && failures >= sources.length;
-  useEffect(() => {
-    setFailures(0);
-  }, [face, faces[face]?.normal]);
   useEffect(() => {
     if (!failed || attempt >= 3) return;
     const timer = setTimeout(() => {
       setAttempt((count) => count + 1);
-      setFailures(0);
+      setFailures(() => 0);
     }, 8000 * (attempt + 1));
     return () => clearTimeout(timer);
   }, [failed, attempt]);
