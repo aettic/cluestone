@@ -1,9 +1,10 @@
 import { type LucideIcon, Minus, Plus } from 'lucide-react-native';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { noHover } from '@/components/hover';
+import { NumberPrompt } from '@/components/number-prompt';
 import { useHoldRepeat } from '@/components/use-hold-repeat';
 import { radius } from '@/theme/colors';
 
@@ -22,6 +23,7 @@ export function LifeTapZones({
   noun = 'life',
   iconSize = 30,
   onChange,
+  entry,
 }: {
   label: string;
   /** What the zones change, for screen readers: "Seat 1 lose 1 life". */
@@ -29,13 +31,41 @@ export function LifeTapZones({
   /** Size of the − and + hints. */
   iconSize?: number;
   onChange: (delta: number) => void;
+  /**
+   * Makes the number in the middle a button: tapping it asks for the value to set by hand (a manual
+   * override). `size` is the number's font size, which sizes the target.
+   */
+  entry?: { value: number; size: number; title: string; /** Who it's for, for screen readers. Kept apart from the number's own label so the two don't match each other. */ who: string; min?: number; onSet: (value: number) => void };
 }) {
+  const [asking, setAsking] = useState(false);
   return (
     <View style={StyleSheet.absoluteFill}>
       <View style={styles.row}>
         <TapZone side="left" Icon={Minus} iconSize={iconSize} name={`${label} lose 1 ${noun}`} onChange={(times) => onChange(-times)} />
         <TapZone side="right" Icon={Plus} iconSize={iconSize} name={`${label} gain 1 ${noun}`} onChange={onChange} />
       </View>
+      {entry && (
+        <View pointerEvents="box-none" style={styles.entryLayer}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Type an exact total for ${entry.who}`}
+            onPress={() => setAsking(true)}
+            {...noHover}
+            // Only as wide as the digits, so the tap zones keep the rest of the seat.
+            style={{ width: Math.round(entry.size * 0.55 * Math.max(2, String(entry.value).length)), height: Math.round(entry.size * 0.9) }}
+          />
+          {asking && (
+            <NumberPrompt
+              title={entry.title}
+              message="Enter the new total."
+              initial={entry.value}
+              min={entry.min}
+              onSubmit={entry.onSet}
+              onClose={() => setAsking(false)}
+            />
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -95,6 +125,7 @@ function TapZone({
 }
 
 const styles = StyleSheet.create({
+  entryLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   row: { flex: 1, flexDirection: 'row' },
   zone: { flex: 1, justifyContent: 'center' },
   left: { alignItems: 'flex-start' },

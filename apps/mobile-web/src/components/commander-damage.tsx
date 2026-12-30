@@ -150,6 +150,7 @@ export function CommanderDamageEditor({
   damage,
   metrics,
   onChange,
+  onSet,
   onSelect,
   onClose,
 }: {
@@ -158,6 +159,8 @@ export function CommanderDamageEditor({
   damage: DamageSource;
   metrics: SeatMetrics;
   onChange: (delta: number) => void;
+  /** Sets the damage to a typed value, without moving life (a manual override). */
+  onSet: (value: number) => void;
   onSelect: (damage: DamageSource) => void;
   onClose: () => void;
 }) {
@@ -186,7 +189,7 @@ export function CommanderDamageEditor({
   return (
     <View style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
-      <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} />
+      <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} entry={{ value, size: metrics.lifeSize, title: `Commander damage from ${name}`, who: `commander damage from ${name}`, min: 0, onSet }} />
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         <Text
           style={[styles.number, lifeFont, { fontSize: metrics.lifeSize }]}
@@ -345,6 +348,7 @@ export function CommanderDamageDealt({
   metrics,
   art,
   onChange,
+  onSet,
 }: {
   game: TrackerGame;
   receiver: number;
@@ -353,6 +357,8 @@ export function CommanderDamageDealt({
   /** The art of each of the source seat's commanders (a partner's is the second), when known. */
   art?: readonly (string | undefined)[];
   onChange: (slot: CommanderSlot, delta: number) => void;
+  /** Sets a commander's damage to a typed value, without moving life (a manual override). */
+  onSet: (slot: CommanderSlot, value: number) => void;
 }) {
   const lifeFont = useLifeFont();
   const [size, onLayout] = useSize();
@@ -385,6 +391,7 @@ export function CommanderDamageDealt({
                 noun="damage"
                 iconSize={metrics.iconSize}
                 onChange={(delta) => onChange(slot, delta)}
+                entry={{ value, size: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize, title: `Commander damage from ${name}`, who: `commander damage from ${name}`, min: 0, onSet: (next) => onSet(slot, next) }}
               />
               <View style={[StyleSheet.absoluteFill, styles.center]}>
                 <Animated.View key={value} entering={FadeIn.duration(160)}>
