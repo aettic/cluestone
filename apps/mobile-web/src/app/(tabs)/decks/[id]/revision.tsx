@@ -44,7 +44,8 @@ export default function RevisionScreen() {
   const colors = usePalette();
   const inset = useToolbarInset();
   const roleIndex = useCardRoleIndex();
-  const { define: defineRoles } = useCardRoles();
+  const { defineFor } = useCardRoles();
+  const defineRoles = useMemo(() => defineFor(id), [defineFor, id]);
   const number = Number(n);
   const { data, error, reload } = useQuery(async () => {
     const revisions = await listRevisions(db, id);
@@ -239,7 +240,7 @@ export default function RevisionScreen() {
           </View>
           <BottomInset />
         </ScrollView>
-        {filtering && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={() => setFiltering(false)} />}
+        {filtering && <FilterDialog filter={filter} cards={deckCards} roleLabels={defineRoles(deckCards)} onChange={setFilter} onClose={() => setFiltering(false)} />}
         {changes.overlay}
         {deck && exporting && <ExportDialog deckName={`${deck.name} v${number}`} entries={entries} onClose={() => setExporting(false)} />}
         {actions.dialogs}

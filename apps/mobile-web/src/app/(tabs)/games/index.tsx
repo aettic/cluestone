@@ -62,7 +62,7 @@ export default function GamesScreen() {
   const inset = useToolbarInset();
   const profileId = useSelfProfileId();
   const roleIndex = useCardRoleIndex();
-  const { define: defineRoles } = useCardRoles();
+  const { defineFor } = useCardRoles();
   const { width } = useWindowDimensions();
   const beside = width >= besideFrom;
   // Measured, because the side bar on iPhone Duo takes some of the window. The timeline gets a third,
@@ -205,12 +205,12 @@ export default function GamesScreen() {
   const sections = useMemo(() => {
     const from = listFor(viewed);
     if (!deckFilter || !from) return [];
-    const measure = (list: NonNullable<typeof from>) => measureRevision(list.entries.map(toDeckCard), identity, roleIndex, defineRoles);
+    const measure = (list: NonNullable<typeof from>) => measureRevision(list.entries.map(toDeckCard), identity, roleIndex, defineFor(deckFilter));
     const first = measure(from);
     const to = against !== undefined ? listFor(against) : undefined;
     return (to ? compareMeasures(first, measure(to)) : compareMeasures(first, first, true)).filter((block) => block.section !== 'Bracket');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lists, viewed, against, identity, roleIndex, defineRoles, deckFilter]);
+  }, [lists, viewed, against, identity, roleIndex, defineFor, deckFilter]);
   const gameChangers = (number: number | undefined) =>
     listFor(number)?.entries.filter((entry) => entry.section === 'main' && entry.card?.gameChanger).reduce((total, entry) => total + entry.quantity, 0) ?? 0;
 

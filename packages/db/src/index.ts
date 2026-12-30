@@ -14,6 +14,7 @@ export * from './shared';
 export * from './plugin-import';
 export * from './card-statuses';
 export * from './card-roles-settings';
+export * from './card-role-scope';
 export * from './powersync';
 export * from './sql-statements';
 export * from './sync-tables';

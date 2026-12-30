@@ -7,6 +7,7 @@
 import { type RoleSettings, cardRoles, roleId } from '@cluestone/domain';
 
 import type { SqlDatabase } from './migrate';
+import { moveRoleScope, setRoleUniversal } from './card-role-scope';
 import { readSetting, writeSetting } from './settings';
 
 export interface CustomCardRole {
@@ -63,6 +64,7 @@ export async function addScryfallTagRole(db: SqlDatabase, profileId: string, tag
 export async function removeScryfallTagRole(db: SqlDatabase, id: string): Promise<void> {
   await writeSetting(db, tagsKey, (await listScryfallTagRoles(db)).filter((tag) => tag.id !== id));
   await db.runAsync('DELETE FROM card_role_list WHERE id = ?', [id]);
+  await moveRoleScope(db, id, undefined);
 }
 
 export async function listCustomRoles(db: SqlDatabase, profileId: string): Promise<CustomCardRole[]> {
@@ -132,6 +134,7 @@ export async function restoreBuiltInRole(db: SqlDatabase, id: string, label: str
   if (!(await listBuiltInRoleChanges(db))[id]?.deleted) return false;
   const standard = cardRoles.find((role) => role.id === id)!.label;
   await writeSetting(db, defaultKey(id), label === standard ? {} : { label });
+  await setRoleUniversal(db, id, true);
   return true;
 }
 
@@ -139,6 +142,7 @@ export async function restoreBuiltInRole(db: SqlDatabase, id: string, label: str
 export async function deleteBuiltInRole(db: SqlDatabase, id: string): Promise<void> {
   await writeSetting(db, defaultKey(id), { deleted: true });
   await replaceRole(db, id, undefined);
+  await moveRoleScope(db, id, undefined);
 }
 
 /**
@@ -155,13 +159,17 @@ export async function saveCustomRole(db: SqlDatabase, profileId: string, role: C
     'INSERT INTO custom_card_role (id, profile_id, label) VALUES (?, ?, ?) ON CONFLICT (id) DO UPDATE SET label = excluded.label',
     [role.id, profileId, label],
   );
-  if (previousLabel && previousLabel !== label) await replaceRole(db, roleId(previousLabel), label);
+  if (previousLabel && previousLabel !== label) {
+    await replaceRole(db, roleId(previousLabel), label);
+    await moveRoleScope(db, roleId(previousLabel), roleId(label));
+  }
 }
 
 /** Deletes a custom role and takes it off every card that has it. */
 export async function deleteCustomRole(db: SqlDatabase, id: string | undefined, label: string): Promise<void> {
   if (id) await db.runAsync('DELETE FROM custom_card_role WHERE id = ?', [id]);
   await replaceRole(db, roleId(label), undefined);
+  await moveRoleScope(db, roleId(label), undefined);
 }
 
 /** Renames a role on every card annotation that added it, or removes it when `next` is undefined. */

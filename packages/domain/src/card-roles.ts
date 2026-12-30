@@ -129,3 +129,13 @@ export function editCardRoles(
     removedRoles: [...new Set([...(previous.removedRoles ?? []), ...defaults])].filter((id) => !chosen.has(id)),
   };
 }
+
+/** The role ids a deck's cards have by hand (added, or removed from their defaults). Those always show in the deck. */
+export function rolesUsedIn(cards: readonly Pick<DeckCard, 'addedRoles' | 'removedRoles'>[]): Set<string> {
+  const used = new Set<string>();
+  for (const card of cards) {
+    for (const label of card.addedRoles ?? []) used.add(roleId(label));
+    for (const id of card.removedRoles ?? []) used.add(id);
+  }
+  return used;
+}
