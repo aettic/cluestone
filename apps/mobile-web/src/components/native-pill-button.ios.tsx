@@ -33,8 +33,9 @@ export function NativeViewSwitch({ options, value, onChange }: { options: readon
         {options.map((option) => (
           <Button
             key={option.key}
-            label={viewNames[option.key] ?? option.label}
-            systemImage={(value === option.key ? 'checkmark' : viewSymbols[option.key]) as never}
+            // Every item keeps its own icon, so the current one is marked with a check after its name.
+            label={`${viewNames[option.key] ?? option.label}${value === option.key ? ' ✓' : ''}`}
+            systemImage={(viewSymbols[option.key] ?? 'square') as never}
             onPress={() => onChange(option.key)}
           />
         ))}
