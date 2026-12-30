@@ -19,7 +19,7 @@ import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, ListFilter, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, EllipsisVertical, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, ListFilter, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentProps, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -40,7 +40,7 @@ import { TextField } from '@/components/text-field';
 import { isLit, litBar } from '@/components/deck/filter-choices';
 import { noHover } from '@/components/hover';
 import { type ToolbarAction, saveAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
-import { isIPad, isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
+import { isIPad, isIPhoneDuo, isNativeChrome, useSmallScreen } from '@/components/use-small-screen';
 import { UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
 import { addCard } from '@/data/deck-list';
 import { loadSeatArt, yourOutcome, yourSeat } from '@/data/games';
@@ -145,9 +145,30 @@ export default function DecksScreen() {
       onPress: () => setShowOptions(true),
     },
   ];
+  // The Duo's side strip has room for New deck and one more button, so the views and Sort and filter share one menu
+  // (the system's overflow button): the two views, then the sort and filter submenus.
+  const duoMenuAction: ToolbarAction = {
+    key: 'view-sort-filter',
+    label: 'View, sort and filter',
+    Icon: EllipsisVertical,
+    sfSymbol: 'ellipsis',
+    selected: options.changed,
+    menu: [
+      {
+        label: 'View',
+        inline: true,
+        submenu: [
+          { label: 'My decks', sfSymbol: 'rectangle.stack', on: view === 'mine', onPress: () => setView('mine') },
+          { label: 'Friends', sfSymbol: 'person.2', on: view === 'friends', onPress: () => setView('friends') },
+        ],
+      },
+      ...optionsMenu(options),
+    ],
+    onPress: () => {},
+  };
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
-    isNativeChrome ? [newDeckAction, ...views, ...optionsAction] : [...views, ...optionsAction, newDeckAction],
+    isIPhoneDuo ? [newDeckAction, duoMenuAction] : isNativeChrome ? [newDeckAction, ...views, ...optionsAction] : [...views, ...optionsAction, newDeckAction],
     `${view} ${galleryOrder.sort}${galleryOrder.descending} ${selectedColors.join('')} ${selectedBrackets.join('')} ${JSON.stringify(friendsView)}`,
   );
 
