@@ -1,5 +1,5 @@
 import { Button, Host, Menu } from '@expo/ui/swift-ui';
-import { buttonStyle, tint } from '@expo/ui/swift-ui/modifiers';
+import { buttonBorderShape, buttonStyle, disabled, labelStyle, tint } from '@expo/ui/swift-ui/modifiers';
 
 import { usePalette } from '@/theme/use-palette';
 
@@ -40,6 +40,15 @@ export function NativeViewSwitch({ options, value, onChange }: { options: readon
           />
         ))}
       </Menu>
+    </Host>
+  );
+}
+
+/** A round, icon-only system button (the label is only for VoiceOver). */
+export function NativeIconButton({ label, systemImage, disabled: off, onPress }: { label: string; systemImage: string; disabled?: boolean; onPress: () => void }) {
+  return (
+    <Host matchContents>
+      <Button label={label} systemImage={systemImage as never} onPress={onPress} modifiers={[buttonStyle('glass'), buttonBorderShape('circle'), labelStyle('iconOnly'), disabled(!!off)]} />
     </Host>
   );
 }

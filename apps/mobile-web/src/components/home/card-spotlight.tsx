@@ -5,11 +5,12 @@ import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { ExternalLink, Shuffle } from 'lucide-react-native';
 import { useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
 import { noHover } from '@/components/hover';
+import { NativeIconButton, NativePillButton } from '@/components/native-pill-button';
 import { useSelfProfileId } from '@/data/profile';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
@@ -48,14 +49,18 @@ export function CardSpotlight() {
         <Text accessibilityRole="header" style={[styles.heading, { color: colors.text }]}>
           Card spotlight
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Show another card"
-          disabled={pool.length < 2}
-          onPress={() => setPicked(pickSpotlight(pool.length, index))}
-          style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed, pool.length < 2 && styles.shuffleOff]}>
-          <Shuffle size={18} color={colors.text} />
-        </Pressable>
+        {Platform.OS === 'ios' ? (
+          <NativeIconButton label="Show another card" systemImage="shuffle" disabled={pool.length < 2} onPress={() => setPicked(pickSpotlight(pool.length, index))} />
+        ) : (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Show another card"
+            disabled={pool.length < 2}
+            onPress={() => setPicked(pickSpotlight(pool.length, index))}
+            style={({ pressed }) => [styles.shuffle, { backgroundColor: colors.surfaceRaised }, pressed && styles.pressed, pool.length < 2 && styles.shuffleOff]}>
+            <Shuffle size={18} color={colors.text} />
+          </Pressable>
+        )}
       </View>
       {shown && <SpotlightCard key={shown.entry.entry_id} entry={shown.entry} printing={shown.printing} onOpen={() => openInDeck(shown.entry)} />}
     </View>
@@ -104,14 +109,18 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
         <CardRules name={printing.name} oracleText={printing.oracleText} setSymbol={{ code: printing.set, rarity: printing.rarity }} />
       </View>
       <View style={styles.footer}>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel={`Open ${entry.deck_name} at ${printing.name}`}
-          onPress={onOpen}
-          style={({ pressed }) => [styles.deckLink, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
-          <ExternalLink size={15} color={colors.textMuted} />
-          <Text style={[styles.deckName, { color: colors.text }]}>{entry.deck_name}</Text>
-        </Pressable>
+        {Platform.OS === 'ios' ? (
+          <NativePillButton label={entry.deck_name} systemImage="arrow.up.right.square" selected={false} onPress={onOpen} />
+        ) : (
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={`Open ${entry.deck_name} at ${printing.name}`}
+            onPress={onOpen}
+            style={({ pressed }) => [styles.deckLink, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, pressed && styles.pressed]}>
+            <ExternalLink size={15} color={colors.textMuted} />
+            <Text style={[styles.deckName, { color: colors.text }]}>{entry.deck_name}</Text>
+          </Pressable>
+        )}
         <ArtistCredit artist={printing.artist} />
       </View>
     </View>
