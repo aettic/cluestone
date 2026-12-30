@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { ArtImage } from '@/components/art-image';
 import { useDatabase } from '@/data/database';
 import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, createContext, useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -138,19 +138,13 @@ export function SeatPlayerDialog({
                 onPress={() => onChoose(own ? { profileId: player, deckId: deck.id } : { profileId: player, opponentDeckId: deck.id })}
               />
             ))}
-            <Tile label="No deck" onPress={() => onChoose({ profileId: player })} style={styles.deckTile}>
-              <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
-                <Layers size={26} color={colors.textMuted} />
-              </View>
-              <Text style={[styles.deckName, { color: colors.textMuted }]}>No deck</Text>
-            </Tile>
+            <IconDeckTile label="No deck" onPress={() => onChoose({ profileId: player })}>
+              <Layers size={26} color={colors.textMuted} />
+            </IconDeckTile>
             {!own && (
-              <Tile label="Add deck" onPress={() => setAdding(true)} style={styles.deckTile}>
-                <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
-                  <Plus size={26} color={colors.textMuted} />
-                </View>
-                <Text style={[styles.deckName, { color: colors.textMuted }]}>Add deck</Text>
-              </Tile>
+              <IconDeckTile label="Add deck" onPress={() => setAdding(true)}>
+                <Plus size={26} color={colors.textMuted} />
+              </IconDeckTile>
             )}
           </Choices>
         </>
@@ -201,7 +195,7 @@ function Tile({
   label: string;
   onPress: () => void;
   selected?: boolean;
-  style: object;
+  style: object | object[];
   children: ReactNode;
 }) {
   const colors = usePalette();
@@ -245,14 +239,16 @@ function DeckTile({
   onPress: () => void;
 }) {
   const colors = usePalette();
+  const size = useArtSize();
+  const artStyle = size ? { height: size.height, aspectRatio: undefined } : null;
   return (
-    <Tile label={name} selected={selected} onPress={onPress} style={styles.deckTile}>
+    <Tile label={name} selected={selected} onPress={onPress} style={[styles.deckTile, size && { width: size.width }]}>
       {art ? (
-        <View style={styles.art}>
+        <View style={[styles.art, artStyle]}>
           <ArtImage source={{ uri: art }} style={StyleSheet.absoluteFill} contentFit="cover" cachePolicy="memory-disk" />
         </View>
       ) : (
-        <View style={[styles.art, styles.empty, { backgroundColor: colors.surfaceRaised }]}>
+        <View style={[styles.art, styles.empty, artStyle, { backgroundColor: colors.surfaceRaised }]}>
           <Layers size={26} color={colors.textMuted} />
         </View>
       )}
@@ -268,11 +264,45 @@ function DeckTile({
   );
 }
 
+/** A deck tile with an icon in place of art: No deck, Add deck. */
+function IconDeckTile({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
+  const colors = usePalette();
+  const size = useArtSize();
+  return (
+    <Tile label={label} onPress={onPress} style={[styles.deckTile, size && { width: size.width }]}>
+      <View style={[styles.art, styles.empty, size && { height: size.height, aspectRatio: undefined }, { backgroundColor: colors.surfaceRaised }]}>
+        {children}
+      </View>
+      <Text style={[styles.deckName, { color: colors.textMuted }]}>{label}</Text>
+    </Tile>
+  );
+}
+
+/** In a drawer the tiles share one short line, so deck art shrinks to leave room for the name. */
+const LineHeight = createContext<number | null>(null);
+// Room the tile spends on its border, padding, gaps and a two-line name plus the commander line.
+const TILE_TEXT = 4 + 8 + 8 + 36 + 16;
+
+/** How big a deck's art is: full size in a dialog, scaled down to what a drawer's line leaves. */
+function useArtSize() {
+  const line = useContext(LineHeight);
+  if (line === null) return null;
+  const h = Math.max(36, Math.min(116, line - TILE_TEXT));
+  return { height: h, width: Math.max(112, Math.round(h * 1.45)) };
+}
+
 /** The tiles to pick from: a wrapping grid in a dialog, a single sideways-scrolling line in a drawer. */
 function Choices({ line, children }: { line: boolean; children: ReactNode }) {
+  const [height, setHeight] = useState<number | null>(null);
   return line ? (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.line}>
-      {children}
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.lineScroll}
+      onLayout={(e) => setHeight(e.nativeEvent.layout.height)}
+      contentContainerStyle={styles.line}>
+      <LineHeight.Provider value={height}>{children}</LineHeight.Provider>
     </ScrollView>
   ) : (
     <View style={styles.grid}>{children}</View>
@@ -280,6 +310,7 @@ function Choices({ line, children }: { line: boolean; children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
+  lineScroll: { flex: 1, minHeight: 0 },
   line: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   tile: { borderRadius: radius.md, borderWidth: 2, padding: spacing.xs, gap: spacing.xs },
