@@ -50,7 +50,11 @@ export async function addScryfallTagRole(db: SqlDatabase, profileId: string, tag
   const id = `otag:${tag.tagId ?? slug}`;
   const existing = await listScryfallTagRoles(db);
   if (existing.some((other) => other.id === id || other.slug === slug)) throw new Error(`${label} is already a role.`);
-  if (cardRoles.some((role) => role.id === slug)) throw new Error(`${label} is already a role.`);
+  if (cardRoles.some((role) => role.id === slug)) {
+    // A default role with this tag's name: bring it back if it was deleted.
+    if (!(await restoreBuiltInRole(db, slug, label))) throw new Error(`${label} is already a role.`);
+    return;
+  }
   if ((await takenLabels(db, profileId, '')).some((other) => roleId(other) === roleId(label))) throw new Error(`There is already a role called ${label}.`);
   await writeSetting(db, tagsKey, [...existing, { id, slug, label }]);
 }
@@ -119,6 +123,18 @@ export async function saveBuiltInRole(db: SqlDatabase, profileId: string, id: st
   await writeSetting(db, defaultKey(id), { label: next });
 }
 
+/**
+ * Brings back a default role that was deleted, under `label`. False when `id` isn't a default role or
+ * it is still there. Cards that had it added back lost that when it was deleted, but their default roles return.
+ */
+export async function restoreBuiltInRole(db: SqlDatabase, id: string, label: string): Promise<boolean> {
+  if (!cardRoles.some((role) => role.id === id)) return false;
+  if (!(await listBuiltInRoleChanges(db))[id]?.deleted) return false;
+  const standard = cardRoles.find((role) => role.id === id)!.label;
+  await writeSetting(db, defaultKey(id), label === standard ? {} : { label });
+  return true;
+}
+
 /** Deletes a default role from the list and takes it off every card that added it back. */
 export async function deleteBuiltInRole(db: SqlDatabase, id: string): Promise<void> {
   await writeSetting(db, defaultKey(id), { deleted: true });
@@ -131,6 +147,8 @@ export async function deleteBuiltInRole(db: SqlDatabase, id: string): Promise<vo
  */
 export async function saveCustomRole(db: SqlDatabase, profileId: string, role: CustomCardRole, previousLabel?: string): Promise<void> {
   const label = clean(role.label);
+  // A new role named like a default role that was deleted brings that default back.
+  if (!previousLabel && (await restoreBuiltInRole(db, roleId(label), label))) return;
   if ((await takenLabels(db, profileId, previousLabel ? roleId(previousLabel) : '')).some((other) => roleId(other) === roleId(label)))
     throw new Error(`There is already a role called ${label}.`);
   await db.runAsync(
