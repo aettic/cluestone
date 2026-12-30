@@ -56,7 +56,7 @@ function RulesLine({ line }: { line: string }) {
   );
 }
 
-function Face({ face, setSymbol }: { face: CardRulesFace; setSymbol?: { code: string } }) {
+function Face({ face, setSymbol }: { face: CardRulesFace; setSymbol?: { code: string; rarity?: string } }) {
   const colors = usePalette();
   return (
     <View>
@@ -69,7 +69,7 @@ function Face({ face, setSymbol }: { face: CardRulesFace; setSymbol?: { code: st
           <Text style={[styles.type, { color: colors.text }]}>{face.type}</Text>
           {setSymbol && (
             <View style={styles.setSymbol}>
-              <SetSymbol code={setSymbol.code} />
+              <SetSymbol code={setSymbol.code} rarity={setSymbol.rarity} />
             </View>
           )}
         </View>
@@ -85,7 +85,7 @@ function Face({ face, setSymbol }: { face: CardRulesFace; setSymbol?: { code: st
 }
 
 /** A card's Oracle text laid out like the card: name and cost, type line, rules, stats. Faces one after another. */
-export function CardRules({ name, oracleText, setSymbol }: { name: string; oracleText?: string; setSymbol?: { code: string } }) {
+export function CardRules({ name, oracleText, setSymbol }: { name: string; oracleText?: string; setSymbol?: { code: string; rarity?: string } }) {
   const colors = usePalette();
   const faces = parseCardRules(oracleText, name);
   if (faces.length === 0) return null;
