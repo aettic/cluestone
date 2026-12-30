@@ -181,12 +181,15 @@ export function RoleButton({
   count,
   chosen,
   onPress,
+  translucent,
 }: {
   id: string;
   label: string;
   count?: number;
   chosen: readonly string[];
   onPress: () => void;
+  /** A little see-through, for sitting over the deck page's artwork. */
+  translucent?: boolean;
 }) {
   const colors = usePalette();
   const selected = chosen.includes(id);
@@ -199,7 +202,7 @@ export function RoleButton({
       style={(state) => [
         styles.roleRow,
         {
-          backgroundColor: selected ? withAlpha(colors.tint, 0.35) : colors.surfaceRaised,
+          backgroundColor: selected ? withAlpha(colors.tint, 0.35) : translucent ? withAlpha(colors.surfaceRaised, 0.8) : colors.surfaceRaised,
         },
         choiceStyle(state, chosen, id),
       ]}>
