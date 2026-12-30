@@ -1,12 +1,13 @@
 import { deckGameRecord, listGames } from '@cluestone/db';
 import { useRouter } from 'expo-router';
-import { ChessKnight, NotebookPen } from 'lucide-react-native';
+import { ChartLine, NotebookPen } from 'lucide-react-native';
 import { useDatabase } from '@/data/database';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { FoldSection } from '@/components/fold-section';
 import { Chip } from '@/components/games/chip';
+import { NativePillButton } from '@/components/native-pill-button';
 import { DeckGameTile } from '@/components/games/deck-game-tile';
 import { WinRing } from '@/components/games/win-ring';
 import { lossColor, winColor } from '@/data/games';
@@ -35,12 +36,20 @@ export function DeckGames({ deckId, compact, onLogGame }: { deckId: string; comp
     return { ...record, games };
   }, `deck-games-${deckId}-${compact ? 'compact' : 'full'}`);
   const played = !!data && data.record.played > 0;
-  const actions = (
-    <View style={styles.actions}>
-      <Chip label="Log game" icon={NotebookPen} onPress={onLogGame} />
-      {played && <Chip label="All games" icon={ChessKnight} onPress={() => router.push(`/games?deck=${deckId}`)} />}
-    </View>
-  );
+  const openInsights = () => router.push(`/games?deck=${deckId}`);
+  // System buttons on iPhone and iPad; the chips elsewhere.
+  const actions =
+    Platform.OS === 'ios' ? (
+      <View style={styles.actions}>
+        <NativePillButton label="Log game" systemImage="long.text.page.and.pencil" selected={false} onPress={onLogGame} />
+        {played && <NativePillButton label="Deck insights" systemImage="chart.xyaxis.line" selected={false} onPress={openInsights} />}
+      </View>
+    ) : (
+      <View style={styles.actions}>
+        <Chip label="Log game" icon={NotebookPen} onPress={onLogGame} />
+        {played && <Chip label="Deck insights" icon={ChartLine} onPress={openInsights} />}
+      </View>
+    );
 
   return (
     <FoldSection title="Games" count={data?.record.played ?? ''} compact={compact}>

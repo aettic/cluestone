@@ -13,7 +13,7 @@ import {
   statusCounts,
 } from '@cluestone/domain';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import { type CardFilter, toggleFilter } from '@/components/deck/deck-dialogs';
@@ -31,6 +31,7 @@ import {
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { DialogButton } from '@/components/dialog';
+import { NativePillButton } from '@/components/native-pill-button';
 import { CardImage, SelectedMark, StatusTabs, pressProps } from '@/components/deck/deck-cards';
 import { CommanderStack } from '@/components/deck/commander-stack';
 import { CardWithButtons } from '@/components/deck/card-flip';
@@ -117,13 +118,18 @@ export function CommanderPane({
       )}
       {onAddCommander && commanders.length < 2 && (
         <View style={styles.addButtons}>
-          <DialogButton fit label={commanders.length === 0 ? 'Add a commander' : 'Add a second commander'} onPress={onAddCommander} />
+          {Platform.OS === 'ios' ? (
+            <NativePillButton label="Add a commander" systemImage="plus" selected={false} onPress={onAddCommander} />
+          ) : (
+            <DialogButton fit label="Add a commander" onPress={onAddCommander} />
+          )}
         </View>
       )}
     </FoldSection>
     {/* The companion is its own area, with its own heading, below the commanders and their button. */}
     {(companion || onAddCompanion) && (
-      <FoldSection title="Companion" count={companion ? 1 : 0} compact={compact}>
+      // Folded unless the deck has a companion. The key reopens it if the companion arrives after the page does.
+      <FoldSection key={companion ? 'with-companion' : 'no-companion'} title="Companion" count={companion ? 1 : 0} compact={compact} startOpen={!!companion}>
         {companion && (
           <CardWithButtons entry={companion} width={width}>
             {(turn) => (
@@ -136,7 +142,11 @@ export function CommanderPane({
         )}
         {!companion && onAddCompanion && (
           <View style={styles.addButtons}>
-            <DialogButton fit label="Add a companion" onPress={onAddCompanion} />
+            {Platform.OS === 'ios' ? (
+              <NativePillButton label="Add a companion" systemImage="plus" selected={false} onPress={onAddCompanion} />
+            ) : (
+              <DialogButton fit label="Add a companion" onPress={onAddCompanion} />
+            )}
           </View>
         )}
       </FoldSection>

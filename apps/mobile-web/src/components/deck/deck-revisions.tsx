@@ -8,7 +8,7 @@ import { useSmallScreen } from '@/components/use-small-screen';
 import { useDatabase } from '@/data/database';
 import { formatPlayedDate, lossColor, winColor } from '@/data/games';
 import { useQuery } from '@/data/use-query';
-import { radius, spacing } from '@/theme/colors';
+import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /**
@@ -41,7 +41,7 @@ export function DeckRevisions({ deckId, compact }: { deckId: string; compact?: b
             onPress={() => router.push(`/decks/${deckId}/revision?n=${revision.number}`)}
             style={({ pressed }) => [
               styles.tile,
-              { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
+              { backgroundColor: withAlpha(colors.surface, 0.8), borderColor: colors.border, borderLeftColor: edge },
               pressed && styles.pressed,
             ]}>
             <View style={styles.info}>
