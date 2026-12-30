@@ -45,6 +45,7 @@ export function SelectionBar({
   onStatuses,
   onRoles,
   onMove,
+  cannotMove,
   onCategory,
   onRemove,
   onSelectAll,
@@ -57,6 +58,8 @@ export function SelectionBar({
   onStatuses: () => void;
   onRoles: () => void;
   onMove: () => void;
+  /** On when only commanders or the companion are selected: they can't move. */
+  cannotMove?: boolean;
   /** Offered when every selected card is in the maybeboard: move them to a category. */
   onCategory?: () => void;
   onRemove: () => void;
@@ -71,7 +74,7 @@ export function SelectionBar({
       <BarButton label="Select all" onPress={onSelectAll} />
       <BarButton label="Statuses" Icon={CircleCheck} disabled={none} onPress={onStatuses} />
       <BarButton label="Roles" Icon={Tags} disabled={none} onPress={onRoles} />
-      <BarButton label={allInMaybeboard ? 'Move to deck' : 'Move to maybeboard'} Icon={ArrowRightLeft} disabled={none} onPress={onMove} />
+      <BarButton label={allInMaybeboard ? 'Move to deck' : 'Move to maybeboard'} Icon={ArrowRightLeft} disabled={none || cannotMove} onPress={onMove} />
       {onCategory && <BarButton label="Category" Icon={FolderInput} onPress={onCategory} />}
       <BarButton label="Remove" Icon={Trash} danger disabled={none} onPress={onRemove} />
       <Pressable

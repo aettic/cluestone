@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet } from 'react-native';
 
 import { CardWithButtons } from '@/components/deck/card-flip';
-import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
+import { CardImage, SelectedMark, StatusTabs, pressProps } from '@/components/deck/deck-cards';
+import type { Picking } from '@/components/deck/info-pane';
 import type { ListEntry } from '@/data/deck-list';
 
 /** How far the card behind sits up and to the left of the front one, as shares of the card. */
@@ -26,7 +27,9 @@ export function CommanderStack({
   primaryId,
   width,
   onOpen,
+  picking,
 }: {
+  picking?: Picking;
   commanders: readonly [ListEntry, ListEntry];
   /** The entry that starts in front: the deck's primary commander. */
   primaryId?: string;
@@ -117,11 +120,12 @@ export function CommanderStack({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={inFront ? `Commander ${entry.card?.name ?? ''}` : `Bring ${entry.card?.name ?? 'the other commander'} to front`}
-                  onPress={inFront ? () => onOpen(entry) : bringForward}
+                  {...(picking && inFront ? pressProps(entry, undefined, { ...picking, onOpen }) : { onPress: inFront ? () => onOpen(entry) : bringForward })}
                   onHoverIn={inFront ? undefined : () => peekTo(index, 1)}
                   onHoverOut={() => peekTo(index, 0)}>
                   <CardImage entry={entry} width={cardWidth} turn={turn} />
                   {inFront && <StatusTabs entry={entry} />}
+                  {picking?.selected.has(entry.id) && <SelectedMark width={cardWidth} />}
                 </Pressable>
               )}
             </CardWithButtons>
