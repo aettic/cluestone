@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgUri, SvgXml } from 'react-native-svg';
 
 import { artistNib, cardSymbols } from '@/components/card-symbol-data';
+import { SetSymbol } from '@/components/set-symbol';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
@@ -55,7 +56,7 @@ function RulesLine({ line }: { line: string }) {
   );
 }
 
-function Face({ face }: { face: CardRulesFace }) {
+function Face({ face, setSymbol }: { face: CardRulesFace; setSymbol?: { code: string; rarity?: string } }) {
   const colors = usePalette();
   return (
     <View>
@@ -66,6 +67,11 @@ function Face({ face }: { face: CardRulesFace }) {
       {!!face.type && (
         <View style={[styles.row, { borderBottomColor: colors.border }]}>
           <Text style={[styles.type, { color: colors.text }]}>{face.type}</Text>
+          {setSymbol && (
+            <View style={styles.setSymbol}>
+              <SetSymbol code={setSymbol.code} rarity={setSymbol.rarity} />
+            </View>
+          )}
         </View>
       )}
       <View style={styles.body}>
@@ -79,7 +85,7 @@ function Face({ face }: { face: CardRulesFace }) {
 }
 
 /** A card's Oracle text laid out like the card: name and cost, type line, rules, stats. Faces one after another. */
-export function CardRules({ name, oracleText }: { name: string; oracleText?: string }) {
+export function CardRules({ name, oracleText, setSymbol }: { name: string; oracleText?: string; setSymbol?: { code: string; rarity?: string } }) {
   const colors = usePalette();
   const faces = parseCardRules(oracleText, name);
   if (faces.length === 0) return null;
@@ -87,7 +93,7 @@ export function CardRules({ name, oracleText }: { name: string; oracleText?: str
     <View style={[styles.box, { borderColor: colors.border }]}>
       {faces.map((face, index) => (
         <View key={index} style={index > 0 && [styles.nextFace, { borderTopColor: colors.border }]}>
-          <Face face={face} />
+          <Face face={face} setSymbol={index === 0 ? setSymbol : undefined} />
         </View>
       ))}
     </View>
@@ -159,7 +165,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   name: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
-  type: { fontSize: 16 },
+  type: { fontSize: 16, flexShrink: 1 },
+  // Pushed to the right end of the type row.
+  setSymbol: { marginLeft: 'auto' },
   body: { padding: spacing.md, gap: 8 },
   rules: { fontSize: 16, lineHeight: 24 },
   reminder: { fontStyle: 'italic' },
