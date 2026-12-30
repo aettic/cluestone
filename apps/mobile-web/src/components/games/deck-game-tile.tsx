@@ -3,7 +3,7 @@ import { Flag, Handshake, Swords, Trophy } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatPlayedDate, lossColor, winColor, yourOutcome, yourSeat } from '@/data/games';
-import { radius, spacing } from '@/theme/colors';
+import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /**
@@ -37,7 +37,7 @@ export function DeckGameTile({ game, compact, onPress }: { game: GameSummary; co
       style={({ pressed }) => [
         styles.tile,
         compact && styles.compactTile,
-        { backgroundColor: colors.surface, borderColor: colors.border, borderLeftColor: edge },
+        { backgroundColor: withAlpha(colors.surface, 0.8), borderColor: colors.border, borderLeftColor: edge },
         pressed && styles.pressed,
       ]}>
       <result.Icon size={compact ? 16 : 20} color={result.color} />
