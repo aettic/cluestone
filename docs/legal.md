@@ -39,6 +39,10 @@ The policy does not explicitly cover software, so no reading of it is certain. M
 
 Checked by Taylor on 2026-12-13: Scryfall's API may be used by free apps that add their own service rather than recreating Scryfall. Cluestone qualifies. The app must still follow their rate limits and image-use guidelines (see `database/api_calls.md`).
 
+## Set symbols
+
+The set symbol on card spotlight is Scryfall's own set icon (`svgs.scryfall.io/sets/<name>.svg`), fetched when needed and drawn in the text color. Which icon a set code uses comes from `icon_svg_uri` in Scryfall's sets list (`set-icon-names.ts`). The symbols are Wizards of the Coast trademarks. Keyrune was tried first and dropped: its single-color redraws lose inner detail.
+
 ## Fonts
 
 * **Bebas Neue** (Dharma Type, © 2010) sets the life counter and commander damage numbers in the life tracker. It is licensed under the SIL Open Font License 1.1. The license and the font's readme are kept next to the font file in `apps/mobile-web/assets/fonts/BebasNeue/` and must stay with it.

@@ -101,7 +101,7 @@ function SpotlightCard({ entry, printing, onOpen }: { entry: SpotlightEntry; pri
       {faceCount > 1 && <FlipButton cardWidth={320} corner onFlip={flip} />}
       </View>
       <View style={styles.rules}>
-        <CardRules name={printing.name} oracleText={printing.oracleText} />
+        <CardRules name={printing.name} oracleText={printing.oracleText} setSymbol={{ code: printing.set, rarity: printing.rarity }} />
       </View>
       <View style={styles.footer}>
         <Pressable
