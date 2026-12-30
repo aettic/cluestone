@@ -1,12 +1,14 @@
 import { readSetting, writeSetting } from '@cluestone/db';
 import { useDatabase } from '@/data/database';
 import { useEffect, useRef, useState } from 'react';
-import { type GestureResponderEvent, StyleSheet, View } from 'react-native';
+import { type GestureResponderEvent, Platform, StyleSheet, View } from 'react-native';
 
 import { usePalette } from '@/theme/use-palette';
 
 const widthKey = 'deckSidebarWidth';
 export const defaultSidebarWidth = 340;
+/** Only the web app (desktop) lets the sidebar be resized; phones and tablets always use the default width. */
+export const canResizeSidebar = Platform.OS === 'web';
 const minWidth = 300;
 
 /** The widest the sidebar may be: room is always left for a column of cards. */
@@ -23,10 +25,13 @@ export function useSidebarWidth(windowWidth: number): [number, (width: number) =
   const db = useDatabase();
   const [width, setWidth] = useState(defaultSidebarWidth);
   useEffect(() => {
+    // A width saved on desktop (and synced here) must not stick on a device that can't change it.
+    if (!canResizeSidebar) return;
     readSetting(db, widthKey, defaultSidebarWidth).then(setWidth, () => {});
   }, [db]);
-  const clamp = (value: number) => Math.round(Math.min(Math.max(value, minWidth), maxWidthFor(windowWidth)));
+  const clamp = (value: number) => !canResizeSidebar ? defaultSidebarWidth : Math.round(Math.min(Math.max(value, minWidth), maxWidthFor(windowWidth)));
   const save = (value: number) => {
+    if (!canResizeSidebar) return;
     setWidth(clamp(value));
     writeSetting(db, widthKey, clamp(value)).catch(() => {});
   };

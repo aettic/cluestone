@@ -77,7 +77,7 @@ import { DeckGames } from '@/components/games/deck-games';
 import { useCardRoles } from '@/components/card-roles';
 import { useCustomStatuses } from '@/components/custom-statuses';
 import { useStatusChoices } from '@/components/deck/filter-choices';
-import { SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
+import { canResizeSidebar, SidebarResizer, useSidebarWidth } from '@/components/deck/sidebar-resizer';
 import { type ToolbarAction, useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { ListControls } from '@/components/deck/list-controls';
@@ -785,7 +785,7 @@ export default function DeckScreen() {
             />
             <BottomInset />
           </ScrollView>
-          <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} onResizeEnd={saveSidebarWidth} />
+          {canResizeSidebar ? <SidebarResizer width={sidebarWidth} onResize={setSidebarWidth} onResizeEnd={saveSidebarWidth} /> : null}
           </View>
         )}
       </View>
