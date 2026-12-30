@@ -188,7 +188,9 @@ export default function DeckScreen() {
   const { data: coverArt } = useQuery(async () => (coverId ? (await getCards(db, [coverId])).get(coverId)?.artCrop : undefined), coverId ?? '');
   const bannerArt = coverArt ?? commanders[0]?.card?.artCrop;
   // Shorter where height is tight (a phone held sideways).
-  const bannerHeight = height < 500 ? 130 : width < 600 ? 220 : 1000;
+  // Otherwise it scales with the page's width (the art takes about 70% of it), up to 1000, and not under 220.
+  const paneWidth = width - (wide ? sidebarWidth : 0);
+  const bannerHeight = height < 500 ? 130 : Math.min(1000, Math.max(220, Math.round((paneWidth * 0.7) / 1.37)));
   // With two commanders, the primary one (by Oracle ID, so it holds across printings and
   // revisions) shows in front. It's kept as a setting, so it syncs without a new column.
   const primaryId = commanders.find((entry) => entry.card?.oracleId === primaryOracle)?.id;
