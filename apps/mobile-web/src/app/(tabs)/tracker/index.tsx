@@ -13,6 +13,7 @@ import {
   pauseGame,
   resumeGame,
   rewindTo,
+  hasPlayedThisRound,
   seatRows,
   setActiveSeat,
   setPartner,
@@ -50,6 +51,7 @@ import { LifeNumber, netChangeTop } from '@/components/life-number';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import { Body, Card } from '@/components/screen';
 import { EndGameDialog, NewGameDialog, ResetDialog, SettingsDialog } from '@/components/tracker-dialogs';
+import { ringSegments } from '@/components/round-ring';
 import { centerButtonSize, seatMetrics } from '@/components/seat-metrics';
 import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, screenCornerRadius, useSmallScreen } from '@/components/use-small-screen';
@@ -679,6 +681,14 @@ function Tracker({
             disabled={!playing}
             onAdvance={() => setGame((current) => advanceTurn(current))}
             onOpenMenu={setMenuAt}
+            round={{
+              number: game.round,
+              segments: ringSegments(game.seatCount, boardSize.width, boardSize.height),
+              colors: game.colors.map((color) => seatColorValues[color!]),
+              opacities: Array.from({ length: game.seatCount }, (_, seat) =>
+                isSeatOut(game, seat) ? 0.1 : hasPlayedThisRound(game, seat) ? 1 : 0.25,
+              ),
+            }}
           />
         </View>
       </View>

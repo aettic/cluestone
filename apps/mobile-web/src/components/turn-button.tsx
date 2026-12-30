@@ -1,7 +1,8 @@
 import { ArrowRight } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { type RingSegment, RoundRing } from '@/components/round-ring';
 import { usePalette } from '@/theme/use-palette';
 
 /** A point in window coordinates. */
@@ -27,12 +28,15 @@ export function TurnButton({
   disabled,
   onAdvance,
   onOpenMenu,
+  round,
 }: {
   size: number;
   disabled?: boolean;
   onAdvance: () => void;
   /** Gets the button's center, so the menu can open around it. */
   onOpenMenu: (center: Point) => void;
+  /** Shows the round ring and "Round N" when given. */
+  round?: { number: number; segments: RingSegment[]; colors: string[]; opacities: number[] };
 }) {
   const colors = usePalette();
   const button = useRef<ComponentRef<typeof View>>(null);
@@ -77,7 +81,21 @@ export function TurnButton({
           { borderRadius: size / 2 - border, opacity: glowOpacity },
         ]}
       />
-      <ArrowRight size={size * 0.42} strokeWidth={2.25} color={disabled ? colors.textMuted : colors.text} />
+      {round && <RoundRing size={size - border * 2} segments={round.segments} colors={round.colors} opacities={round.opacities} />}
+      <ArrowRight
+        size={size * (round ? 0.3 : 0.42)}
+        strokeWidth={2.25}
+        color={disabled ? colors.textMuted : colors.text}
+        style={round ? { marginTop: -size * 0.06 } : undefined}
+      />
+      {round && (
+        <Text
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[styles.round, { color: colors.textMuted, fontSize: Math.max(9, size * 0.12) }]}>
+          Round {round.number}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -93,5 +111,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 6,
   },
+  round: { fontWeight: '600', marginTop: 1 },
   glow: { backgroundColor: '#fff', pointerEvents: 'none' },
 });

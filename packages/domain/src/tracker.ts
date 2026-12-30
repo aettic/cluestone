@@ -298,6 +298,11 @@ function roundPosition(game: TrackerGame, seat: number): number {
   return (order.indexOf(seat) - order.indexOf(game.startingSeat) + order.length) % order.length;
 }
 
+/** Whether a seat has already had its turn this round, or is the one playing now. Used for the round ring. */
+export function hasPlayedThisRound(game: TrackerGame, seat: number): boolean {
+  return roundPosition(game, seat) <= roundPosition(game, game.activeSeat);
+}
+
 /**
  * Moves to the next turn. A new round starts when play passes the starting
  * seat's place in the order. An extra turn keeps the same player and round.
