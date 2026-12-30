@@ -1,4 +1,5 @@
 import { type DeckCard, type DeckSection, commanderWarnings, primaryCardType } from '@cluestone/domain';
+import { ManaCost } from '@/components/card-text';
 import { Image } from 'expo-image';
 import { AlertTriangle, Check, Pencil } from 'lucide-react-native';
 import { createContext, useContext, useEffect, useState } from 'react';
@@ -524,7 +525,7 @@ function DeckList({ groups, width, onHover, onHoverEntry, selected, highlighted,
                   {entry.card?.name ?? 'Loading…'}
                 </Text>
                 {warning && <AlertTriangle size={14} color={problemColor} />}
-                <Text style={[styles.cost, { color: colors.textMuted }]}>{entry.card?.manaCost?.replace(/[{}]/g, '') ?? ''}</Text>
+                {entry.card?.manaCost ? <ManaCost cost={entry.card.manaCost} size={14} /> : null}
                 {handleFor(entry, moving, true)}
               </Pressable>
             );
@@ -570,7 +571,6 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   name: { flex: 1, fontSize: 15 },
-  cost: { fontSize: 13, fontVariant: ['tabular-nums'] },
   gridGroups: { gap: spacing.lg },
   grid: { flexDirection: 'row', flexWrap: 'wrap' },
   placeholder: { borderWidth: StyleSheet.hairlineWidth, padding: 8 },
