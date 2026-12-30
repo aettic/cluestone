@@ -20,8 +20,8 @@ import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** How many tiles the Recent activity row shows. */
-const recentActivity = 3;
+/** The kinds of tile the Recent activity row shows, one of each. */
+const kinds: Activity['kind'][] = ['game', 'created', 'revision'];
 
 type Activity =
   | { kind: 'game'; id: string; at: string; game: GameSummary }
@@ -52,7 +52,7 @@ export default function HomeScreen() {
     const decks = profileId ? await listDecks(db, profileId) : [];
     const revisions = profileId ? await listAllRevisions(db, profileId) : [];
     const cover = new Map(decks.map((deck) => [deck.id, deck.cover_printing_id]));
-    const items: Activity[] = [
+    const everything: Activity[] = [
       ...games.map((game): Activity => ({ kind: 'game', id: game.id, at: game.ended_at ?? game.created_at, game })),
       // Version 1 is the deck being created, so only later versions count as revisions.
       ...decks.map((deck): Activity => ({ kind: 'created', id: `created-${deck.id}`, at: deck.created_at, deckId: deck.id, deckName: deck.name, number: 1, cover: deck.cover_printing_id })),
@@ -60,8 +60,12 @@ export default function HomeScreen() {
         .filter((revision) => revision.number > 1)
         .map((revision): Activity => ({ kind: 'revision', id: revision.id, at: revision.created_at, deckId: revision.deck_id, deckName: revision.deck_name, number: revision.number, cover: cover.get(revision.deck_id) ?? null })),
     ]
-      .sort((a, b) => b.at.localeCompare(a.at))
-      .slice(0, recentActivity);
+      .sort((a, b) => b.at.localeCompare(a.at));
+    // One tile of each kind: the newest game, the newest deck, and the newest new version, shown newest first.
+    const items = kinds.flatMap((kind) => {
+      const newest = everything.find((item) => item.kind === kind);
+      return newest ? [newest] : [];
+    }).sort((a, b) => b.at.localeCompare(a.at));
     const shown = items.flatMap((item) => (item.kind === 'game' ? [item.game] : []));
     const art = await loadSeatArt(db, shown);
     const deckCovers = items.flatMap((item) => (item.kind !== 'game' && item.cover ? [item.cover] : []));
