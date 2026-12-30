@@ -269,6 +269,8 @@ function Tracker({
     : baseMetrics;
   const labelClear = { seatHeight, line: netChangeTop(seatHeight, metrics.lifeSize) };
   const centerSize = centerButtonSize(boardSize.width, boardSize.height);
+  // The turn can't be passed while the commander damage view or a player drawer is open.
+  const drawerOpen = damageSeat !== undefined || (panel?.kind === 'seat' && !!panel.inline);
   const offer = endingOffer(game);
   // iPhone and iPad: once a game is over, its two buttons are in the bar at the top right (the Duo's
   // side strip), where the tabs can't cover them. Full screen has no bar, so they stay on the page.
@@ -678,7 +680,7 @@ function Tracker({
         <View style={styles.center}>
           <TurnButton
             size={centerSize}
-            disabled={!playing}
+            disabled={!playing || drawerOpen}
             onAdvance={() => setGame((current) => advanceTurn(current))}
             onOpenMenu={setMenuAt}
             round={{
