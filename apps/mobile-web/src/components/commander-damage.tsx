@@ -189,7 +189,7 @@ export function CommanderDamageEditor({
   return (
     <View style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
-      <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} entry={{ value, size: metrics.lifeSize, title: `Commander damage from ${name}`, min: 0, onSet }} />
+      <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} entry={{ value, size: metrics.lifeSize, title: `Commander damage from ${name}`, who: `commander damage from ${name}`, min: 0, onSet }} />
       <View style={[StyleSheet.absoluteFill, styles.center]}>
         <Text
           style={[styles.number, lifeFont, { fontSize: metrics.lifeSize }]}
@@ -391,7 +391,7 @@ export function CommanderDamageDealt({
                 noun="damage"
                 iconSize={metrics.iconSize}
                 onChange={(delta) => onChange(slot, delta)}
-                entry={{ value, size: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize, title: `Commander damage from ${name}`, min: 0, onSet: (next) => onSet(slot, next) }}
+                entry={{ value, size: partner ? Math.round(metrics.lifeSize * 0.72) : metrics.lifeSize, title: `Commander damage from ${name}`, who: `commander damage from ${name}`, min: 0, onSet: (next) => onSet(slot, next) }}
               />
               <View style={[StyleSheet.absoluteFill, styles.center]}>
                 <Animated.View key={value} entering={FadeIn.duration(160)}>

@@ -35,7 +35,7 @@ export function LifeTapZones({
    * Makes the number in the middle a button: tapping it asks for the value to set by hand (a manual
    * override). `size` is the number's font size, which sizes the target.
    */
-  entry?: { value: number; size: number; title: string; min?: number; onSet: (value: number) => void };
+  entry?: { value: number; size: number; title: string; /** Who it's for, for screen readers. Kept apart from the number's own label so the two don't match each other. */ who: string; min?: number; onSet: (value: number) => void };
 }) {
   const [asking, setAsking] = useState(false);
   return (
@@ -48,10 +48,11 @@ export function LifeTapZones({
         <View pointerEvents="box-none" style={styles.entryLayer}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${entry.title}: ${entry.value}. Tap to type a value`}
+            accessibilityLabel={`Type an exact total for ${entry.who}`}
             onPress={() => setAsking(true)}
             {...noHover}
-            style={{ width: Math.round(entry.size * 2.2), height: Math.round(entry.size * 1.2) }}
+            // Only as wide as the digits, so the tap zones keep the rest of the seat.
+            style={{ width: Math.round(entry.size * 0.55 * Math.max(2, String(entry.value).length)), height: Math.round(entry.size * 0.9) }}
           />
           {asking && (
             <NumberPrompt

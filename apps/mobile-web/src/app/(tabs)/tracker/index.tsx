@@ -207,6 +207,7 @@ function Tracker({
     value: game.life[seat]!,
     size: metrics.lifeSize,
     title: `${names[seat]} life`,
+    who: `${names[seat]}'s life`,
     onSet: (value: number) => {
       setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
       setGame((current) => setLife(current, seat, value));
