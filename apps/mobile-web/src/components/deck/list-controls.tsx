@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { ListFilter, SquareDashedMousePointer } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { NativePillButton, NativeViewSwitch } from '@/components/native-pill-button';
 
 import { SegmentedSwitch, type SwitchOption } from '@/components/segmented-switch';
 import { withAlpha } from '@/theme/colors';
@@ -32,6 +34,17 @@ export function ListControls<View extends string>({
   /** Left out where cards can't be selected, like a past revision. */
   onChoose?: () => void;
 }) {
+  // On iPhone and iPad every control in the row is a system control, so they all behave alike (Sort is one too).
+  if (Platform.OS === 'ios') {
+    return (
+      <ViewRow>
+        <NativePillButton label="Filter" systemImage="line.3.horizontal.decrease" selected={filtering} onPress={onFilter} />
+        {sort}
+        {views.length > 0 && <NativeViewSwitch options={views} value={view} onChange={(key) => onView(key as View)} />}
+        {onChoose && <NativePillButton label={choosing ? 'Done selecting' : 'Select'} systemImage="checkmark.circle" selected={choosing} onPress={onChoose} />}
+      </ViewRow>
+    );
+  }
   return (
     <ViewRow>
       <PillButton label="Filter" Icon={ListFilter} selected={filtering} onPress={onFilter} />
