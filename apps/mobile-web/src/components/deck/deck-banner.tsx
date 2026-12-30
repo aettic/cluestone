@@ -10,8 +10,8 @@ const artAspect = 1.37;
  * The deck's artwork behind the page header, pinned to the right of the page at its own
  * proportions (so it never stretches on a big screen). It fades into the page color toward
  * the left (so the name stays readable) and toward the bottom (so it is gone where the
- * commander and cards begin). It sits at the top of the scrolling content, so it scrolls
- * away with the header.
+ * commander and cards begin). It stays fixed at the top of the page, behind the
+ * cards as they scroll.
  */
 export function DeckBanner({ art, height }: { art: string; height: number }) {
   const colors = usePalette();

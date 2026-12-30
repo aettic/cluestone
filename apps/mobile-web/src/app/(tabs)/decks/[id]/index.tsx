@@ -624,6 +624,9 @@ export default function DeckScreen() {
     <CardProblems.Provider value={warnings}>
     <PageSafeArea edges={pageEdges()} style={[styles.fill, { backgroundColor: colors.background }]}>
       <View style={styles.row}>
+        <View style={styles.fill}>
+        {/* Fixed behind the scrolling cards, not part of the scrolled content. */}
+        {deck && bannerArt && <DeckBanner art={bannerArt} height={bannerHeight} />}
         <ScrollView
           ref={scrollRef as never}
           onLayout={(event) => {
@@ -633,7 +636,6 @@ export default function DeckScreen() {
           {...keyboardScroll}
           contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
           contentContainerStyle={[styles.scroll, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
-          {deck && bannerArt && <DeckBanner art={bannerArt} height={bannerHeight + (isNativeChrome ? 0 : inset)} />}
           <View style={styles.content}>
             <View style={styles.header}>
               {!isNativeChrome && (
@@ -754,6 +756,7 @@ export default function DeckScreen() {
           </View>
           <BottomInset />
         </ScrollView>
+        </View>
         {deck && wide && (
           // The sidebar scrolls on its own, so the commanders and stats stay in reach while the cards scroll.
           <View style={[styles.aside, { width: sidebarWidth, borderColor: colors.border }]}>
