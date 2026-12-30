@@ -1,60 +1,48 @@
-import { loadAsync } from 'expo-font';
-import { useSyncExternalStore } from 'react';
-import { Text, type TextStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
-import { setGlyphs } from '@/components/set-glyphs';
+import { setIconName } from '@/components/set-icon-names';
 import { usePalette } from '@/theme/use-palette';
 
-const FAMILY = 'Keyrune';
-const listeners = new Set<() => void>();
-let loaded = false;
-let started = false;
+// Scryfall's set icons are one black shape with the inner details cut out, so drawing the shape in the
+// text color keeps every detail. Each icon is fetched once per run and kept in memory.
+const icons = new Map<string, Promise<string | null>>();
 
-function load(attempt: number) {
-  loadAsync({ [FAMILY]: require('../../assets/fonts/Keyrune/keyrune.ttf') }).then(
-    () => {
-      loaded = true;
-      listeners.forEach((listener) => listener());
-    },
-    () => setTimeout(() => load(attempt + 1), Math.min(30000, 1000 * 2 ** attempt)),
-  );
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  if (!started) {
-    started = true;
-    load(0);
+function loadIcon(code: string): Promise<string | null> {
+  const name = setIconName(code);
+  let icon = icons.get(name);
+  if (!icon) {
+    icon = fetch(`https://svgs.scryfall.io/sets/${name}.svg`)
+      .then((response) => (response.ok ? response.text() : null))
+      .then((text) => (text && text.includes('<svg') ? text : null))
+      .catch(() => null);
+    // A failed fetch is tried again next time instead of leaving that set without a symbol.
+    icon.then((text) => text === null && icons.delete(name));
+    icons.set(name, icon);
   }
-  return () => {
-    listeners.delete(listener);
-  };
+  return icon;
 }
 
 /**
- * The glyph for a Scryfall set code. Promo and token sets have their own codes ("pmh3", "tmh3");
- * when Keyrune has no symbol for one, the parent set's symbol stands in.
+ * A set's symbol, from Scryfall's set icons, in the text color. Draws nothing until the icon has loaded,
+ * or for a set Scryfall has no icon for.
  */
-export function setGlyph(code: string): string | undefined {
-  const key = code.toLowerCase();
-  if (setGlyphs[key]) return setGlyphs[key];
-  if (key.length > 3 && (key[0] === 'p' || key[0] === 't')) return setGlyphs[key.slice(1)];
-  return undefined;
-}
-
-/**
- * A set's symbol (Keyrune, SIL Open Font License) in the text color, one color for every rarity. Draws nothing for a set Keyrune
- * doesn't have, or until the font has loaded.
- */
-export function SetSymbol({ code, size = 22 }: { code: string; size?: number }) {
+export function SetSymbol({ code, height = 22 }: { code: string; height?: number }) {
   const colors = usePalette();
-  const ready = useSyncExternalStore(subscribe, () => loaded, () => false);
-  const glyph = setGlyph(code);
-  if (!glyph || !ready) return null;
-  const style: TextStyle = { fontFamily: FAMILY, fontSize: size, lineHeight: size + 2, color: colors.text };
+  const [xml, setXml] = useState<string | null>(null);
+  useEffect(() => {
+    let current = true;
+    setXml(null);
+    loadIcon(code).then((text) => current && setXml(text));
+    return () => {
+      current = false;
+    };
+  }, [code]);
+  if (!xml) return null;
   return (
-    <Text accessibilityLabel={`${code.toUpperCase()} set symbol`} style={style}>
-      {glyph}
-    </Text>
+    <View accessible accessibilityLabel={`${code.toUpperCase()} set symbol`} style={{ width: height * 1.5, height, alignItems: 'center', justifyContent: 'center' }}>
+      <SvgXml xml={xml.replace(/fill="#000"/g, `fill="${colors.text}"`)} width={height * 1.5} height={height} />
+    </View>
   );
 }
