@@ -1,12 +1,13 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { CalendarDays } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { formatDay, parseDay } from '@/components/date-field-days';
 import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { useScheme } from '@/theme/color-scheme';
 
 /**
  * A labelled date, picked with the system's calendar. On iOS the calendar
@@ -16,7 +17,7 @@ import { usePalette } from '@/theme/use-palette';
  */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
   const colors = usePalette();
-  const scheme = useColorScheme();
+  const scheme = useScheme();
   const [open, setOpen] = useState(false);
   // The day being picked in the iOS dialog, kept until Done.
   const [draft, setDraft] = useState<Date>();

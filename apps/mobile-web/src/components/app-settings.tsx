@@ -1,10 +1,14 @@
 import { readSetting, writeSetting } from '@cluestone/db';
+import { type AppearanceChoice, isAppearanceChoice, setAppearanceChoice, useAppearanceChoice } from '@/theme/color-scheme';
 import { isIPhoneDuo } from '@/components/use-small-screen';
 import { useDatabase } from '@/data/database';
 import { onDataChanged } from '@/data/data-changes';
 import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
 interface AppSettings {
+  /** Light, dark, or the device's own setting (the default). */
+  appearance: AppearanceChoice;
+  setAppearance: (choice: AppearanceChoice) => void;
   /** Whether decks marked Archived show in the Decks gallery. Hidden by default. */
   showArchivedDecks: boolean;
   setShowArchivedDecks: (show: boolean) => void;
@@ -24,6 +28,8 @@ interface AppSettings {
 }
 
 const AppSettingsContext = createContext<AppSettings>({
+  appearance: 'system',
+  setAppearance: () => {},
   showArchivedDecks: false,
   setShowArchivedDecks: () => {},
   hideUniversesBeyond: false,
@@ -36,6 +42,7 @@ const AppSettingsContext = createContext<AppSettings>({
   resetTips: () => {},
 });
 
+const appearanceKey = 'appearance';
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
 const tentArtSlideshowKey = 'tentArtSlideshow';
@@ -44,6 +51,7 @@ const seenTipsKey = 'seenTips';
 /** Settings shared by the Settings tab and the screens they affect. */
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
+  const appearance = useAppearanceChoice();
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
   const [tentArtSlideshow, setTent] = useState(isIPhoneDuo);
@@ -61,6 +69,11 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       }, () => {});
     };
     const load = () => {
+      if (!writing.current.has(appearanceKey)) {
+        readSetting<unknown>(db, appearanceKey, 'system').then((value) => {
+          if (!writing.current.has(appearanceKey)) setAppearanceChoice(isAppearanceChoice(value) ? value : 'system');
+        }, () => {});
+      }
       read(showArchivedKey, setShow);
       read(hideUniversesBeyondKey, setHide);
       // On by default on iPhone Duo (the only phone with a tent pose), until someone turns it off.
@@ -82,11 +95,15 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     // Sync brings in settings changed on another device.
     return onDataChanged(load);
   }, [db]);
-  const save = (key: string, value: boolean) => {
+  const save = (key: string, value: unknown) => {
     writing.current.add(key);
     writeSetting(db, key, value)
       .catch((reason: unknown) => console.warn(`Could not save the ${key} setting`, reason))
       .finally(() => writing.current.delete(key));
+  };
+  const setAppearance = (choice: AppearanceChoice) => {
+    setAppearanceChoice(choice);
+    save(appearanceKey, choice);
   };
   const setShowArchivedDecks = (show: boolean) => {
     setShow(show);
@@ -115,6 +132,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   return (
     <AppSettingsContext.Provider
       value={{
+        appearance,
+        setAppearance,
         showArchivedDecks,
         setShowArchivedDecks,
         hideUniversesBeyond,

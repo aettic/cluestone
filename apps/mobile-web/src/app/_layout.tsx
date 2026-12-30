@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRootNavigationState, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Suspense, useEffect } from 'react';
-import { ActivityIndicator, Platform, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { DatabaseProvider, useDatabaseConnection } from '@/data/database';
@@ -23,6 +23,7 @@ import { clearPendingInvite, readPendingInvite } from '@/components/players/acce
 import { SyncProvider, useSync } from '@/sync/sync-provider';
 import { useSession } from '@/sync/use-session';
 import { palette } from '@/theme/colors';
+import { useScheme } from '@/theme/color-scheme';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
 // selected, so a click or drag on one doesn't highlight its label. Text fields
@@ -47,7 +48,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 }
 
 export default function RootLayout() {
-  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  const scheme = useScheme() === 'light' ? 'light' : 'dark';
   const colors = palette[scheme];
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const theme = {

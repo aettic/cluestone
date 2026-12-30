@@ -1,9 +1,10 @@
 import FontAwesome from '@expo/vector-icons/FontAwesome';
-import { Pressable, StyleSheet, Text, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { radius, spacing } from '@/theme/colors';
 import type { SocialProvider } from '@/sync/sign-in-methods';
+import { useScheme } from '@/theme/color-scheme';
 
 /**
  * "Sign in with Apple" and "Sign in with Google" buttons, drawn to each
@@ -21,7 +22,7 @@ export function SocialButton({
   onPress: () => void;
   disabled?: boolean;
 }) {
-  const dark = useColorScheme() !== 'light';
+  const dark = useScheme() !== 'light';
   const look =
     provider === 'apple'
       ? dark

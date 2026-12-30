@@ -4,13 +4,14 @@ import { ChartLine, CirclePlay, House, Layers, type LucideIcon, Settings } from 
 import { BlurView } from 'expo-blur';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Pressable, StyleSheet, Text, View, useColorScheme, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { type ToolbarAction, useToolbarActionList } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerStatus } from '@/components/tracker-status';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { useScheme } from '@/theme/color-scheme';
 
 /**
  * The toolbar's buttons, left to right. Each tab's Lucide icon (web, Android) and SF Symbol (iOS) are a pair that
@@ -54,7 +55,7 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   const window = useWindowDimensions();
   const buttonSize = buttonSizeFor(window.width, window.height);
   const compact = buttonSize < 44;
-  const scheme = useColorScheme() === 'light' ? 'light' : 'dark';
+  const scheme = useScheme() === 'light' ? 'light' : 'dark';
   // The tracker is full screen: the bar goes right to the top instead of below the
   // status bar. Where the system still draws its clock and battery over the top
   // right (Expo Go can't hide them on iPhone Duo; a development build can), the

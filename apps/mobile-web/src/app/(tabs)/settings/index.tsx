@@ -18,14 +18,22 @@ import { isIPhoneDuo } from '@/components/use-small-screen';
 import { useHinge } from '../../../../modules/duo-hinge';
 import { tentMinAngle } from '@/components/tent-pose';
 import { useProppedUp } from '@/components/propped-up';
+import { Moon, Sun, SunMoon } from 'lucide-react-native';
+import { SegmentedSwitch } from '@/components/segmented-switch';
 import { usePalette } from '@/theme/use-palette';
+
+const appearanceOptions = [
+  { key: 'system', label: 'Same as system', Icon: SunMoon },
+  { key: 'light', label: 'Light', Icon: Sun },
+  { key: 'dark', label: 'Dark', Icon: Moon },
+] as const;
 
 export default function SettingsScreen() {
   const db = useDatabase();
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow, seenTips, resetTips } = useAppSettings();
+  const { appearance, setAppearance, showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow, seenTips, resetTips } = useAppSettings();
   const colors = usePalette();
   const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
   const motion = useProppedUp(isIPhoneDuo && tentArtSlideshow);
@@ -75,6 +83,15 @@ export default function SettingsScreen() {
             {...{ activeThumbColor: '#fff' }}
           />
         </View>
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Appearance</Body>
+            <Body muted>Same as system follows your device’s light or dark setting. Or always use one of them.</Body>
+          </View>
+        </View>
+        <SegmentedSwitch options={appearanceOptions} value={appearance} onChange={setAppearance} />
       </Card>
       <Card>
         <View style={styles.row}>
