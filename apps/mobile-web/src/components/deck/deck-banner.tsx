@@ -1,4 +1,5 @@
 import { Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArtImage } from '@/components/art-image';
 import { withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -13,8 +14,10 @@ const artAspect = 1.37;
  * commander and cards begin). It stays fixed at the top of the page, behind the
  * cards as they scroll.
  */
-export function DeckBanner({ art, height }: { art: string; height: number }) {
+export function DeckBanner({ art, height, bleedRight }: { art: string; height: number; bleedRight?: boolean }) {
   const colors = usePalette();
+  // On iPhone Duo the page keeps clear of the side bar, but the art runs on under it, on either side.
+  const { left, right } = useSafeAreaInsets();
   const clear = withAlpha(colors.background, 0);
   const smooth = (direction: string): ViewStyle => {
     const value = `linear-gradient(${direction}, ${colors.background} 0%, ${withAlpha(colors.background, 0.75)} 30%, ${withAlpha(colors.background, 0.25)} 62%, ${clear} 100%)`;
@@ -22,7 +25,7 @@ export function DeckBanner({ art, height }: { art: string; height: number }) {
     return (Platform.OS === 'web' ? { backgroundImage: value } : { experimental_backgroundImage: value }) as ViewStyle;
   };
   return (
-    <View pointerEvents="none" style={[styles.banner, { height }]}>
+    <View pointerEvents="none" style={[styles.banner, { height, left: bleedRight ? -left : 0, right: bleedRight ? -right : 0 }]}>
       <View style={[styles.frame, { width: Math.round(height * artAspect) }]}>
         <ArtImage source={{ uri: art }} style={styles.fill} contentFit="cover" contentPosition="top right" cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
         {/* Left to right: the page color covers the name's side and lets go by the middle. */}
