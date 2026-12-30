@@ -75,8 +75,9 @@ export function useCardChanges({
   const { setHovered, preview } = useCardPreview();
   const diff = useMemo(() => (to ? diffRevisions(listed(from), listed(to)) : undefined), [from, to]);
   const all = useMemo(() => [...from, ...(to ?? [])], [from, to]);
-  const { define: defineRoles } = useCardRoles();
-  const roleLabels = useMemo(() => defineRoles(all.map(toDeckCard)), [defineRoles, all]);
+  const { define: defineRoles, defineFor, addToDeck } = useCardRoles();
+  const roleLabels = useMemo(() => defineFor(deckId)(all.map(toDeckCard)), [defineFor, deckId, all]);
+  const allRoleLabels = useMemo(() => defineRoles(all.map(toDeckCard)), [defineRoles, all]);
   const customStatuses = useMemo(() => [...new Set(all.flatMap((entry) => entry.annotation?.statuses ?? []))], [all]);
 
   // Game notes (each seat's journal, for this deck) that name a card that changed, with the revision played.
@@ -312,6 +313,8 @@ export function useCardChanges({
                     annotation={opened.annotation ?? { statuses: [], addedRoles: [], removedRoles: [] }}
                     roleIndex={roleIndex}
                     roleLabels={roleLabels}
+                    allRoleLabels={allRoleLabels}
+                    onUseRole={(roleId) => void addToDeck(deckId, roleId)}
                     customStatuses={customStatuses}
                     noteCards={noteCardsOf(from.includes(opened) ? from : (to ?? [])).filter((card) => card.key !== opened.id)}
                     onOpenCard={openNoted}

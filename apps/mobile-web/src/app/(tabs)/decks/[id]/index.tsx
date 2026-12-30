@@ -139,8 +139,10 @@ export default function DeckScreen() {
   const { currency } = useAppSettings();
   const price = useMemo(() => totalPrice(entries.filter((entry) => entry.section === 'main'), currency), [entries, currency]);
   const roleIndex = useCardRoleIndex();
-  const { define: defineRoles, revision: roleRevision } = useCardRoles();
-  const roleLabels = useMemo(() => defineRoles(deckCards), [defineRoles, deckCards]);
+  const { define: defineRoles, defineFor, addToDeck, revision: roleRevision } = useCardRoles();
+  const roleLabels = useMemo(() => defineFor(id)(deckCards), [defineFor, id, deckCards]);
+  const allRoleLabels = useMemo(() => defineRoles(deckCards), [defineRoles, deckCards]);
+  const useRole = (roleId: string) => void addToDeck(id, roleId);
   const firstRoleRevision = useRef(roleRevision);
   useEffect(() => {
     if (roleRevision !== firstRoleRevision.current) reload();
@@ -596,6 +598,7 @@ export default function DeckScreen() {
       cards={deckCards}
       identity={identity}
       roleIndex={roleIndex}
+      roleLabels={roleLabels}
       overview={beside ? null : deck.overview}
       filter={filter}
       onFilter={setFilter}
@@ -754,6 +757,7 @@ export default function DeckScreen() {
               cards={deckCards}
               identity={identity}
               roleIndex={roleIndex}
+              roleLabels={roleLabels}
               overview={deck.overview}
               filter={filter}
               onFilter={setFilter}
@@ -804,6 +808,8 @@ export default function DeckScreen() {
           entries={selection}
           roleIndex={roleIndex}
           roleLabels={roleLabels}
+          allRoleLabels={allRoleLabels}
+          onUseRole={useRole}
           onChange={(changes) => void relabel(changes)}
           onClose={close}
         />
@@ -847,6 +853,8 @@ export default function DeckScreen() {
                     }
                     roleIndex={roleIndex}
                     roleLabels={roleLabels}
+                    allRoleLabels={allRoleLabels}
+                    onUseRole={useRole}
                     customStatuses={customStatuses}
                     noteCards={noteCards.filter((card) => card.key !== opened.id)}
                     onOpenCard={setOpenEntry}
@@ -934,7 +942,7 @@ export default function DeckScreen() {
         <NoticeDialog title="Identify tokens" message={identified} onClose={() => setIdentified(undefined)} />
       )}
       {editing === 'sort' && <SortDialog title="Sort cards" groups={sortGroups} onClose={close} />}
-      {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} onChange={setFilter} onClose={close} />}
+      {editing === 'filter' && <FilterDialog filter={filter} cards={deckCards} roleLabels={roleLabels} onChange={setFilter} onClose={close} />}
       {deck && editing === 'settings' && (
         <DeckSettingsDialog
           deck={deck}

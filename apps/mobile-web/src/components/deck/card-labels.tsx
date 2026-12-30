@@ -1,11 +1,12 @@
 import type { CardAnnotation } from '@cluestone/db';
-import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } from '@cluestone/domain';
-import { Plus } from 'lucide-react-native';
-import { useState } from 'react';
+import { type CardRoleIndex, editCardRoles, gameChangerStatus, roleId, rolesForCard } from '@cluestone/domain';
+import { Check, Plus } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { StatusButton, useStatusChoices } from '@/components/deck/filter-choices';
-import { DialogText } from '@/components/dialog';
+import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
+import { TextField } from '@/components/text-field';
 import { LinkedNote, type NoteCard } from '@/components/linked-note';
 import { radius } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -20,6 +21,8 @@ export function CardLabels({
   annotation,
   roleIndex,
   roleLabels,
+  allRoleLabels,
+  onUseRole,
   customStatuses,
   onChange,
   show,
@@ -37,10 +40,15 @@ export function CardLabels({
   roleIndex?: CardRoleIndex;
   /** Every role to offer, by id: the defaults and the deck's custom roles. */
   roleLabels: ReadonlyMap<string, string>;
+  /** Your whole role library, by id, to pick from; defaults to the deck's roles. */
+  allRoleLabels?: ReadonlyMap<string, string>;
+  /** Called when a role outside this deck's roles is put on a card, so the deck takes it on. */
+  onUseRole?: (id: string) => void;
   /** Custom statuses already used in this deck. */
   customStatuses: readonly string[];
   onChange: (changes: Partial<CardAnnotation>) => void;
 }) {
+  const colors = usePalette();
   const choices = useStatusChoices();
   const defaults = [...(roleIndex?.rolesFor(name) ?? [])];
   const roles = rolesForCard({ card: { name }, ...annotation }, roleIndex);
@@ -53,7 +61,10 @@ export function CardLabels({
       statuses: annotation.statuses.includes(id) ? annotation.statuses.filter((status) => status !== id) : [...annotation.statuses, id],
     });
   const setRoles = (selected: string[]) => onChange(editCardRoles(selected, defaults, annotation));
-  const selectedLabels = [...roleLabels].filter(([id]) => roles.has(id)).map(([, label]) => label);
+  const library = allRoleLabels ?? roleLabels;
+  // Every role the card has counts here, also those this deck doesn't list, so editing one never drops another.
+  const selectedLabels = [...library].filter(([id]) => roles.has(id)).map(([, label]) => label);
+  const [picking, setPicking] = useState(false);
   const toggleRole = (id: string, label: string) =>
     setRoles(roles.has(id) ? selectedLabels.filter((selected) => selected !== label) : [...selectedLabels, label]);
 
@@ -101,12 +112,110 @@ export function CardLabels({
     <View style={styles.labels}>
       {!roleIndex && <DialogText muted>Default roles load from Scryfall when online.</DialogText>}
       <View style={styles.chips}>
-        {[...roleLabels].map(([id, label]) => (
-          <Chip key={id} label={label} selected={roles.has(id)} onPress={() => toggleRole(id, label)} />
-        ))}
+        {[...roleLabels]
+          .filter(([id]) => roles.has(id))
+          .map(([id, label]) => (
+            <Chip key={id} label={label} selected onPress={() => toggleRole(id, label)} />
+          ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add or remove roles"
+          onPress={() => setPicking(true)}
+          style={[styles.chip, { borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: 4 }]}>
+          <Plus size={14} color={colors.text} />
+          <Text style={[styles.chipText, { color: colors.text }]}>Roles</Text>
+        </Pressable>
       </View>
-      <AddLabel placeholder="New role" onAdd={(label) => setRoles([...selectedLabels, label])} />
+      {picking && (
+        <RolePicker
+          deckRoles={roleLabels}
+          library={library}
+          has={new Set([...roles].filter((id) => roleLabels.has(id)))}
+          onToggle={(id, label) => {
+            if (!roleLabels.has(id)) {
+              // From the rest of your library: the deck takes the role on, and the card gets it unless Scryfall already gave it.
+              onUseRole?.(id);
+              if (!roles.has(id)) toggleRole(id, label);
+              return;
+            }
+            toggleRole(id, label);
+          }}
+          onAdd={(label) => {
+            setRoles([...selectedLabels, label]);
+            onUseRole?.(roleId(label));
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
+
     </View>
+  );
+}
+
+/** How many roles the picker lists at once; typing narrows them. */
+const pickerLimit = 60;
+
+/**
+ * A checklist of your roles for one card: this deck's roles first, then the rest of your library. Checking
+ * one from the library puts it on the card and adds it to the deck.
+ */
+function RolePicker({
+  deckRoles,
+  library,
+  has,
+  onToggle,
+  onAdd,
+  onClose,
+}: {
+  deckRoles: ReadonlyMap<string, string>;
+  library: ReadonlyMap<string, string>;
+  has: ReadonlySet<string>;
+  onToggle: (id: string, label: string) => void;
+  /** Makes a new role, puts it on the card and adds it to the deck. */
+  onAdd: (label: string) => void;
+  onClose: () => void;
+}) {
+  const colors = usePalette();
+  const [search, setSearch] = useState('');
+  const rows = useMemo(() => {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matching = [...library].filter(([, label]) => words.every((word) => label.toLowerCase().includes(word)));
+    const byName = (a: [string, string], b: [string, string]) => a[1].localeCompare(b[1]);
+    return [
+      ...matching.filter(([id]) => deckRoles.has(id)).sort(byName),
+      ...matching.filter(([id]) => !deckRoles.has(id)).sort(byName),
+    ];
+  }, [library, deckRoles, search]);
+  const firstOther = rows.findIndex(([id]) => !deckRoles.has(id));
+  return (
+    <Dialog title="Card roles" onClose={onClose} maxWidth={480}>
+      <AddLabel placeholder="New role" onAdd={onAdd} />
+      <TextField label="Search roles" clearable value={search} onChangeText={setSearch} placeholder="Find a role" autoCapitalize="none" autoCorrect={false} />
+      {rows.slice(0, pickerLimit).map(([id, label], index) => (
+        <View key={id} style={{ gap: 6 }}>
+          {index === 0 && deckRoles.size > 0 && rows[0] && deckRoles.has(rows[0][0]) && <DialogText muted>In this deck</DialogText>}
+          {index === firstOther && <DialogText muted>Your other roles. Picking one adds it to this deck.</DialogText>}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: has.has(id) }}
+            accessibilityLabel={label}
+            onPress={() => onToggle(id, label)}
+            style={[styles.pickRow, { backgroundColor: colors.surfaceRaised }]}>
+            <View style={[styles.pickBox, { borderColor: colors.border, backgroundColor: has.has(id) ? colors.tint : 'transparent' }]}>
+              {has.has(id) && <Check size={14} color="#fff" strokeWidth={3} />}
+            </View>
+            <Text numberOfLines={1} style={[styles.chipText, { color: colors.text, flex: 1 }]}>
+              {label}
+            </Text>
+          </Pressable>
+        </View>
+      ))}
+      {rows.length === 0 && <DialogText muted>No roles match. Add roles in Settings.</DialogText>}
+      {rows.length > pickerLimit && <DialogText muted>Showing the first {pickerLimit}. Type to find others.</DialogText>}
+      <DialogActions>
+        <DialogButton label="Done" kind="primary" onPress={onClose} />
+      </DialogActions>
+    </Dialog>
   );
 }
 
@@ -205,6 +314,8 @@ function pairs<T>(items: readonly T[]): T[][] {
 }
 
 const styles = StyleSheet.create({
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.sm },
+  pickBox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   labels: { gap: 8 },
   statusGrid: { gap: 8 },
   statusRow: { flexDirection: 'row', gap: 8 },

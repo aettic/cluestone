@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CardRoleIndex, editCardRoles, roleCounts, roleDefinitions, roleId, rolesForCard } from '../src';
+import { CardRoleIndex, editCardRoles, roleCounts, roleDefinitions, roleId, rolesForCard, rolesUsedIn } from '../src';
 import { card } from './helpers';
 
 const index = new CardRoleIndex({
@@ -88,5 +88,12 @@ describe('scryfall tag roles', () => {
     expect(labels.get('otag:abc')).toBe('Rocks');
     const index = new CardRoleIndex({ 'otag:abc': ['Sol Ring'] });
     expect(index.rolesFor('sol ring')).toEqual(['otag:abc']);
+  });
+});
+
+describe('rolesUsedIn', () => {
+  it('lists roles cards have by hand, added or removed', () => {
+    const used = rolesUsedIn([{ addedRoles: ['Win con'], removedRoles: ['ramp'] }, { addedRoles: ['Ramp'] }, {}]);
+    expect([...used].sort()).toEqual(['custom:win con', 'ramp']);
   });
 });

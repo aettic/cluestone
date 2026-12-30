@@ -44,7 +44,10 @@ export function measureRevision(cards: readonly DeckCard[], identity: readonly s
   const production = new Map(pipCodes.map((code) => [colorNames[code], made[code]] as const));
   const roles = new Map<string, number>();
   const labels = defineRoles(cards);
-  for (const [id, count] of roleCounts(cards, roleIndex)) roles.set(labels.get(id) ?? id, count);
+  for (const [id, count] of roleCounts(cards, roleIndex)) {
+    const label = labels.get(id);
+    if (label) roles.set(label, count);
+  }
   return {
     'Card types': types,
     'Mana curve': curve,

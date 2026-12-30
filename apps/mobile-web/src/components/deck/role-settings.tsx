@@ -2,7 +2,7 @@ import { cardRoles, roleId } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { Pencil, Plus, Tags } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useCardRoles } from '@/components/card-roles';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
@@ -24,7 +24,7 @@ interface EditableRole {
  */
 export function CardRoleSettings() {
   const colors = usePalette();
-  const { settings, define } = useCardRoles();
+  const { settings, define, scope } = useCardRoles();
   const [editing, setEditing] = useState<EditableRole>();
   const [picking, setPicking] = useState(false);
   const rows = useMemo<EditableRole[]>(
@@ -46,6 +46,7 @@ export function CardRoleSettings() {
           <Text numberOfLines={1} style={[styles.rowLabel, { color: colors.text }]}>
             {role.label}
           </Text>
+          {scope.universal.includes(role.builtIn ?? roleId(role.label)) && <Text style={{ color: colors.textMuted, fontSize: 13 }}>All decks</Text>}
           <Pencil size={16} color={colors.textMuted} />
         </Pressable>
       ))}
@@ -132,7 +133,10 @@ function TagPicker({ onClose }: { onClose: () => void }) {
 }
 
 function RoleEditor({ role, onClose }: { role: EditableRole; onClose: () => void }) {
-  const { saveCustom, removeCustom, saveBuiltIn, removeBuiltIn } = useCardRoles();
+  const colors = usePalette();
+  const { saveCustom, removeCustom, saveBuiltIn, removeBuiltIn, setUniversal, scope } = useCardRoles();
+  const startedUniversal = scope.universal.includes(role.builtIn ?? roleId(role.label));
+  const [universal, setUniversalChoice] = useState(startedUniversal);
   const [label, setLabel] = useState(role.label);
   const [error, setError] = useState<string>();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -141,6 +145,8 @@ function RoleEditor({ role, onClose }: { role: EditableRole; onClose: () => void
     try {
       if (role.builtIn) await saveBuiltIn(role.builtIn, label);
       else await saveCustom({ id: randomUUID(), label }, role.label || undefined);
+      const id = role.builtIn ?? roleId(label);
+      if (universal !== startedUniversal || (isNew && universal)) await setUniversal(id, universal);
       onClose();
     } catch (reason) {
       setError(describeError(reason));
@@ -174,6 +180,13 @@ function RoleEditor({ role, onClose }: { role: EditableRole; onClose: () => void
         autoFocus={isNew}
         error={error}
       />
+      <View style={styles.switchRow}>
+        <View style={styles.tagText}>
+          <Text style={[styles.rowLabel, { color: colors.text }]}>Show in all decks</Text>
+          <Text style={{ color: colors.textMuted, fontSize: 13 }}>Off: it stays here until you add it to a deck from a card.</Text>
+        </View>
+        <Switch accessibilityLabel="Show in all decks" value={universal} onValueChange={setUniversalChoice} />
+      </View>
       <DialogActions>
         {!isNew && <DialogButton label="Delete" kind="warning" onPress={() => setConfirmingDelete(true)} />}
         <DialogButton label="Cancel" onPress={onClose} />
@@ -186,6 +199,7 @@ function RoleEditor({ role, onClose }: { role: EditableRole; onClose: () => void
 const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: 10, paddingRight: spacing.md, borderRadius: radius.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tagText: { flex: 1, gap: 2 },
   rowLabel: { flex: 1, fontSize: 16, fontWeight: '600' },
 });

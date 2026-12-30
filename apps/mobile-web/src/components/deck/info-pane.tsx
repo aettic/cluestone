@@ -149,6 +149,7 @@ export function DeckStats({
   cards,
   identity,
   roleIndex,
+  roleLabels,
   overview,
   filter,
   onFilter,
@@ -159,6 +160,8 @@ export function DeckStats({
   /** The deck's color identity: "any color" mana counts only for these. */
   identity: readonly string[];
   roleIndex?: CardRoleIndex;
+  /** The roles to list, by id: this deck's. Every role when not given. */
+  roleLabels?: ReadonlyMap<string, string>;
   overview?: string | null;
   /** Tapping a column, color, status or role filters the deck's cards by it. */
   filter: CardFilter;
@@ -182,7 +185,7 @@ export function DeckStats({
   const choices = useStatusChoices();
   const toggle = <K extends keyof CardFilter>(kind: K, value: CardFilter[K][number]) => onFilter(toggleFilter(filter, kind, value));
   const { define: defineRoles } = useCardRoles();
-  const roleRows = [...defineRoles(cards)]
+  const roleRows = [...(roleLabels ?? defineRoles(cards))]
     .map(([id, label]) => ({ id, label, count: roles.get(id) ?? 0 }))
     .filter((row) => row.count > 0 || filter.roles.includes(row.id))
     .sort((a, b) => a.label.localeCompare(b.label));

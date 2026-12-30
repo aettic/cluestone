@@ -1,5 +1,5 @@
 import type { CardAnnotation } from '@cluestone/db';
-import { type CardRoleIndex, editCardRoles, gameChangerStatus, rolesForCard } from '@cluestone/domain';
+import { type CardRoleIndex, editCardRoles, gameChangerStatus, roleId, rolesForCard } from '@cluestone/domain';
 import { ArrowRightLeft, CircleCheck, FolderInput, type LucideIcon, Tags, Trash, X } from 'lucide-react-native';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -187,12 +187,17 @@ export function BulkRolesDialog({
   entries,
   roleIndex,
   roleLabels,
+  allRoleLabels,
+  onUseRole,
   onChange,
   onClose,
 }: {
   entries: readonly ListEntry[];
   roleIndex?: CardRoleIndex;
   roleLabels: ReadonlyMap<string, string>;
+  /** Your whole role library, so editing one role keeps the others a card has. */
+  allRoleLabels?: ReadonlyMap<string, string>;
+  onUseRole?: (id: string) => void;
   onChange: (changes: LabelChange[]) => void;
   onClose: () => void;
 }) {
@@ -202,15 +207,17 @@ export function BulkRolesDialog({
     defaults: [...(roleIndex?.rolesFor(card.name) ?? [])],
   }));
   const having = (id: string) => cards.filter((card) => card.roles.has(id)).length;
-  const setRole = (id: string, label: string, on: boolean) =>
+  const setRole = (id: string, label: string, on: boolean) => {
+    if (on) onUseRole?.(id.startsWith('new:') ? roleId(label) : id);
     onChange(
       cards
         .filter((card) => card.roles.has(id) !== on)
         .map((card) => {
-          const labels = [...roleLabels].filter(([role]) => card.roles.has(role) && role !== id).map(([, name]) => name);
+          const labels = [...(allRoleLabels ?? roleLabels)].filter(([role]) => card.roles.has(role) && role !== id).map(([, name]) => name);
           return { oracleId: card.oracleId, changes: editCardRoles(on ? [...labels, label] : labels, card.defaults, card.annotation) };
         }),
     );
+  };
   const everyone = [...roleLabels.keys()].filter((id) => cards.length > 0 && having(id) === cards.length);
   return (
     <Dialog title={`Roles for ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`} onClose={onClose}>

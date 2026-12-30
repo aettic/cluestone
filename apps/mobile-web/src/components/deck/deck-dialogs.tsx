@@ -284,11 +284,14 @@ export function matchesFilter(card: DeckCard, filter: CardFilter, roleIndex?: Ca
 export function FilterDialog({
   filter,
   cards,
+  roleLabels,
   onChange,
   onClose,
 }: {
   filter: CardFilter;
   cards: readonly DeckCard[];
+  /** The roles to offer, by id: this deck's. Every role when not given. */
+  roleLabels?: ReadonlyMap<string, string>;
   onChange: (filter: CardFilter) => void;
   onClose: () => void;
 }) {
@@ -296,7 +299,7 @@ export function FilterDialog({
   const choices = useStatusChoices();
   const statuses = [...choices([...new Set(cards.flatMap((card) => card.statuses ?? []))]), uncategorizedStatus];
   const { define: defineRoles } = useCardRoles();
-  const roles = [...defineRoles(cards)].sort((a, b) => a[1].localeCompare(b[1]));
+  const roles = [...(roleLabels ?? defineRoles(cards))].sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <Dialog title="Filter cards" onClose={onClose}>
       <DialogText muted>Mana value</DialogText>
