@@ -69,7 +69,7 @@ export function mixColors(from: string, to: string, amount: number): string {
 }
 
 export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 } as const;
-export const radius = { sm: 8, md: 14, lg: 20 } as const;
+export const radius = { sm: 8, md: 14, lg: 20, pill: 999 } as const;
 export const maxContentWidth = 900;
 
 /** The background of a seat's drawers (commander damage, players): one flat dark grey, the same under every seat color, for white text, grey tiles and the teal buttons. */
