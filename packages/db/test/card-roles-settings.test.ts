@@ -65,3 +65,20 @@ describe('scryfall tag roles', () => {
     expect((await loadRoleSettings(db, profileId)).tags).toEqual([]);
   });
 });
+
+describe('deleted default roles', () => {
+  it('come back when created by name or added as a Scryfall tag', async () => {
+    const profileId = (await ensureSelfProfile(db, ids.newId)).id;
+    await deleteBuiltInRole(db, 'ramp');
+    await saveCustomRole(db, profileId, { id: 'r1', label: 'ramp' });
+    let settings = await loadRoleSettings(db, profileId);
+    expect(settings.changes.ramp).toEqual({ label: 'ramp' });
+    expect(settings.custom).toEqual([]);
+    await deleteBuiltInRole(db, 'draw');
+    await addScryfallTagRole(db, profileId, { slug: 'draw', label: 'Draw', tagId: 'xyz' });
+    settings = await loadRoleSettings(db, profileId);
+    expect(settings.changes.draw).toEqual({});
+    expect(settings.tags).toEqual([]);
+    await expect(addScryfallTagRole(db, profileId, { slug: 'draw', label: 'Draw' })).rejects.toThrow('already');
+  });
+});
