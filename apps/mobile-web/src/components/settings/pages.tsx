@@ -283,7 +283,7 @@ function AboutCards() {
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="Privacy policy"
-          onPress={() => Linking.openURL('https://cluestoneapp.com/privacy')}
+          onPress={() => Linking.openURL('https://cluestone.app/privacy')}
           style={styles.linkButton}>
           <Text style={[styles.link, { color: colors.tint }]}>Privacy policy</Text>
         </Pressable>

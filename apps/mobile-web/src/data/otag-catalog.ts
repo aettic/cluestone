@@ -15,7 +15,7 @@ export interface OracleTag {
  * The list is made when the web app is built (scripts/build-otag-catalog.mjs) and served with it, since
  * Scryfall's bulk files can't be read from a browser page. Apps on a phone read the same file from the site.
  */
-const url = Platform.OS === 'web' ? '/otags.json' : 'https://cluestoneapp.com/otags.json';
+const url = Platform.OS === 'web' ? '/otags.json' : 'https://cluestone.app/otags.json';
 
 let loaded: Promise<OracleTag[]> | undefined;
 

@@ -33,7 +33,7 @@ const developmentProject: SyncConfig = {
   url: 'https://ckuwnpxjzmmwdndlbbdi.supabase.co',
   publishableKey: 'sb_publishable_t8JO2XdAfKVKYJuBF2Q2hg__jxUmarH',
   powerSyncUrl: 'https://6b2015c2819a635a44ffd242.powersync.journeyapps.com',
-  inviteBaseUrl: 'https://cluestoneapp.com',
+  inviteBaseUrl: 'https://cluestone.app',
 };
 
 export function readSyncConfig(
