@@ -3,6 +3,8 @@ import {
   type TrackerGame,
   advanceTurn,
   changeCommanderDamage,
+  setCommanderDamage,
+  setLife,
   changeLife,
   endGame,
   endingOffer,
@@ -200,6 +202,16 @@ function Tracker({
   // Again when the tracker comes back into view, as a deck may have been renamed.
   useFocusEffect(reloadSeats);
   const names = Array.from({ length: game.seatCount }, (_, seat) => seatTitle(seats.find((entry) => entry.seat === seat), seat));
+  // Tapping the life number types a value by hand: a manual override of life.
+  const lifeEntry = (seat: number) => ({
+    value: game.life[seat]!,
+    size: metrics.lifeSize,
+    title: `${names[seat]} life`,
+    onSet: (value: number) => {
+      setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
+      setGame((current) => setLife(current, seat, value));
+    },
+  });
   const changeSeats = (task: (gameId: string) => Promise<void>) =>
     withGame(task)
       .catch((error: unknown) => console.warn('Could not save the players', error))
@@ -506,6 +518,7 @@ function Tracker({
                           ),
                         )
                       }
+                      onSet={(value) => setGame((current) => setCommanderDamage(current, seat, open.source, open.slot, value))}
                       onSelect={(next) => edit(seat, next)}
                       onClose={() => edit(seat, undefined)}
                     />
@@ -562,6 +575,7 @@ function Tracker({
                           ),
                         )
                       }
+                      onSet={(value) => setGame((current) => setCommanderDamage(current, seat, open.source, open.slot, value))}
                       onSelect={(next) => edit(seat, next)}
                       onClose={() => edit(seat, undefined)}
                     />
@@ -574,6 +588,7 @@ function Tracker({
                           setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
                           setGame((current) => changeLife(current, seat, delta));
                         }}
+                        entry={lifeEntry(seat)}
                       />
                       {/* Life is centered in the seat; the name sits a quarter down, the damage a quarter up. */}
                       <LifeNumber life={game.life[seat]!} taps={lifeTaps[seat] ?? 0} fontSize={metrics.lifeSize} label={`Seat ${seat + 1} life`} />
@@ -605,6 +620,7 @@ function Tracker({
                           setLifeTaps((taps) => Array.from({ length: Math.max(taps.length, seat + 1) }, (_, index) => (taps[index] ?? 0) + (index === seat ? 1 : 0)));
                           setGame((current) => changeLife(current, seat, delta));
                         }}
+                      entry={lifeEntry(seat)}
                     />
                   )}
                   {swipes && damageSeat !== undefined && seat !== damageSeat && (
@@ -620,6 +636,7 @@ function Tracker({
                           changeCommanderDamage(current, damageSeat, seat, slot, delta),
                         )
                       }
+                      onSet={(slot, value) => setGame((current) => setCommanderDamage(current, damageSeat, seat, slot, value))}
                     />
                   )}
                 </View>

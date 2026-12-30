@@ -21,6 +21,8 @@ import {
   rollDie,
   seatsIn,
   setActiveSeat,
+  setCommanderDamage,
+  setLife,
   setPartner,
   setStartingSeat,
   setSyncCommanderDamage,
@@ -312,5 +314,21 @@ describe('Rewind clock', () => {
     expect(second.find((label) => label.angle === 0)?.turn).toBe(3);
     expect(second.find((label) => label.turn === 1)?.angle).toBe(300);
     expect(second.find((label) => label.angle === 270)?.turn).toBe(12);
+  });
+});
+
+describe('manual entry', () => {
+  it('sets life exactly', () => {
+    expect(setLife(newGame(), 0, 7).life[0]).toBe(7);
+    expect(setLife(newGame(), 0, -3).life[0]).toBe(-3);
+  });
+
+  it('overrides commander damage without moving life, even when synced', () => {
+    const start = newGame();
+    expect(start.syncCommanderDamage).toBe(true);
+    const current = setCommanderDamage(start, 0, 1, 0, 9);
+    expect(current.commanderDamage[0]![1]![0]).toBe(9);
+    expect(current.life[0]).toBe(start.life[0]);
+    expect(setCommanderDamage(current, 0, 1, 0, -1)).toBe(current);
   });
 });

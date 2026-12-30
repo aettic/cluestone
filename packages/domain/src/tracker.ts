@@ -196,6 +196,35 @@ export function changeLife(game: TrackerGame, seat: number, delta: number): Trac
   return changed;
 }
 
+/** Sets a seat's life to exactly `value`, as typed by hand. */
+export function setLife(game: TrackerGame, seat: number, value: number): TrackerGame {
+  const life = game.life[seat];
+  if (!isPlaying(game) || life === undefined || !Number.isSafeInteger(value) || value === life) return game;
+  const changed = { ...game, life: [...game.life] };
+  changed.life[seat] = value;
+  return changed;
+}
+
+/**
+ * Sets commander damage to exactly `value` (0 or more), as typed by hand. This is a manual
+ * override: life is left alone even while commander damage is synced with life.
+ */
+export function setCommanderDamage(
+  game: TrackerGame,
+  receivingSeat: number,
+  sourceSeat: number,
+  slot: CommanderSlot,
+  value: number,
+): TrackerGame {
+  const before = game.commanderDamage[receivingSeat]?.[sourceSeat]?.[slot];
+  if (!isPlaying(game) || before === undefined || receivingSeat === sourceSeat) return game;
+  if (slot === 1 && !game.partner[sourceSeat]) return game;
+  if (!Number.isSafeInteger(value) || value < 0 || value === before) return game;
+  const changed = { ...game, commanderDamage: copyDamage(game.commanderDamage) };
+  changed.commanderDamage[receivingSeat]![sourceSeat]![slot] = value;
+  return changed;
+}
+
 /**
  * Adds (or with a negative delta, corrects) commander damage that `receivingSeat`
  * took from one of `sourceSeat`'s commanders. Damage never goes below 0. While
