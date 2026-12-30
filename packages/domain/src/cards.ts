@@ -102,6 +102,10 @@ export interface PrintedCard {
   /** common, uncommon, rare, mythic, special or bonus. Missing on cards cached before it was saved. */
   rarity?: string;
   artist?: string;
+  /** Scryfall's daily price estimates for this printing; none for a price Scryfall doesn't have. */
+  prices?: CardPrices;
+  /** When the prices were fetched (ISO time). Missing on cards cached before prices were kept. */
+  pricesAt?: string;
   /** One entry per face that has its own image. */
   images: FaceImages[];
   artCrop?: string;
@@ -170,4 +174,76 @@ export function backArtCrop(card: Pick<PrintedCard, 'images'>): string | undefin
 export function asArtwork(card: PrintedCard, back: boolean): PrintedCard {
   const art = back ? backArtCrop(card) : undefined;
   return art ? { ...card, id: card.id + backArtworkSuffix, artCrop: art } : card;
+}
+
+/** A price estimate per finish and currency, as Scryfall gives them (dollars and euros). */
+export interface CardPrices {
+  usd?: number;
+  usdFoil?: number;
+  usdEtched?: number;
+  eur?: number;
+  eurFoil?: number;
+  eurEtched?: number;
+}
+
+export type Currency = 'usd' | 'eur';
+
+export const currencies: readonly Currency[] = ['usd', 'eur'];
+
+export function isCurrency(value: unknown): value is Currency {
+  return value === 'usd' || value === 'eur';
+}
+
+/** Reads Scryfall's price strings ("0.25"), leaving out any that are missing or not numbers. */
+export function readPrices(prices: Record<string, string | null | undefined> | undefined): CardPrices | undefined {
+  if (!prices) return undefined;
+  const read = (value: string | null | undefined) => {
+    const number = value ? Number(value) : Number.NaN;
+    return Number.isFinite(number) ? number : undefined;
+  };
+  const result: CardPrices = {
+    usd: read(prices.usd),
+    usdFoil: read(prices.usd_foil),
+    usdEtched: read(prices.usd_etched),
+    eur: read(prices.eur),
+    eurFoil: read(prices.eur_foil),
+    eurEtched: read(prices.eur_etched),
+  };
+  return Object.values(result).some((value) => value !== undefined) ? result : undefined;
+}
+
+/** One copy's price in this currency for the finish the deck has it in, if Scryfall has one. */
+export function priceOf(card: Pick<PrintedCard, 'prices'> | undefined, finish: Finish, currency: Currency): number | undefined {
+  const prices = card?.prices;
+  if (!prices) return undefined;
+  if (currency === 'usd') return finish === 'foil' ? prices.usdFoil : finish === 'etched' ? prices.usdEtched : prices.usd;
+  return finish === 'foil' ? prices.eurFoil : finish === 'etched' ? prices.eurEtched : prices.eur;
+}
+
+/** "$12.50" or "€12.50". */
+export function formatPrice(amount: number, currency: Currency): string {
+  return `${currency === 'usd' ? '$' : '€'}${amount.toFixed(2)}`;
+}
+
+/** What a list of cards costs: copies times price, plus how many cards have no price. */
+export function totalPrice(
+  entries: readonly { quantity: number; finish: Finish; card?: Pick<PrintedCard, 'prices'> }[],
+  currency: Currency,
+): { total: number; unpriced: number } {
+  let total = 0;
+  let unpriced = 0;
+  for (const entry of entries) {
+    const price = priceOf(entry.card, entry.finish, currency);
+    if (price === undefined) unpriced += 1;
+    else total += price * entry.quantity;
+  }
+  return { total, unpriced };
+}
+
+/** Prices change once a day, so cards fetched longer ago than this are fetched again. */
+export const priceMaxAgeMs = 24 * 60 * 60 * 1000;
+
+export function pricesAreStale(pricesAt: string | undefined, now: Date = new Date()): boolean {
+  const at = pricesAt ? Date.parse(pricesAt) : Number.NaN;
+  return !Number.isFinite(at) || now.getTime() - at > priceMaxAgeMs;
 }

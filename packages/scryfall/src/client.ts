@@ -1,4 +1,4 @@
-import { type Finish, type PrintedCard, finishes, readCommanderLegality, rememberArtist } from '@cluestone/domain';
+import { type Finish, type PrintedCard, finishes, readCommanderLegality, readPrices, rememberArtist } from '@cluestone/domain';
 
 /**
  * Talks to Scryfall's API (https://scryfall.com/docs/api): card search,
@@ -52,6 +52,7 @@ export interface ScryfallCard extends Face {
   finishes?: string[];
   promo_types?: string[];
   rarity?: string;
+  prices?: Record<string, string | null>;
   card_faces?: Face[];
   all_parts?: { id: string; component: string }[];
 }
@@ -115,6 +116,7 @@ export function toPrintedCard(card: ScryfallCard): PrintedCard {
     finishes: (card.finishes ?? []).filter((finish): finish is Finish => (finishes as readonly string[]).includes(finish)),
     promoTypes: card.promo_types ?? [],
     rarity: card.rarity,
+    prices: readPrices(card.prices),
     artist: card.artist?.trim() || artists.join(' & ') || undefined,
     images: imageFaces.map(({ small, normal }) => ({ small, normal })),
     artCrop: imageFaces[0]?.art_crop,

@@ -1,3 +1,4 @@
+import { type Currency, isCurrency } from '@cluestone/domain';
 import { readSetting, writeSetting } from '@cluestone/db';
 import { type AppearanceChoice, isAppearanceChoice, setAppearanceChoice, useAppearanceChoice } from '@/theme/color-scheme';
 import { isIPhoneDuo } from '@/components/use-small-screen';
@@ -15,6 +16,9 @@ interface AppSettings {
   /** Whether card searches start with Universes Beyond printings hidden. Off by default. */
   hideUniversesBeyond: boolean;
   setHideUniversesBeyond: (hide: boolean) => void;
+  /** Which currency card and deck price estimates show in. US dollars by default. */
+  currency: Currency;
+  setCurrency: (currency: Currency) => void;
   /** iPhone Duo only: whether standing the phone in tent pose shows a slideshow of card art on the outer screen. On by default there. */
   tentArtSlideshow: boolean;
   setTentArtSlideshow: (on: boolean) => void;
@@ -34,6 +38,8 @@ const AppSettingsContext = createContext<AppSettings>({
   setShowArchivedDecks: () => {},
   hideUniversesBeyond: false,
   setHideUniversesBeyond: () => {},
+  currency: 'usd',
+  setCurrency: () => {},
   tentArtSlideshow: isIPhoneDuo,
   setTentArtSlideshow: () => {},
   seenTips: [],
@@ -45,6 +51,7 @@ const AppSettingsContext = createContext<AppSettings>({
 const appearanceKey = 'appearance';
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
+const currencyKey = 'currency';
 const tentArtSlideshowKey = 'tentArtSlideshow';
 const seenTipsKey = 'seenTips';
 
@@ -54,6 +61,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const appearance = useAppearanceChoice();
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
+  const [currency, setCurrencyState] = useState<Currency>('usd');
   const [tentArtSlideshow, setTent] = useState(isIPhoneDuo);
   const [seenTips, setSeenTips] = useState<string[]>([]);
   const [tipsLoaded, setTipsLoaded] = useState(false);
@@ -76,6 +84,11 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       }
       read(showArchivedKey, setShow);
       read(hideUniversesBeyondKey, setHide);
+      if (!writing.current.has(currencyKey)) {
+        readSetting<unknown>(db, currencyKey, 'usd').then((value) => {
+          if (!writing.current.has(currencyKey)) setCurrencyState(isCurrency(value) ? value : 'usd');
+        }, () => {});
+      }
       // On by default on iPhone Duo (the only phone with a tent pose), until someone turns it off.
       read(tentArtSlideshowKey, setTent, isIPhoneDuo);
       if (!writing.current.has(seenTipsKey)) {
@@ -113,6 +126,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setHide(hide);
     save(hideUniversesBeyondKey, hide);
   };
+  const setCurrency = (choice: Currency) => {
+    setCurrencyState(choice);
+    save(currencyKey, choice);
+  };
   const setTentArtSlideshow = (on: boolean) => {
     setTent(on);
     save(tentArtSlideshowKey, on);
@@ -138,6 +155,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         setShowArchivedDecks,
         hideUniversesBeyond,
         setHideUniversesBeyond,
+        currency,
+        setCurrency,
         tentArtSlideshow,
         setTentArtSlideshow,
         seenTips,

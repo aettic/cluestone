@@ -61,6 +61,8 @@ card_printing
   artist: STRING
   promo_types: STRING[]
   rarity: STRING (common, uncommon, rare, mythic, special or bonus; empty until cached again)
+  prices: JSON (usd, usdFoil, usdEtched, eur, eurFoil, eurEtched as numbers; Scryfall's daily estimates, fetched again when over a day old)
+  prices_at: TIMESTAMP (when the prices were fetched)
   updated_at: TIMESTAMP
 ```
 

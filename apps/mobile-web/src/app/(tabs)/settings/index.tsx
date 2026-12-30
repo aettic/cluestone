@@ -28,12 +28,17 @@ const appearanceOptions = [
   { key: 'dark', label: 'Dark', Icon: Moon },
 ] as const;
 
+const currencyOptions = [
+  { key: 'usd', label: 'US dollars ($)' },
+  { key: 'eur', label: 'Euros (€)' },
+] as const;
+
 export default function SettingsScreen() {
   const db = useDatabase();
   const [status, setStatus] = useState<{ version: number; profile: ProfileRow | null } | undefined>();
   const [error, setError] = useState<string | undefined>();
   const [tracker, setTracker] = useTrackerSettings();
-  const { appearance, setAppearance, showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, tentArtSlideshow, setTentArtSlideshow, seenTips, resetTips } = useAppSettings();
+  const { appearance, setAppearance, showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, currency, setCurrency, tentArtSlideshow, setTentArtSlideshow, seenTips, resetTips } = useAppSettings();
   const colors = usePalette();
   const hinge = useHinge(isIPhoneDuo && tentArtSlideshow);
   const motion = useProppedUp(isIPhoneDuo && tentArtSlideshow);
@@ -92,6 +97,15 @@ export default function SettingsScreen() {
           </View>
         </View>
         <SegmentedSwitch options={appearanceOptions} value={appearance} onChange={setAppearance} />
+      </Card>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Card prices</Body>
+            <Body muted>Price estimates from Scryfall, updated daily. They are rough guides, not offers to buy or sell.</Body>
+          </View>
+        </View>
+        <SegmentedSwitch options={currencyOptions} value={currency} onChange={setCurrency} />
       </Card>
       <Card>
         <View style={styles.row}>
