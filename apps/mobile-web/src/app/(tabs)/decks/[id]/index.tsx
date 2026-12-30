@@ -297,7 +297,10 @@ export default function DeckScreen() {
   // toolbar button, a long press, a Command/Control/Shift-click or a drag.
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-  const selection = entries.filter((entry) => selectedIds.has(entry.id) && !(entry.commander === 1 && entry.section === 'main'));
+  // Commanders and the companion can be selected (for statuses, roles and removing), but never move to the maybeboard.
+  const isCommanderEntry = (entry: ListEntry) => (entry.commander === 1 && entry.section === 'main') || entry === companion;
+  const selection = entries.filter((entry) => selectedIds.has(entry.id));
+  const movableSelection = selection.filter((entry) => !isCommanderEntry(entry));
   const choosing = selecting || selection.length > 0;
   const dragBase = useRef<ReadonlySet<string>>(new Set());
   const stopSelecting = () => {
@@ -326,7 +329,7 @@ export default function DeckScreen() {
     for (const change of changes) await annotateCard(db, id, change.oracleId, change.changes);
     reload();
   };
-  const allInMaybeboard = selection.length > 0 && selection.every((entry) => entry.section === 'maybeboard');
+  const allInMaybeboard = movableSelection.length > 0 && movableSelection.every((entry) => entry.section === 'maybeboard');
   const editList = async (edits: EntryEdit[], printing?: PrintedCard) => {
     if (printing) await saveCards(db, [printing]);
     await changeDeckList(db, id, edits);
@@ -377,16 +380,16 @@ export default function DeckScreen() {
     }
   };
   const moving: Moving = {
-    onChoose: (entry) => setMoveTargets([entry.id, ...(selectedIds.has(entry.id) ? selection.filter((other) => other.section === 'maybeboard' && other.id !== entry.id).map((other) => other.id) : [])]),
+    onChoose: (entry) => setMoveTargets([entry.id, ...(selectedIds.has(entry.id) ? movableSelection.filter((other) => other.section === 'maybeboard' && other.id !== entry.id).map((other) => other.id) : [])]),
     onDrop: (entryIds, target) => void moveCards(entryIds, target),
     // A selected card carries the rest of the selection with it; any other card goes alone.
-    dragIds: (entry) => (selectedIds.has(entry.id) ? selection.map((other) => other.id) : [entry.id]),
+    dragIds: (entry) => (selectedIds.has(entry.id) ? movableSelection.map((other) => other.id) : [entry.id]),
     onEditCategory: setEditingCategory,
   };
   const movingEntries = entries.filter((entry) => moveTargets?.includes(entry.id));
   const moveSelection = () =>
     void editList(
-      selection.map((entry) => ({
+      movableSelection.map((entry) => ({
         kind: 'update',
         entryId: entry.id,
         changes: allInMaybeboard ? { section: 'main' } : { section: 'maybeboard', commander: false },
@@ -409,7 +412,7 @@ export default function DeckScreen() {
   const moveToSection = (targets: readonly ListEntry[], section: 'main' | 'maybeboard') =>
     editList(
       targets
-        .filter((entry) => entry.section !== section && (entry.section === 'main' || entry.section === 'maybeboard'))
+        .filter((entry) => !isCommanderEntry(entry) && entry.section !== section && (entry.section === 'main' || entry.section === 'maybeboard'))
         .map((entry): EntryEdit => ({ kind: 'update', entryId: entry.id, changes: section === 'main' ? { section } : { section, commander: false } })),
     );
   const toggleStatus = (targets: readonly ListEntry[], status: string) => {
@@ -428,7 +431,7 @@ export default function DeckScreen() {
   };
   const openCardMenu = (entry: ListEntry, point: MenuPoint) => {
     const targets = targetsOf(entry);
-    const inDeck = targets.some((target) => target.section === 'main');
+    const inDeck = targets.some((target) => target.section === 'main' && !isCommanderEntry(target));
     const inMaybeboard = targets.some((target) => target.section === 'maybeboard');
     const items: MenuItem[] = [];
     if (inMaybeboard) items.push({ label: 'Move to Deck', Icon: ArrowDownToLine, onPress: () => void moveToSection(targets, 'main') });
@@ -582,7 +585,7 @@ export default function DeckScreen() {
       ? Math.floor(columnWidth)
       : Math.min(320, cardWidthFor(pageWidth));
   const commanderPane = deck && (
-    <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
+    <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} picking={{ selected: selectedIds, selecting: choosing, onSelect: toggleSelected, onMenu: openCardMenu }} width={commanderWidth} compact={beside} onOpen={(entry) => setOpenEntry(entry.id)} />
   );
   // Beside the commander, the stats are compact and the overview moves under the commander.
   const deckStats = deck && (
@@ -735,7 +738,7 @@ export default function DeckScreen() {
             style={styles.fill}
             contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
             contentContainerStyle={[styles.asideContent, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm }]}>
-            <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
+            <CommanderPane commanders={commanders} primaryId={primaryId} companion={companion} onAddCommander={addCommander} onAddCompanion={addCompanion} picking={{ selected: selectedIds, selecting: choosing, onSelect: toggleSelected, onMenu: openCardMenu }} width={Math.min(sidebarWidth - spacing.lg * 2, 360)} onOpen={(entry) => setOpenEntry(entry.id)} />
             <DeckStats
               cards={deckCards}
               identity={identity}
@@ -765,7 +768,8 @@ export default function DeckScreen() {
             onStatuses={() => setEditing('statuses')}
             onRoles={() => setEditing('roles')}
             onMove={moveSelection}
-            onCategory={allInMaybeboard ? () => setMoveTargets(selection.map((entry) => entry.id)) : undefined}
+            cannotMove={movableSelection.length === 0}
+            onCategory={allInMaybeboard ? () => setMoveTargets(movableSelection.map((entry) => entry.id)) : undefined}
             onRemove={() => setRemoveIds(selection.map((entry) => entry.id))}
             onSelectAll={() =>
               setSelectedIds(

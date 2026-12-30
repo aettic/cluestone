@@ -31,10 +31,11 @@ import {
 import { FoldSection } from '@/components/fold-section';
 import { noHover } from '@/components/hover';
 import { DialogButton } from '@/components/dialog';
-import { CardImage, StatusTabs } from '@/components/deck/deck-cards';
+import { CardImage, SelectedMark, StatusTabs, pressProps } from '@/components/deck/deck-cards';
 import { CommanderStack } from '@/components/deck/commander-stack';
 import { CardWithButtons } from '@/components/deck/card-flip';
 import { manaSymbols } from '@/components/mana-symbol-data';
+import type { MenuPoint } from '@/components/context-menu';
 import type { ListEntry } from '@/data/deck-list';
 import { radius, spacing, withAlpha } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -55,6 +56,13 @@ export const pipColors: Record<Pip, string> = {
  * the deck's mana cost and production broken down by color, and how many
  * cards have each role and status.
  */
+export type Picking = {
+  selected: ReadonlySet<string>;
+  selecting: boolean;
+  onSelect: (entry: ListEntry) => void;
+  onMenu: (entry: ListEntry, point: MenuPoint) => void;
+};
+
 export function CommanderPane({
   commanders,
   width,
@@ -64,7 +72,10 @@ export function CommanderPane({
   onAddCommander,
   onAddCompanion,
   onOpen,
+  picking,
 }: {
+  /** Selecting and the right click menu, as for the cards in the list. */
+  picking?: Picking;
   /** Buttons under the commanders to add a commander (while there are fewer than two) or a companion (while there is none). */
   onAddCommander?: () => void;
   onAddCompanion?: () => void;
@@ -85,6 +96,7 @@ export function CommanderPane({
         <Text style={{ color: colors.textMuted }}>No commander yet. Add one from Deck settings.</Text>
       ) : commanders.length === 2 ? (
         <CommanderStack
+          picking={picking}
           // A new primary (from Edit card) starts the stack over with that one in front.
           key={primaryId ?? 'first'}
           commanders={[commanders[0]!, commanders[1]!]} primaryId={primaryId} width={width} onOpen={onOpen} />
@@ -93,9 +105,10 @@ export function CommanderPane({
           {commanders.map((entry) => (
             <CardWithButtons key={entry.id} entry={entry} width={width}>
               {(turn) => (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Commander ${entry.card?.name ?? ''}`} onPress={() => onOpen(entry)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Commander ${entry.card?.name ?? ''}`} {...(picking ? pressProps(entry, undefined, { ...picking, onOpen }) : { onPress: () => onOpen(entry) })}>
                   <CardImage entry={entry} width={width} turn={turn} />
                   <StatusTabs entry={entry} />
+                  {picking?.selected.has(entry.id) && <SelectedMark width={width} />}
                 </Pressable>
               )}
             </CardWithButtons>
@@ -114,8 +127,9 @@ export function CommanderPane({
         {companion && (
           <CardWithButtons entry={companion} width={width}>
             {(turn) => (
-              <Pressable accessibilityRole="button" accessibilityLabel={`Companion ${companion.card?.name ?? ''}`} onPress={() => onOpen(companion)}>
+              <Pressable accessibilityRole="button" accessibilityLabel={`Companion ${companion.card?.name ?? ''}`} {...(picking ? pressProps(companion, undefined, { ...picking, onOpen }) : { onPress: () => onOpen(companion) })}>
                 <CardImage entry={companion} width={width} turn={turn} />
+                {picking?.selected.has(companion.id) && <SelectedMark width={width} />}
               </Pressable>
             )}
           </CardWithButtons>

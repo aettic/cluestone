@@ -139,7 +139,7 @@ export const cardNodes = new Map<
  * A tap opens a card, or selects it while choosing cards. Holding Command,
  * Control or Shift while clicking, or a long press, selects too.
  */
-function pressProps(
+export function pressProps(
   entry: ListEntry,
   moving: Moving | undefined,
   { selecting, onSelect, onOpen, onMenu }: Pick<ViewProps, 'selecting' | 'onSelect' | 'onOpen' | 'onMenu'>,
@@ -201,7 +201,7 @@ function HighlightMark({ width }: { width: number }) {
   );
 }
 
-function SelectedMark({ width }: { width: number }) {
+export function SelectedMark({ width }: { width: number }) {
   const colors = usePalette();
   return (
     <View
