@@ -25,6 +25,14 @@ function loadIcon(code: string): Promise<string | null> {
 }
 
 /**
+ * Draws the icon in one color. Most of Scryfall's icons set no fill at all (so they draw black) and the rest
+ * say fill="#000", so any fill is dropped and the color is set once on the svg itself.
+ */
+function tint(xml: string, color: string): string {
+  return xml.replace(/\sfill="[^"]*"/g, '').replace('<svg', `<svg fill="${color}"`);
+}
+
+/**
  * A set's symbol, from Scryfall's set icons, in the text color. Draws nothing until the icon has loaded,
  * or for a set Scryfall has no icon for.
  */
@@ -43,7 +51,7 @@ export function SetSymbol({ code, height = 22 }: { code: string; height?: number
   if (!xml) return null;
   return (
     <View accessible accessibilityLabel={`${code.toUpperCase()} set symbol`} style={{ width: height * 1.5, height, alignItems: 'center', justifyContent: 'center' }}>
-      <SvgXml xml={xml.replace(/fill="#000"/g, `fill="${colors.text}"`)} width={height * 1.5} height={height} />
+      <SvgXml xml={tint(xml, colors.text)} width={height * 1.5} height={height} />
     </View>
   );
 }
