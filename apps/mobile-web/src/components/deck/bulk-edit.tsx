@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     maxWidth: '100%',
   },
   count: { fontSize: 16, fontWeight: '700', marginRight: spacing.xs, fontVariant: ['tabular-nums'] },
-  button: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.sm },
+  button: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.pill },
   buttonText: { fontSize: 14, fontWeight: '600' },
   disabled: { opacity: 0.4 },
   close: { padding: 6, borderRadius: 999 },
