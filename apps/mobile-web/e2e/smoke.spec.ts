@@ -204,9 +204,25 @@ test('a deck revision keeps a note, written from the Games page', async ({ page 
 });
 
 test('opens the on-device database and creates your profile (shown as Your name)', async ({ page }) => {
-  await page.goto('/settings');
-  await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
+  await page.goto('/settings/account');
   await expect(page.getByText('Your name: You')).toBeVisible();
+  await page.goto('/settings/about');
+  await expect(page.getByText(/Database ready \(schema \d+ of \d+\)/)).toBeVisible();
+});
+
+test('settings open on General beside the category list, and a narrow window lists the categories first', async ({ page }) => {
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: 'General' })).toBeVisible();
+  await expect(page.getByText('Appearance', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByText('Sync commander damage with life', { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings\/play$/);
+
+  await page.setViewportSize({ width: 500, height: 800 });
+  await page.goto('/settings');
+  await expect(page.getByText('Appearance', { exact: true })).toBeHidden();
+  await page.getByRole('button', { name: 'Decks and cards' }).click();
+  await expect(page.getByText('Show archived decks', { exact: true })).toBeVisible();
 });
 
 test('commander damage syncs with life and splits for partners', async ({ page }) => {
@@ -229,7 +245,7 @@ test('commander damage syncs with life and splits for partners', async ({ page }
 });
 
 test('imports games from an Obsidian vault folder', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose vault folder' }).click();
   // Relative to this app's folder, where Playwright runs.
@@ -305,7 +321,7 @@ test('the maybeboard groups cards by the player’s own categories', async ({ pa
 });
 
 test('a game opens beside the timeline where there is room, and on its own page where there is not', async ({ page }) => {
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose vault folder' }).click();
   await (await chooser).setFiles('e2e/fixtures/vault');
@@ -367,7 +383,7 @@ test('comparing two revisions shows the cards that changed first', async ({ page
   const deck = deckUrl.split('/decks/')[1]!.split(/[?/]/)[0]!;
   await importList('1 Brainstorm\n1 Dark Ritual\n10 Island');
   // Two games played with it, so the next change starts a revision.
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose vault folder' }).click();
   await (await chooser).setFiles('e2e/fixtures/vault');
@@ -562,7 +578,7 @@ test('signs in with an email code and signs out', async ({ page }) => {
   });
   await page.route('https://*.powersync.journeyapps.com/**', (route) => route.abort());
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await page.getByLabel('Email').fill('not an email');
   await page.getByRole('button', { name: 'Send code' }).click();
   await expect(page.getByText('Type your email address')).toBeVisible();
@@ -613,7 +629,7 @@ test('Google sign-in on the web goes to the sync server, and an account can be d
   });
 
   // Only the methods the server has turned on are offered.
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await expect(page.getByRole('button', { name: 'Sign in with Google' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in with Apple' })).toHaveCount(0);
 
@@ -628,7 +644,7 @@ test('Google sign-in on the web goes to the sync server, and an account can be d
   // Coming back with a problem shows it in words, and tidies the address.
   await page.goto('/settings?error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked+to+another+user');
   await expect(page.getByText('That Google account is already used by another Cluestone account')).toBeVisible();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings\/account$/);
 
   // Signed in with an email code, Google can be added and the account deleted.
   await page.getByLabel('Email').fill('taylor@example.com');
@@ -675,7 +691,7 @@ test('first sign-in on a device whose account has the same deck asks what to do'
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByText('atraxa').first()).toBeVisible();
 
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   await page.getByLabel('Email').fill('taylor@example.com');
   await page.getByRole('button', { name: 'Send code' }).click();
   await page.getByLabel('Code from the email').fill('123456');
@@ -710,7 +726,7 @@ test('a card named in a game note opens in its deck', async ({ page }) => {
   await page.waitForURL(/\/decks\/[\w-]+/);
   const deckUrl = page.url().split('?')[0]!;
   await importList('1 Brainstorm\n1 Dark Ritual\n10 Island');
-  await page.goto('/settings');
+  await page.goto('/settings/account');
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Choose vault folder' }).click();
   await (await chooser).setFiles('e2e/fixtures/vault');
@@ -746,7 +762,7 @@ test('tips show once, stay closed, and come back from Settings', async ({ page }
   await page.getByRole('button', { name: "Let's go" }).click();
   await expect(page.getByRole('heading', { name: 'Welcome to Cluestone' })).toBeHidden();
   await page.waitForTimeout(1000); // the page is reloaded below, so let the saved setting land first
-  await page.goto('/settings');
+  await page.goto('/settings/general');
   await page.getByRole('button', { name: 'Show tips again' }).click();
   await expect(page.getByRole('button', { name: 'Show tips again' })).toBeDisabled();
   await page.waitForTimeout(1000);
