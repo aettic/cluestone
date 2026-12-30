@@ -1,5 +1,5 @@
-import { Button, Host, Image, Picker } from '@expo/ui/swift-ui';
-import { buttonStyle, pickerStyle, tag, tint } from '@expo/ui/swift-ui/modifiers';
+import { Button, Host, Menu } from '@expo/ui/swift-ui';
+import { buttonStyle, tint } from '@expo/ui/swift-ui/modifiers';
 
 import { usePalette } from '@/theme/use-palette';
 
@@ -19,16 +19,26 @@ export function NativePillButton({ label, systemImage, selected, onPress }: { la
 }
 
 const viewSymbols: Record<string, string> = { grid: 'square.grid.2x2', list: 'list.bullet' };
+const viewNames: Record<string, string> = { grid: 'Grid', list: 'List' };
 
-/** The card view switch (grid or list) as a system segmented control. */
+/**
+ * The card view (grid or list) as a system menu button, the same kind of control as Filter, Sort and Select, so
+ * the whole row behaves alike. (A segmented picker in its place didn't hold with the others while scrolling.)
+ */
 export function NativeViewSwitch({ options, value, onChange }: { options: readonly { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
+  const colors = usePalette();
   return (
     <Host matchContents>
-      <Picker selection={value} onSelectionChange={(key: string) => onChange(key)} modifiers={[pickerStyle('segmented')]}>
+      <Menu label={viewNames[value] ?? 'View'} systemImage={viewSymbols[value] ?? 'square'} modifiers={nativePillModifiers(false, colors.tint)}>
         {options.map((option) => (
-          <Image key={option.key} systemName={(viewSymbols[option.key] ?? 'square') as never} modifiers={[tag(option.key)]} />
+          <Button
+            key={option.key}
+            label={viewNames[option.key] ?? option.label}
+            systemImage={(value === option.key ? 'checkmark' : viewSymbols[option.key]) as never}
+            onPress={() => onChange(option.key)}
+          />
         ))}
-      </Picker>
+      </Menu>
     </Host>
   );
 }
