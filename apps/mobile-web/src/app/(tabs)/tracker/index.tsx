@@ -786,7 +786,7 @@ function trackerTips(swipes: boolean): TipStep[] {
       title: 'Change life',
       text: (
         <>
-          Tap the <Hl>left</Hl> half of a seat to lose life and the <Hl>right</Hl> half to gain it. <Hl>Hold</Hl> to change by 10.
+          Tap the <Hl>left</Hl> half of a seat to lose life and the <Hl>right</Hl> half to gain it. <Hl>Hold</Hl> to change by 10. Tap the <Hl>number</Hl> to type an exact total.
         </>
       ),
       demo: <LifeDemo />,
