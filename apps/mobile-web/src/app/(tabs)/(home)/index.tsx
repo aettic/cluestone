@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import { useSelfProfileId } from '@/data/profile';
 import { CirclePlay, NotebookPen, Plus, type LucideIcon, SquareStack } from 'lucide-react-native';
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { HomeLogo } from '@/components/home/logo-glow';
 import { CardSpotlight } from '@/components/home/card-spotlight';
@@ -19,6 +19,7 @@ import { loadSeatArt, yourSeat } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { useScheme } from '@/theme/color-scheme';
 
 /** The kinds of tile the Recent activity row shows, one of each. */
 const kinds: Activity['kind'][] = ['game', 'created', 'revision'];
@@ -43,7 +44,7 @@ export default function HomeScreen() {
   const router = useRouter();
   const colors = usePalette();
   const small = useSmallScreen();
-  const dark = useColorScheme() !== 'light';
+  const dark = useScheme() !== 'light';
   const [fontsLoaded] = useFonts({ GalataSans: require('../../../../assets/fonts/GalataSans.ttf') });
   const profileId = useSelfProfileId();
   const { data } = useQuery(async () => {

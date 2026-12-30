@@ -1,8 +1,9 @@
 import { createElement } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
+import { useScheme } from '@/theme/color-scheme';
 
 /**
  * A labelled date, picked with the browser's own calendar (an HTML date
@@ -10,7 +11,7 @@ import { usePalette } from '@/theme/use-palette';
  */
 export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (day: string) => void }) {
   const colors = usePalette();
-  const scheme = useColorScheme();
+  const scheme = useScheme();
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.textMuted }]}>{label}</Text>

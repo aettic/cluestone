@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DialogActions, DialogButton } from '@/components/dialog';
 import { errorText } from '@/components/error-details';
@@ -27,6 +27,7 @@ import {
 } from '@cluestone/sync';
 import { getSupabase } from './supabase';
 import { useSession } from './use-session';
+import { useScheme } from '@/theme/color-scheme';
 
 export type SyncPhase =
   /** Not syncing: signed out, or this build has no sync server. */
@@ -353,7 +354,7 @@ function MergeReview({
   onConfirm: (choices: Record<string, DeckChoice>) => void;
   onCancel: () => void;
 }) {
-  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const colors = palette[useScheme() === 'light' ? 'light' : 'dark'];
   const [choices, setChoices] = useState<Record<string, DeckChoice>>({});
   return (
     <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Merge decks">
@@ -398,7 +399,7 @@ function MergeReview({
 }
 
 function GettingCards({ onHide }: { onHide: () => void }) {
-  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const colors = palette[useScheme() === 'light' ? 'light' : 'dark'];
   return (
     <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Syncing">
       <ActivityIndicator />
@@ -415,7 +416,7 @@ function GettingCards({ onHide }: { onHide: () => void }) {
 }
 
 function SettingUp({ onCancel, downloading }: { onCancel: () => void; downloading: boolean }) {
-  const colors = palette[useColorScheme() === 'light' ? 'light' : 'dark'];
+  const colors = palette[useScheme() === 'light' ? 'light' : 'dark'];
   return (
     <View style={[styles.cover, { backgroundColor: colors.background }]} accessibilityLabel="Setting up sync">
       <ActivityIndicator />
