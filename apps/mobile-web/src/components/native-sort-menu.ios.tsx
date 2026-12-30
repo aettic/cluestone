@@ -6,21 +6,20 @@ import { usePalette } from '@/theme/use-palette';
 
 /**
  * The Sort button as a system menu. Drawn as a system button like the rest of the row (Filter, the view switch, Select). One thing to
- * choose is the menu's own list; two or more are submenus ("Group by: Type"), each with a check on the current choice.
+ * choose is the menu's own list; two or more are submenus ("Group by: Type"), each with a check after the current choice's name (a leading check would replace its icon).
  */
 export function NativeSortMenu({ groups, changed }: { groups: readonly SortGroup[]; changed: boolean }) {
   const choices = (group: SortGroup) => [
     ...group.options.map((option) => (
       <Button
         key={option.value}
-        label={option.label}
-        systemImage={group.value === option.value ? 'checkmark' : undefined}
+        label={group.value === option.value ? `${option.label} ✓` : option.label}
         onPress={() => group.onChange(option.value)}
       />
     )),
     <Divider key="divider" />,
-    <Button key="ascending" label="Ascending" systemImage={group.descending ? 'arrow.up' : 'checkmark'} onPress={() => group.onDirection(false)} />,
-    <Button key="descending" label="Descending" systemImage={group.descending ? 'checkmark' : 'arrow.down'} onPress={() => group.onDirection(true)} />,
+    <Button key="ascending" label={group.descending ? 'Ascending' : 'Ascending ✓'} systemImage="arrow.up" onPress={() => group.onDirection(false)} />,
+    <Button key="descending" label={group.descending ? 'Descending ✓' : 'Descending'} systemImage="arrow.down" onPress={() => group.onDirection(true)} />,
   ];
   const colors = usePalette();
   return (
