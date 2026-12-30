@@ -10,17 +10,17 @@ import { isNativeChrome } from '@/components/use-small-screen';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-/** A page's menu as the system's: choices with a check where they're on, and submenus. */
+/** A page's menu as the system's: choices with a check after the name where they're on, and submenus. */
 function menuItems(items: ToolbarMenuItem[]): NonNullable<Extract<NativeStackHeaderItem, { type: 'menu' }>['menu']['items']> {
   return items.map((item) => {
     const icon = item.sfSymbol ? { type: 'sfSymbol' as const, name: item.sfSymbol } : undefined;
     if (item.submenu) return { type: 'submenu' as const, label: item.label, icon, inline: item.inline, items: menuItems(item.submenu) };
     return {
       type: 'action' as const,
-      label: item.label,
+      // The system's own check would take the place of the item's icon, so the current choice is marked after its name.
+      label: item.on ? `${item.label} ✓` : item.label,
       icon,
       destructive: item.destructive,
-      state: item.on === undefined ? undefined : item.on ? ('on' as const) : ('off' as const),
       keepsMenuPresented: item.keepsOpen,
       onPress: item.onPress,
     };

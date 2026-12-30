@@ -81,8 +81,9 @@ function TabsMenuButton() {
     <Stack.Toolbar placement="bottom">
       <Stack.Toolbar.Menu icon={current.sfSymbol} title="Go to" accessibilityLabel={`Go to (now on ${current.label})`} tintColor={colors.tint}>
         {tabButtons.map(({ route: tab, path, label, sfSymbol }) => (
-          <Stack.Toolbar.MenuAction key={tab} icon={sfSymbol} isOn={tab === route} onPress={() => router.navigate(path)}>
-            {label}
+          <Stack.Toolbar.MenuAction key={tab} icon={sfSymbol} onPress={() => router.navigate(path)}>
+            {/* The current tab is marked after its name, so it keeps its icon (the system's check would replace it). */}
+            {tab === route ? `${label} ✓` : label}
           </Stack.Toolbar.MenuAction>
         ))}
       </Stack.Toolbar.Menu>
