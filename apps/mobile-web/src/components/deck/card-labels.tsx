@@ -140,16 +140,14 @@ export function CardLabels({
             }
             toggleRole(id, label);
           }}
+          onAdd={(label) => {
+            setRoles([...selectedLabels, label]);
+            onUseRole?.(roleId(label));
+          }}
           onClose={() => setPicking(false)}
         />
       )}
-      <AddLabel
-        placeholder="New role"
-        onAdd={(label) => {
-          setRoles([...selectedLabels, label]);
-          onUseRole?.(roleId(label));
-        }}
-      />
+
     </View>
   );
 }
@@ -166,12 +164,15 @@ function RolePicker({
   library,
   has,
   onToggle,
+  onAdd,
   onClose,
 }: {
   deckRoles: ReadonlyMap<string, string>;
   library: ReadonlyMap<string, string>;
   has: ReadonlySet<string>;
   onToggle: (id: string, label: string) => void;
+  /** Makes a new role, puts it on the card and adds it to the deck. */
+  onAdd: (label: string) => void;
   onClose: () => void;
 }) {
   const colors = usePalette();
@@ -188,6 +189,7 @@ function RolePicker({
   const firstOther = rows.findIndex(([id]) => !deckRoles.has(id));
   return (
     <Dialog title="Card roles" onClose={onClose} maxWidth={480}>
+      <AddLabel placeholder="New role" onAdd={onAdd} />
       <TextField label="Search roles" clearable value={search} onChangeText={setSearch} placeholder="Find a role" autoCapitalize="none" autoCorrect={false} />
       {rows.slice(0, pickerLimit).map(([id, label], index) => (
         <View key={id} style={{ gap: 6 }}>
