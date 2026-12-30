@@ -13,6 +13,7 @@ import { useDuoBarOptions } from '@/components/duo-bar';
 import { ToolbarActionsProvider } from '@/components/toolbar-actions';
 import { ToolbarInsetProvider } from '@/components/toolbar-inset';
 import { TentSlideshow } from '@/components/tent-slideshow';
+import { SchemeFade } from '@/components/scheme-fade';
 import { WidgetSync } from '@/components/widget-sync';
 import { TrackerSettingsProvider } from '@/components/tracker-settings';
 import { TrackerStatusProvider, useTrackerFullScreen } from '@/components/tracker-status';
@@ -90,6 +91,7 @@ export default function RootLayout() {
           </DatabaseProvider>
         </Suspense>
       </DatabaseErrorBoundary>
+      <SchemeFade />
       {/*
         Cluestone uses the whole screen, like a game: the system's clock and battery are hidden
         everywhere but iPhone Duo. There they show in Apple's side bar, with the app's buttons

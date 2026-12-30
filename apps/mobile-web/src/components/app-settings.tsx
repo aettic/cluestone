@@ -1,6 +1,8 @@
 import { type Currency, isCurrency } from '@cluestone/domain';
 import { readSetting, writeSetting } from '@cluestone/db';
-import { type AppearanceChoice, isAppearanceChoice, setAppearanceChoice, useAppearanceChoice } from '@/theme/color-scheme';
+import { startSchemeFade } from '@/components/scheme-fade';
+import { palette } from '@/theme/colors';
+import { type AppearanceChoice, isAppearanceChoice, setAppearanceChoice, useAppearanceChoice, useScheme } from '@/theme/color-scheme';
 import { isIPhoneDuo } from '@/components/use-small-screen';
 import { useDatabase } from '@/data/database';
 import { onDataChanged } from '@/data/data-changes';
@@ -59,6 +61,7 @@ const seenTipsKey = 'seenTips';
 export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const db = useDatabase();
   const appearance = useAppearanceChoice();
+  const scheme = useScheme();
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
   const [currency, setCurrencyState] = useState<Currency>('usd');
@@ -115,6 +118,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       .finally(() => writing.current.delete(key));
   };
   const setAppearance = (choice: AppearanceChoice) => {
+    startSchemeFade(palette[scheme].background);
     setAppearanceChoice(choice);
     save(appearanceKey, choice);
   };
