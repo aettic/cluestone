@@ -2,7 +2,9 @@
 
 > *Helping Commander players make better decisions before, during, and after every game.*
 
-![Cluestone Logo sketch](images/cluestone-logo-white.png)
+<p align="center">
+    <img src="images/cluestone-logo-small.png">
+</p>
 
 ---
 
