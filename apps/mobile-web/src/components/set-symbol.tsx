@@ -30,15 +30,16 @@ function loadIcon(code: string): Promise<string | null> {
  */
 export function SetSymbol({ code, height = 22 }: { code: string; height?: number }) {
   const colors = usePalette();
-  const [xml, setXml] = useState<string | null>(null);
+  // The icon is kept with its set code, so a new code never shows the last set's symbol while loading.
+  const [loaded, setLoaded] = useState<{ code: string; xml: string | null }>();
   useEffect(() => {
     let current = true;
-    setXml(null);
-    loadIcon(code).then((text) => current && setXml(text));
+    loadIcon(code).then((text) => current && setLoaded({ code, xml: text }));
     return () => {
       current = false;
     };
   }, [code]);
+  const xml = loaded?.code === code ? loaded.xml : null;
   if (!xml) return null;
   return (
     <View accessible accessibilityLabel={`${code.toUpperCase()} set symbol`} style={{ width: height * 1.5, height, alignItems: 'center', justifyContent: 'center' }}>
