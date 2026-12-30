@@ -40,3 +40,12 @@ const styles = StyleSheet.create({
   fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '75%' },
 });
+
+/**
+ * A soft halo in the page color for text that can sit over the banner, so it stays readable
+ * over bright art (dark halo in dark mode, light in light mode).
+ */
+export function useBannerTextShadow() {
+  const colors = usePalette();
+  return { textShadowColor: withAlpha(colors.background, 0.95), textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 7 } as const;
+}

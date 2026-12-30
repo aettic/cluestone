@@ -13,7 +13,7 @@ import {
   writeSetting,
 } from '@cluestone/db';
 import { useAppSettings } from '@/components/app-settings';
-import { DeckBanner } from '@/components/deck/deck-banner';
+import { DeckBanner, useBannerTextShadow } from '@/components/deck/deck-banner';
 import { type PrintedCard, commanderWarnings, companionCheck, formatPrice, mainCount, totalPrice } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -119,6 +119,7 @@ export default function DeckScreen() {
   const db = useDatabase();
   const router = useRouter();
   const colors = usePalette();
+  const halo = useBannerTextShadow();
   const inset = useToolbarInset();
   const { width, height } = useWindowDimensions();
   const wide = width >= 1000;
@@ -651,7 +652,7 @@ export default function DeckScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={`${deck.name}. Deck settings`}
                     onPress={() => setEditing('settings')}>
-                    <Text numberOfLines={1} style={[styles.title, { color: colors.text }]}>
+                    <Text numberOfLines={1} style={[styles.title, { color: colors.text }, halo]}>
                       {deck.name}
                     </Text>
                   </Pressable>
@@ -661,18 +662,18 @@ export default function DeckScreen() {
                     </Tooltip>
                   )}
                   <ManaPips identity={identity} />
-                  <Text style={[styles.meta, { color: colors.textMuted }]}>{count} / 100 cards</Text>
+                  <Text style={[styles.meta, { color: colors.textMuted }, halo]}>{count} / 100 cards</Text>
                   {price.total > 0 && (
                     <Text
                       accessibilityLabel={`Price estimate ${formatPrice(price.total, currency)}${price.unpriced ? `, not counting ${price.unpriced} cards without a price` : ''}`}
-                      style={[styles.meta, { color: colors.textMuted }]}>
+                      style={[styles.meta, { color: colors.textMuted }, halo]}>
                       ≈ {formatPrice(price.total, currency)}
                       {price.unpriced > 0 ? '+' : ''}
                     </Text>
                   )}
-                  {!!deck.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text>}
+                  {!!deck.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }, halo]}>Bracket {deck.bracket_level}</Text>}
                   {filtering && (
-                    <Text style={[styles.meta, { color: colors.textMuted }]}>
+                    <Text style={[styles.meta, { color: colors.textMuted }, halo]}>
                       Showing{' '}
                       {mainShown
                         .filter((entry) => !(entry.commander === 1 && entry.section === 'main'))
@@ -681,7 +682,7 @@ export default function DeckScreen() {
                   )}
                   {filtering && (
                     <Pressable accessibilityRole="button" onPress={() => setFilter(noFilter)} hitSlop={8}>
-                      <Text style={[styles.clear, { color: colors.tint }]}>Clear filters</Text>
+                      <Text style={[styles.clear, { color: colors.tint }, halo]}>Clear filters</Text>
                     </Pressable>
                   )}
                 </>
