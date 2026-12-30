@@ -6,12 +6,14 @@ import {
   deleteDeck,
   deleteMaybeboardCategory,
   renameMaybeboardCategory,
+  getCards,
   saveCards,
   readSetting,
   updateDeck,
   writeSetting,
 } from '@cluestone/db';
 import { useAppSettings } from '@/components/app-settings';
+import { DeckBanner } from '@/components/deck/deck-banner';
 import { type PrintedCard, commanderWarnings, companionCheck, formatPrice, mainCount, totalPrice } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -118,7 +120,7 @@ export default function DeckScreen() {
   const router = useRouter();
   const colors = usePalette();
   const inset = useToolbarInset();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const wide = width >= 1000;
   const compact = width < 700;
   // Between a phone and the sidebar layout (iPhone Duo open, either way up), the stats sit
@@ -181,6 +183,12 @@ export default function DeckScreen() {
   }, [entries, deckCards, companion, companionNote, primaryOracle]);
   const identity = useMemo(() => readColorIdentity(data?.deck?.color_identity ?? null), [data]);
   const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
+  // The banner's art: the deck's chosen artwork, else its first commander's.
+  const coverId = data?.deck?.artwork ?? undefined;
+  const { data: coverArt } = useQuery(async () => (coverId ? (await getCards(db, [coverId])).get(coverId)?.artCrop : undefined), coverId ?? '');
+  const bannerArt = coverArt ?? commanders[0]?.card?.artCrop;
+  // Shorter where height is tight (a phone held sideways).
+  const bannerHeight = height < 500 ? 130 : 210;
   // With two commanders, the primary one (by Oracle ID, so it holds across printings and
   // revisions) shows in front. It's kept as a setting, so it syncs without a new column.
   const primaryId = commanders.find((entry) => entry.card?.oracleId === primaryOracle)?.id;
@@ -625,6 +633,7 @@ export default function DeckScreen() {
           {...keyboardScroll}
           contentInsetAdjustmentBehavior={isNativeChrome ? 'automatic' : undefined}
           contentContainerStyle={[styles.scroll, { paddingTop: (isNativeChrome ? 0 : inset) + spacing.sm, paddingBottom: choosing ? 120 : spacing.md }]}>
+          {deck && bannerArt && <DeckBanner art={bannerArt} height={bannerHeight + (isNativeChrome ? 0 : inset)} />}
           <View style={styles.content}>
             <View style={styles.header}>
               {!isNativeChrome && (
