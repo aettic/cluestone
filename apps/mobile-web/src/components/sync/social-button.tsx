@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     minHeight: 46,
     paddingHorizontal: spacing.md,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
   },
   label: { fontSize: 16, fontWeight: '600' },
