@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { Text, type TextStyle } from 'react-native';
 
 import { setGlyphs } from '@/components/set-glyphs';
-import { useScheme } from '@/theme/color-scheme';
+import { usePalette } from '@/theme/use-palette';
 
 const FAMILY = 'Keyrune';
 const listeners = new Set<() => void>();
@@ -42,23 +42,18 @@ export function setGlyph(code: string): string | undefined {
   return undefined;
 }
 
-// Keyrune's rarity colors. Its common is near black and its silver is dim, so on a dark background both are lightened.
-const lightRarity: Record<string, string> = { common: '#1A1718', uncommon: '#707883', rare: '#A58E4A', mythic: '#BF4427', special: '#652978', bonus: '#BF4427' };
-const darkRarity: Record<string, string> = { common: '#D4D4D8', uncommon: '#A9B3BF', rare: '#D1B65F', mythic: '#E8643F', special: '#A56BC4', bonus: '#E8643F' };
-
 /**
- * A set's symbol (Keyrune, SIL Open Font License) tinted by rarity. Draws nothing for a set Keyrune
+ * A set's symbol (Keyrune, SIL Open Font License) in the text color, one color for every rarity. Draws nothing for a set Keyrune
  * doesn't have, or until the font has loaded.
  */
-export function SetSymbol({ code, rarity, size = 22 }: { code: string; rarity?: string; size?: number }) {
-  const scheme = useScheme();
+export function SetSymbol({ code, size = 22 }: { code: string; size?: number }) {
+  const colors = usePalette();
   const ready = useSyncExternalStore(subscribe, () => loaded, () => false);
   const glyph = setGlyph(code);
   if (!glyph || !ready) return null;
-  const colors = scheme === 'dark' ? darkRarity : lightRarity;
-  const style: TextStyle = { fontFamily: FAMILY, fontSize: size, lineHeight: size + 2, color: colors[rarity ?? 'common'] ?? colors.common };
+  const style: TextStyle = { fontFamily: FAMILY, fontSize: size, lineHeight: size + 2, color: colors.text };
   return (
-    <Text accessibilityLabel={`${code.toUpperCase()} ${rarity ?? ''} set symbol`.trim()} style={style}>
+    <Text accessibilityLabel={`${code.toUpperCase()} set symbol`} style={style}>
       {glyph}
     </Text>
   );
