@@ -1,12 +1,11 @@
-import { Button, Divider, Host, Menu, RNHostView } from '@expo/ui/swift-ui';
-import { ArrowDownUp } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Button, Divider, Host, Menu } from '@expo/ui/swift-ui';
 
-import { PillButton } from '@/components/deck/list-controls';
+import { nativePillModifiers } from '@/components/native-pill-button';
 import type { SortGroup } from '@/components/sort-menu';
+import { usePalette } from '@/theme/use-palette';
 
 /**
- * The Sort button as a system menu. The pill is the menu's label, drawn like the Filter pill beside it. One thing to
+ * The Sort button as a system menu. Drawn as a system button like the rest of the row (Filter, the view switch, Select). One thing to
  * choose is the menu's own list; two or more are submenus ("Group by: Type"), each with a check on the current choice.
  */
 export function NativeSortMenu({ groups, changed }: { groups: readonly SortGroup[]; changed: boolean }) {
@@ -23,16 +22,10 @@ export function NativeSortMenu({ groups, changed }: { groups: readonly SortGroup
     <Button key="ascending" label="Ascending" systemImage={group.descending ? 'arrow.up' : 'checkmark'} onPress={() => group.onDirection(false)} />,
     <Button key="descending" label="Descending" systemImage={group.descending ? 'checkmark' : 'arrow.down'} onPress={() => group.onDirection(true)} />,
   ];
+  const colors = usePalette();
   return (
     <Host matchContents>
-      <Menu
-        label={
-          <RNHostView matchContents>
-            <View pointerEvents="none">
-              <PillButton label="Sort" Icon={ArrowDownUp} selected={changed} />
-            </View>
-          </RNHostView>
-        }>
+      <Menu label="Sort" systemImage="arrow.up.arrow.down" modifiers={nativePillModifiers(changed, colors.tint)}>
         {groups.length === 1
           ? choices(groups[0]!)
           : groups.map((group) => (

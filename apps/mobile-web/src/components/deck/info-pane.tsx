@@ -323,7 +323,7 @@ export function DeckStats({
         <View style={compact ? styles.roleGrid : styles.roleList}>
           {roleRows.map((row) => (
             <View key={row.id} style={compact && styles.roleCell}>
-              <RoleButton id={row.id} label={row.label} count={row.count} chosen={filter.roles} onPress={() => toggle('roles', row.id)} />
+              <RoleButton id={row.id} label={row.label} count={row.count} chosen={filter.roles} onPress={() => toggle('roles', row.id)} translucent />
             </View>
           ))}
         </View>

@@ -629,7 +629,7 @@ export default function DeckScreen() {
       <View style={styles.row}>
         <View style={styles.fill}>
         {/* Fixed behind the scrolling cards, not part of the scrolled content. */}
-        {deck && bannerArt && <DeckBanner art={bannerArt} height={bannerHeight} />}
+        {deck && bannerArt && <DeckBanner art={bannerArt} height={bannerHeight} bleedRight={!wide} />}
         <ScrollView
           ref={scrollRef as never}
           onLayout={(event) => {
