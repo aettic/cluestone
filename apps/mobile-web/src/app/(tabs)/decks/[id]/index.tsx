@@ -11,7 +11,8 @@ import {
   updateDeck,
   writeSetting,
 } from '@cluestone/db';
-import { type PrintedCard, commanderWarnings, companionCheck, mainCount } from '@cluestone/domain';
+import { useAppSettings } from '@/components/app-settings';
+import { type PrintedCard, commanderWarnings, companionCheck, formatPrice, mainCount, totalPrice } from '@cluestone/domain';
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
@@ -135,6 +136,8 @@ export default function DeckScreen() {
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
   const count = mainCount(deckCards);
+  const { currency } = useAppSettings();
+  const price = useMemo(() => totalPrice(entries.filter((entry) => entry.section === 'main'), currency), [entries, currency]);
   const roleIndex = useCardRoleIndex();
   const { define: defineRoles, revision: roleRevision } = useCardRoles();
   const roleLabels = useMemo(() => defineRoles(deckCards), [defineRoles, deckCards]);
@@ -643,6 +646,14 @@ export default function DeckScreen() {
                   )}
                   <ManaPips identity={identity} />
                   <Text style={[styles.meta, { color: colors.textMuted }]}>{count} / 100 cards</Text>
+                  {price.total > 0 && (
+                    <Text
+                      accessibilityLabel={`Price estimate ${formatPrice(price.total, currency)}${price.unpriced ? `, not counting ${price.unpriced} cards without a price` : ''}`}
+                      style={[styles.meta, { color: colors.textMuted }]}>
+                      ≈ {formatPrice(price.total, currency)}
+                      {price.unpriced > 0 ? '+' : ''}
+                    </Text>
+                  )}
                   {!!deck.bracket_level && <Text style={[styles.meta, { color: colors.textMuted }]}>Bracket {deck.bracket_level}</Text>}
                   {filtering && (
                     <Text style={[styles.meta, { color: colors.textMuted }]}>

@@ -1,5 +1,5 @@
 import type { EntryEdit } from '@cluestone/db';
-import { type Finish, type PrintedCard, canBeCommander, gameChangerStatus } from '@cluestone/domain';
+import { type Finish, type PrintedCard, canBeCommander, formatPrice, gameChangerStatus, priceOf } from '@cluestone/domain';
 import { Image } from 'expo-image';
 import {
   ArrowLeft,
@@ -19,6 +19,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
 
+import { useAppSettings } from '@/components/app-settings';
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
@@ -84,6 +85,8 @@ export function CardDialog({
   const card = entry.card;
   const edit = (changes: Extract<EntryEdit, { kind: 'update' }>['changes']) => onEdit([{ kind: 'update', entryId: entry.id, changes }]);
   const name = card?.name ?? 'Card';
+  const { currency } = useAppSettings();
+  const price = priceOf(card, entry.finish, currency);
 
   const faces = card?.images ?? [];
   const { face, flip, style: turning } = useCardFlip(faces.length);
@@ -247,6 +250,7 @@ export function CardDialog({
         {card && (
           <Text style={[styles.meta, { color: colors.textMuted }]}>
             {entry.quantity}x · {card.setName} ({card.set.toUpperCase()}) #{card.collectorNumber} · {finishLabels[entry.finish]}
+            {price !== undefined && ` · ≈ ${formatPrice(price, currency)}`}
           </Text>
         )}
         {card?.gameChanger && (

@@ -44,6 +44,11 @@ describe('toPrintedCard', () => {
     });
   });
 
+  it('keeps Scryfall prices as numbers', () => {
+    expect(toPrintedCard({ ...valgavoth, prices: { usd: '2.10', usd_foil: null, eur: '1.90' } }).prices).toEqual({ usd: 2.1, eur: 1.9 });
+    expect(toPrintedCard(valgavoth).prices).toBeUndefined();
+  });
+
   it('keeps both faces of a double-faced card', () => {
     const card = toPrintedCard({
       ...valgavoth,

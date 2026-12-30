@@ -550,6 +550,16 @@ ${rebuild(
 ALTER TABLE card_printing ADD COLUMN rarity TEXT;
 `,
   },
+  {
+    version: 15,
+    name: 'Prices on cached printings',
+    // Scryfall's daily price estimates (JSON) and when they were fetched. Printings cached earlier have
+    // neither until the next fetch, which missingPrintingIds asks for.
+    sql: `
+ALTER TABLE card_printing ADD COLUMN prices TEXT;
+ALTER TABLE card_printing ADD COLUMN prices_at TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

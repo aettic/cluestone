@@ -37,12 +37,30 @@ const solRing: PrintedCard = {
 
 describe('card cache', () => {
   it('saves and reads back cards, and updates them', async () => {
-    await saveCards(db, [solRing]);
-    expect((await getCards(db, ['p1', 'missing'])).get('p1')).toEqual(solRing);
+    const now = new Date('2026-12-30T00:00:00Z');
+    await saveCards(db, [solRing], now);
+    expect((await getCards(db, ['p1', 'missing'])).get('p1')).toEqual({ ...solRing, pricesAt: now.toISOString() });
     await saveCards(db, [{ ...solRing, setName: 'Updated' }, { ...solRing, id: 'p2', set: 'cmm', collectorNumber: '1' }]);
     const cards = await getCards(db, ['p1', 'p2']);
     expect(cards.get('p1')?.setName).toBe('Updated');
     expect(cards.get('p2')?.oracleId).toBe('o1');
+  });
+});
+
+describe('card prices', () => {
+  it('keeps prices and asks for them again after a day', async () => {
+    const fetched = new Date('2026-12-30T00:00:00Z');
+    await saveCards(db, [{ ...solRing, prices: { usd: 1.5, eurFoil: 3 } }], fetched);
+    const card = (await getCards(db, ['p1'])).get('p1');
+    expect(card?.prices).toEqual({ usd: 1.5, eurFoil: 3 });
+    expect(card?.pricesAt).toBe(fetched.toISOString());
+    const at = fetched.toISOString();
+    await db.runAsync("INSERT INTO profile (id, kind, display_name, created_at, updated_at) VALUES ('me', 'self', 'You', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck (id, profile_id, name, created_at, updated_at) VALUES ('d', 'me', 'Deck', ?, ?)", [at, at]);
+    await db.runAsync("INSERT INTO deck_revision (id, deck_id, number, created_at) VALUES ('r', 'd', 1, ?)", [at]);
+    await db.runAsync("INSERT INTO deck_entry (id, revision_id, printing_id, quantity) VALUES ('e1', 'r', 'p1', 1)", []);
+    expect(await missingPrintingIds(db, new Date('2026-12-30T12:00:00Z'))).toEqual([]);
+    expect(await missingPrintingIds(db, new Date('2026-12-31T12:00:00Z'))).toEqual(['p1']);
   });
 });
 
