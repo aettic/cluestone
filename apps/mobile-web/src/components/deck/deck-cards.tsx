@@ -16,6 +16,7 @@ import { type MenuPoint, holdOpensMenu, menuTrigger } from '@/components/context
 import { type DeckSort, defaultSort, sortIntoGroups } from '@/components/deck/deck-sort';
 import type { ListEntry } from '@/data/deck-list';
 import { mixColors, radius, spacing, withAlpha } from '@/theme/colors';
+import { useBannerTextShadow } from '@/components/deck/deck-banner';
 import { usePalette } from '@/theme/use-palette';
 
 /** Why a card breaks Commander rules (illegal, too many copies, wrong commander), by entry id. Those cards get a red border. */
@@ -297,12 +298,13 @@ export function DeckCards({
 
 function GroupHeader({ group, moving }: { group: Group; moving?: Moving }) {
   const colors = usePalette();
+  const halo = useBannerTextShadow();
   const category = group.category;
   const count = group.entries.reduce((total, entry) => total + entry.quantity, 0);
   return (
     <>
       <View style={[styles.groupHeader, { borderColor: colors.border }]}>
-        <Text style={[styles.groupTitle, { color: colors.text }]}>{group.title}</Text>
+        <Text style={[styles.groupTitle, { color: colors.text }, halo]}>{group.title}</Text>
         {moving && category && (
           <Pressable
             accessibilityRole="button"
@@ -313,7 +315,7 @@ function GroupHeader({ group, moving }: { group: Group; moving?: Moving }) {
             <Pencil size={15} color={colors.textMuted} />
           </Pressable>
         )}
-        <Text style={[styles.groupCount, { color: colors.textMuted }]}>
+        <Text style={[styles.groupCount, { color: colors.textMuted }, halo]}>
           {count}
           {!!group.mdfcLands && ` (${count + group.mdfcLands} with MDFCs)`}
         </Text>
