@@ -22,6 +22,7 @@ import { ActivityIndicator, Animated, Platform, Pressable, ScrollView, StyleShee
 import { useAppSettings } from '@/components/app-settings';
 import { ArtistCredit, CardRules } from '@/components/card-text';
 import { Dialog, DialogActions, DialogButton, DialogText, keyboardScroll } from '@/components/dialog';
+import { NativeIconButton } from '@/components/native-pill-button';
 import { BottomInset, PageSafeArea } from '@/components/page-safe-area';
 import { useToolbarActions, useToolbarBack } from '@/components/toolbar-actions';
 import { useToolbarInset } from '@/components/toolbar-inset';
@@ -228,9 +229,9 @@ export function CardDialog({
         )}
         {(onStep || (card && !readOnly)) && (
           <View style={styles.stepRow}>
-            {onStep && <RoundButton label="Previous card" Icon={ArrowLeft} onPress={() => onStep(-1)} />}
-            {card && !readOnly && <RoundButton label="Choose a printing" Icon={Images} onPress={() => setChoosingPrinting(true)} />}
-            {onStep && <RoundButton label="Next card" Icon={ArrowRight} onPress={() => onStep(1)} />}
+            {onStep && (Platform.OS === 'ios' ? <NativeIconButton label="Previous card" systemImage="arrow.left" onPress={() => onStep(-1)} /> : <RoundButton label="Previous card" Icon={ArrowLeft} onPress={() => onStep(-1)} />)}
+            {card && !readOnly && (Platform.OS === 'ios' ? <NativeIconButton label="Choose a printing" systemImage="photo.on.rectangle.angled" onPress={() => setChoosingPrinting(true)} /> : <RoundButton label="Choose a printing" Icon={Images} onPress={() => setChoosingPrinting(true)} />)}
+            {onStep && (Platform.OS === 'ios' ? <NativeIconButton label="Next card" systemImage="arrow.right" onPress={() => onStep(1)} /> : <RoundButton label="Next card" Icon={ArrowRight} onPress={() => onStep(1)} />)}
           </View>
         )}
       </View>
