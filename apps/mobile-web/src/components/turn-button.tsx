@@ -1,4 +1,4 @@
-import { ArrowRight, Ellipsis } from 'lucide-react-native';
+import { ArrowRight, SlidersHorizontal } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -93,7 +93,7 @@ export function TurnButton({
           style={round ? { marginTop: -size * 0.06 } : undefined}
         />
       ) : (
-        <Ellipsis size={size * 0.42} strokeWidth={2.25} color={colors.text} />
+        <SlidersHorizontal size={size * 0.42} strokeWidth={2.25} color={colors.text} />
       )}
       {tracking && round && (
         <Text
