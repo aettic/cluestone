@@ -139,7 +139,7 @@ export default function DeckScreen() {
   const entries = useMemo(() => data?.entries ?? [], [data]);
   const deckCards = useMemo(() => entries.map(toDeckCard), [entries]);
   const count = mainCount(deckCards);
-  const { currency } = useAppSettings();
+  const { currency, deckBanner } = useAppSettings();
   const price = useMemo(() => totalPrice(entries.filter((entry) => entry.section === 'main'), currency), [entries, currency]);
   const roleIndex = useCardRoleIndex();
   const { define: defineRoles, defineFor, addToDeck, revision: roleRevision } = useCardRoles();
@@ -187,7 +187,7 @@ export default function DeckScreen() {
   // The banner's art: the deck's chosen artwork, else its first commander's.
   const coverId = data?.deck?.artwork ?? undefined;
   const { data: coverArt } = useQuery(async () => (coverId ? (await getCards(db, [coverId])).get(coverId)?.artCrop : undefined), coverId ?? '');
-  const bannerArt = coverArt ?? commanders[0]?.card?.artCrop;
+  const bannerArt = deckBanner === 'off' || (deckBanner === 'custom' && !coverId) ? undefined : deckBanner === 'custom' ? coverArt : (coverArt ?? commanders[0]?.card?.artCrop);
   // Shorter where height is tight (a phone held sideways).
   // Otherwise it scales with the page's width (the art takes about 70% of it), up to 1000, and not under 220.
   const paneWidth = width - (wide ? sidebarWidth : 0);
