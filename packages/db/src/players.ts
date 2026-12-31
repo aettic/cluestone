@@ -30,6 +30,17 @@ export async function renameProfile(db: SqlDatabase, id: string, name: string, n
   ]);
 }
 
+/** Sets a player's picture (a printing id, or null for none) and color (a seat color, or null for none). */
+export async function setProfileLook(
+  db: SqlDatabase,
+  id: string,
+  look: { art: string | null; color: string | null },
+  now: () => Date = () => new Date(),
+) {
+  if (look.color !== null && !/^(red|orange|yellow|green|blue|purple|#[0-9a-f]{6})$/.test(look.color)) throw new Error('That color isn’t one a seat can use.');
+  await db.runAsync('UPDATE profile SET art = ?, color = ?, updated_at = ? WHERE id = ?', [look.art, look.color, now().toISOString(), id]);
+}
+
 /** Your friends, by name. (Not the other players at games others shared with you.) */
 export function listFriends(db: SqlDatabase): Promise<ProfileRow[]> {
   return db.getAllAsync<ProfileRow>(
@@ -46,6 +57,8 @@ export async function createFriend(db: SqlDatabase, name: string, ids: Ids): Pro
     kind: 'guest',
     display_name: cleanName(name, playerNameLimit, 'player'),
     profile_icon: null,
+    art: null,
+    color: null,
     removed_at: null,
     owner_id: null,
     linked_account_id: null,

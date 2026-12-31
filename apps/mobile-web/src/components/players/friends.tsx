@@ -12,7 +12,6 @@ import {
   listFriends,
   listOpponentDecks,
   playerNameLimit,
-  renameProfile,
   saveCards,
   updateOpponentDeck,
 } from '@cluestone/db';
@@ -40,6 +39,8 @@ import { useQuery } from '@/data/use-query';
 import { radius, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { describeError } from '@/components/error-details';
+import { ProfileDialog } from '@/components/players/profile-dialog';
+import { ProfileAvatar } from '@/components/profile-avatar';
 import { InviteDialog } from '@/components/players/invite-dialog';
 import { refreshFriendDecks } from '@/sync/invites';
 import { getSupabase } from '@/sync/supabase';
@@ -69,10 +70,10 @@ export function Friends({ onPage, view = defaultFriendsView }: { onPage?: (open:
   const colors = usePalette();
   const { data, error, reload } = useQuery(async () => {
     const [friends, decks] = await Promise.all([listFriends(db), listOpponentDecks(db)]);
-    const cards = await getCards(
-      db,
-      decks.flatMap((deck) => [deck.commander, deck.partner_commander, deck.artwork].filter((id): id is string => id !== null)),
-    );
+    const cards = await getCards(db, [
+      ...decks.flatMap((deck) => [deck.commander, deck.partner_commander, deck.artwork].filter((id): id is string => id !== null)),
+      ...friends.flatMap((friend) => (friend.art ? [friend.art] : [])),
+    ]);
     return { friends, decks, cards };
   }, 'friends');
   const [editing, setEditing] = useState<Editing>();
@@ -120,8 +121,10 @@ export function Friends({ onPage, view = defaultFriendsView }: { onPage?: (open:
           <View style={styles.friendHeader}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`Rename ${friend.display_name}`}
-              onPress={() => setEditing({ kind: 'rename', friend })}>
+              accessibilityLabel={`Edit ${friend.display_name}`}
+              onPress={() => setEditing({ kind: 'rename', friend })}
+              style={styles.who}>
+              <ProfileAvatar art={friend.art ? data?.cards.get(friend.art)?.artCrop : undefined} color={friend.color} size={32} />
               <Text style={[styles.friendName, { color: colors.text }]}>{friend.display_name}</Text>
             </Pressable>
             {friend.linked_account_id ? (
@@ -219,21 +222,19 @@ export function Friends({ onPage, view = defaultFriendsView }: { onPage?: (open:
         />
       )}
       {editing?.kind === 'rename' && (
-        <NameDialog
+        <ProfileDialog
+          profile={editing.friend}
           title={editing.friend.display_name}
-          initial={editing.friend.display_name}
-          action="Save"
           onClose={close}
-          onSave={async (name) => {
-            await renameProfile(db, editing.friend.id, name);
+          onSaved={() => {
             close();
             reload();
           }}
-          onDelete={async () => {
+          onRemove={async () => {
             const usage = await friendUsage(db, editing.friend.id);
             setEditing({ kind: 'remove', friend: editing.friend, ...usage });
           }}
-          deleteLabel="Remove friend"
+          removeLabel="Remove friend"
         />
       )}
       {editing?.kind === 'remove' && (
@@ -619,6 +620,7 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   friend: { gap: spacing.sm },
   friendHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  who: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   friendName: { fontSize: 22, fontWeight: '700' },
   connected: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 4 },

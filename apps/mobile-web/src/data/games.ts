@@ -21,6 +21,8 @@ export interface TableOptions {
   opponentDecks: OpponentDeckRow[];
   /** Art crops for the decks' tiles, by deck id (yours and your friends'). */
   art: Map<string, string>;
+  /** Art crops for players' pictures, by profile id (yours and your friends'). */
+  profileArt: Map<string, string>;
 }
 
 export async function loadTableOptions(db: SqlDatabase): Promise<TableOptions> {
@@ -34,13 +36,19 @@ export async function loadTableOptions(db: SqlDatabase): Promise<TableOptions> {
       return printing ? [[deck.id, printing] as const] : [];
     }),
   ]);
-  const cards = await getCards(db, [...new Set(covers.values())]);
+  const people = [self, ...friends].filter((profile) => profile.art);
+  const cards = await getCards(db, [...new Set([...covers.values(), ...people.map((profile) => profile.art!)])]);
   const art = new Map<string, string>();
   for (const [deck, printing] of covers) {
     const crop = cards.get(printing)?.artCrop;
     if (crop) art.set(deck, crop);
   }
-  return { self, friends, decks, opponentDecks, art };
+  const profileArt = new Map<string, string>();
+  for (const profile of people) {
+    const crop = cards.get(profile.art!)?.artCrop;
+    if (crop) profileArt.set(profile.id, crop);
+  }
+  return { self, friends, decks, opponentDecks, art, profileArt };
 }
 
 /** Art crops for the decks on a list of games' seats, by printing id. */

@@ -1,4 +1,4 @@
-import { type ProfileRow, latestVersion, renameProfile, schemaVersion } from '@cluestone/db';
+import { type ProfileRow, getCards, latestVersion, schemaVersion } from '@cluestone/db';
 import Constants from 'expo-constants';
 import { Moon, Sun, SunMoon } from 'lucide-react-native';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -9,7 +9,8 @@ import { CardRoleSettings } from '@/components/deck/role-settings';
 import { CustomStatusSettings } from '@/components/deck/status-settings';
 import { ErrorDetails, errorText } from '@/components/error-details';
 import { ObsidianGamesImport } from '@/components/games/obsidian-import';
-import { NameDialog } from '@/components/players/friends';
+import { ProfileDialog } from '@/components/players/profile-dialog';
+import { ProfileAvatar } from '@/components/profile-avatar';
 import { useProppedUp } from '@/components/propped-up';
 import { Body, Card } from '@/components/screen';
 import { SegmentedSwitch } from '@/components/segmented-switch';
@@ -244,18 +245,24 @@ function AccountCards() {
   const { db, status, reload } = useDatabaseStatus();
   const colors = usePalette();
   const [renaming, setRenaming] = useState(false);
+  const [art, setArt] = useState<string>();
+  const artId = status?.profile?.art;
+  useEffect(() => {
+    if (artId) void getCards(db, [artId]).then((cards) => setArt(cards.get(artId)?.artCrop));
+  }, [db, artId]);
   return (
     <>
       <Card>
         <View style={styles.row}>
+          {status?.profile && <ProfileAvatar art={artId ? art : undefined} color={status.profile.color} size={48} />}
           <View style={styles.rowText}>
             <Body>Your name: {status?.profile?.display_name ?? '…'}</Body>
             <Body muted>
-              Shown on your seat and in your games. Everything is stored on this device; signing in is optional.
+              Shown on your seat and in your games, with your picture and color. Everything is stored on this device; signing in is optional.
             </Body>
           </View>
           {status?.profile && (
-            <Pressable accessibilityRole="button" accessibilityLabel="Change your name" onPress={() => setRenaming(true)} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Edit your profile" onPress={() => setRenaming(true)} hitSlop={8}>
               <Text style={[styles.link, { color: colors.tint }]}>Change</Text>
             </Pressable>
           )}
@@ -264,13 +271,11 @@ function AccountCards() {
       <SyncCard />
       <ObsidianGamesImport />
       {renaming && status?.profile && (
-        <NameDialog
-          title="Your name"
-          initial={status.profile.display_name}
-          action="Save"
+        <ProfileDialog
+          profile={status.profile}
+          title="Your profile"
           onClose={() => setRenaming(false)}
-          onSave={async (name) => {
-            if (status.profile) await renameProfile(db, status.profile.id, name);
+          onSaved={() => {
             setRenaming(false);
             reload();
           }}

@@ -7,6 +7,7 @@ import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
 import { type ReactNode, createContext, useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ProfileAvatar } from '@/components/profile-avatar';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Drawer } from '@/components/drawer';
 import { TextField } from '@/components/text-field';
@@ -39,8 +40,8 @@ export function SeatPlayerDialog({
 }: {
   title: string;
   current?: SeatPlayer | null;
-  /** Null clears the seat. */
-  onChoose: (player: SeatPlayer | null) => void;
+  /** Null clears the seat. color: the chosen player's own color when no deck was picked, for a seat to start in. */
+  onChoose: (player: SeatPlayer | null, color?: string | null) => void;
   onClose: () => void;
   /** The live tracker: a Make active button replaces Nobody, which makes this seat's player the one whose turn it is. */
   onMakeActive?: () => void;
@@ -158,6 +159,8 @@ export function SeatPlayerDialog({
               <PlayerTile
                 key={profile.id}
                 name={profile.display_name}
+                art={data.profileArt.get(profile.id)}
+                color={profile.color}
                 selected={current?.profileId === profile.id}
                 onPress={() => setPlayer(profile.id)}
               />
@@ -190,7 +193,7 @@ export function SeatPlayerDialog({
                 onPress={() => onChoose(own ? { profileId: player, deckId: deck.id } : { profileId: player, opponentDeckId: deck.id })}
               />
             ))}
-            <IconDeckTile label="No deck" onPress={() => onChoose({ profileId: player })}>
+            <IconDeckTile label="No deck" onPress={() => onChoose({ profileId: player }, chosen?.color)}>
               <Layers size={26} color={colors.textMuted} />
             </IconDeckTile>
             {!own && (
@@ -263,13 +266,23 @@ function Tile({
   );
 }
 
-function PlayerTile({ name, selected, onPress }: { name: string; selected: boolean; onPress: () => void }) {
+function PlayerTile({
+  name,
+  art,
+  color,
+  selected,
+  onPress,
+}: {
+  name: string;
+  art?: string;
+  color: string | null;
+  selected: boolean;
+  onPress: () => void;
+}) {
   const colors = usePalette();
   return (
     <Tile label={name} selected={selected} onPress={onPress} style={styles.playerTile}>
-      <View style={[styles.avatar, { backgroundColor: selected ? colors.accent : colors.surfaceRaised }]}>
-        <Text style={[styles.initial, { color: selected ? colors.background : colors.text }]}>{name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <ProfileAvatar art={art} color={color} />
       <Text numberOfLines={1} style={[styles.playerName, { color: colors.text }]}>
         {name}
       </Text>
@@ -369,7 +382,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   playerTile: { width: 92, alignItems: 'center' },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 24, fontWeight: '700' },
   playerName: { fontSize: 14, fontWeight: '600', textAlign: 'center', maxWidth: '100%' },
   deckTile: { width: 168 },
   art: { width: '100%', aspectRatio: 1.45, borderRadius: radius.sm },

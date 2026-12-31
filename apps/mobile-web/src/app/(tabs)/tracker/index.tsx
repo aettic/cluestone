@@ -1,4 +1,5 @@
 import {
+  type SeatColor,
   type SeatCount,
   type TrackerGame,
   advanceTurn,
@@ -379,12 +380,15 @@ function Tracker({
               ? { profileId: detail.profile_id, deckId: detail.deck_id, opponentDeckId: detail.opponent_deck_id }
               : undefined;
           })()}
-          onChoose={(player) => {
+          onChoose={(player, profileColor) => {
             const seat = p.seat;
+            // A player with no deck brings their own color along, when they have one.
+            const preset = player && !player.deckId && !player.opponentDeckId && profileColor ? (profileColor as SeatColor) : undefined;
+            if (preset) setGame((current) => changeSeatColor(current, seat, preset));
             // The new deck decides whether the seat has a partner (it comes back on when the deck has one).
             setGame((current) => setPartner(current, seat, false));
             void changeSeats((gameId) =>
-              setGameSeat(db, gameId, seat, player, randomUUID, { color: game.colors[seat], partner: game.partner[seat] }),
+              setGameSeat(db, gameId, seat, player, randomUUID, { color: preset ?? game.colors[seat], partner: game.partner[seat] }),
             );
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
           }}

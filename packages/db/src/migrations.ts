@@ -587,6 +587,15 @@ ${rebuild(
 )}
 `,
   },
+  {
+    version: 17,
+    name: 'Profile artwork and color',
+    // A player's picture (a card printing's art, shown as a circle) and their color (a seat color: named or #rrggbb).
+    sql: `
+ALTER TABLE profile ADD COLUMN art TEXT;
+ALTER TABLE profile ADD COLUMN color TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */
