@@ -29,6 +29,12 @@ const appearanceOptions = [
   { key: 'dark', label: 'Dark', Icon: Moon },
 ] as const;
 
+const deckBannerOptions = [
+  { key: 'off', label: 'Off' },
+  { key: 'always', label: 'Always' },
+  { key: 'custom', label: 'Custom art only' },
+] as const;
+
 const currencyOptions = [
   { key: 'usd', label: 'US dollars ($)' },
   { key: 'eur', label: 'Euros (€)' },
@@ -182,7 +188,7 @@ function PlayCards() {
 }
 
 function DeckCards() {
-  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond } = useAppSettings();
+  const { showArchivedDecks, setShowArchivedDecks, hideUniversesBeyond, setHideUniversesBeyond, deckBanner, setDeckBanner } = useAppSettings();
   return (
     <>
       <SwitchCard label="Show archived decks" value={showArchivedDecks} onChange={setShowArchivedDecks}>
@@ -192,6 +198,18 @@ function DeckCards() {
         Card searches and printing lists start with Universes Beyond printings hidden. Each search has its own switch to show them for a
         while. Off by default.
       </SwitchCard>
+      <Card>
+        <View style={styles.row}>
+          <View style={styles.rowText}>
+            <Body>Deck artwork background</Body>
+            <Body muted>
+              The faded artwork behind a deck’s page. Always shows it, using the commander’s art unless you chose other artwork. Custom
+              art only shows it just for decks where you chose artwork other than the commander’s. Always by default.
+            </Body>
+          </View>
+        </View>
+        <SegmentedSwitch options={deckBannerOptions} value={deckBanner} onChange={setDeckBanner} />
+      </Card>
       <Card>
         <Body>Card statuses</Body>
         <CustomStatusSettings />

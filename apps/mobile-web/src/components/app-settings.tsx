@@ -8,6 +8,12 @@ import { useDatabase } from '@/data/database';
 import { onDataChanged } from '@/data/data-changes';
 import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 
+export type DeckBannerChoice = 'off' | 'always' | 'custom';
+
+export function isDeckBannerChoice(value: unknown): value is DeckBannerChoice {
+  return value === 'off' || value === 'always' || value === 'custom';
+}
+
 interface AppSettings {
   /** Light, dark, or the device's own setting (the default). */
   appearance: AppearanceChoice;
@@ -18,6 +24,9 @@ interface AppSettings {
   /** Whether card searches start with Universes Beyond printings hidden. Off by default. */
   hideUniversesBeyond: boolean;
   setHideUniversesBeyond: (hide: boolean) => void;
+  /** Whether the deck view shows its artwork banner: never, always (the default), or only when the deck has artwork chosen besides its commander's. */
+  deckBanner: DeckBannerChoice;
+  setDeckBanner: (choice: DeckBannerChoice) => void;
   /** Which currency card and deck price estimates show in. US dollars by default. */
   currency: Currency;
   setCurrency: (currency: Currency) => void;
@@ -40,6 +49,8 @@ const AppSettingsContext = createContext<AppSettings>({
   setShowArchivedDecks: () => {},
   hideUniversesBeyond: false,
   setHideUniversesBeyond: () => {},
+  deckBanner: 'always',
+  setDeckBanner: () => {},
   currency: 'usd',
   setCurrency: () => {},
   tentArtSlideshow: isIPhoneDuo,
@@ -54,6 +65,7 @@ const appearanceKey = 'appearance';
 const showArchivedKey = 'showArchivedDecks';
 const hideUniversesBeyondKey = 'hideUniversesBeyond';
 const currencyKey = 'currency';
+const deckBannerKey = 'deckBanner';
 const tentArtSlideshowKey = 'tentArtSlideshow';
 const seenTipsKey = 'seenTips';
 
@@ -64,6 +76,7 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
   const scheme = useScheme();
   const [showArchivedDecks, setShow] = useState(false);
   const [hideUniversesBeyond, setHide] = useState(false);
+  const [deckBanner, setDeckBannerState] = useState<DeckBannerChoice>('always');
   const [currency, setCurrencyState] = useState<Currency>('usd');
   const [tentArtSlideshow, setTent] = useState(isIPhoneDuo);
   const [seenTips, setSeenTips] = useState<string[]>([]);
@@ -87,6 +100,11 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
       }
       read(showArchivedKey, setShow);
       read(hideUniversesBeyondKey, setHide);
+      if (!writing.current.has(deckBannerKey)) {
+        readSetting<unknown>(db, deckBannerKey, 'always').then((value) => {
+          if (!writing.current.has(deckBannerKey)) setDeckBannerState(isDeckBannerChoice(value) ? value : 'always');
+        }, () => {});
+      }
       if (!writing.current.has(currencyKey)) {
         readSetting<unknown>(db, currencyKey, 'usd').then((value) => {
           if (!writing.current.has(currencyKey)) setCurrencyState(isCurrency(value) ? value : 'usd');
@@ -130,6 +148,10 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
     setHide(hide);
     save(hideUniversesBeyondKey, hide);
   };
+  const setDeckBanner = (choice: DeckBannerChoice) => {
+    setDeckBannerState(choice);
+    save(deckBannerKey, choice);
+  };
   const setCurrency = (choice: Currency) => {
     setCurrencyState(choice);
     save(currencyKey, choice);
@@ -159,6 +181,8 @@ export function AppSettingsProvider({ children }: { children: ReactNode }) {
         setShowArchivedDecks,
         hideUniversesBeyond,
         setHideUniversesBeyond,
+        deckBanner,
+        setDeckBanner,
         currency,
         setCurrency,
         tentArtSlideshow,
