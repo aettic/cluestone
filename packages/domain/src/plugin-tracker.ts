@@ -143,6 +143,7 @@ export function fromPluginLifeGame(value: unknown, settings: unknown = {}): Trac
     seatCount,
     startingLife,
     syncCommanderDamage,
+    turnTracking: true,
     startingSeat: game.startingPlayer,
     activeSeat: game.player,
     turn: game.turn,

@@ -16,6 +16,10 @@ import { usePalette } from '@/theme/use-palette';
 export interface TrackerSettings {
   startingLife: number;
   syncCommanderDamage: boolean;
+  /** The default for new games; a game can turn it off in the tracker's Settings. */
+  turnTracking: boolean;
+  /** Shows how long the current turn has lasted, beside the center button. */
+  showTurnTimer: boolean;
   /** Players in the next game; the table's current number until one is applied. */
   seatCount?: SeatCount;
 }
@@ -57,7 +61,8 @@ export function SettingsDialog({
   const changed =
     draft.seatCount !== initial.seatCount ||
     draft.startingLife !== initial.startingLife ||
-    draft.syncCommanderDamage !== initial.syncCommanderDamage;
+    draft.syncCommanderDamage !== initial.syncCommanderDamage ||
+    draft.turnTracking !== initial.turnTracking;
   const question = 'Apply these settings?';
   const explanation = unfinished
     ? 'The current game keeps its settings if you resume it; the new ones are used from the next game.'
@@ -118,6 +123,17 @@ export function SettingsDialog({
           accessibilityLabel="Sync commander damage with life"
           value={draft.syncCommanderDamage}
           onValueChange={(syncCommanderDamage) => setDraft({ ...draft, syncCommanderDamage })}
+          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+          thumbColor="#fff"
+          {...{ activeThumbColor: '#fff' }}
+        />
+      </View>
+      <View style={styles.switchRow}>
+        <DialogText>Track turns</DialogText>
+        <Switch
+          accessibilityLabel="Track turns"
+          value={draft.turnTracking}
+          onValueChange={(turnTracking) => setDraft({ ...draft, turnTracking })}
           trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
           thumbColor="#fff"
           {...{ activeThumbColor: '#fff' }}

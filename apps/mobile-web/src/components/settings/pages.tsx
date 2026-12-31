@@ -157,12 +157,27 @@ function TentArtCard() {
 function PlayCards() {
   const [tracker, setTracker] = useTrackerSettings();
   return (
+    <>
     <SwitchCard
       label="Sync commander damage with life"
       value={tracker.syncCommanderDamage}
       onChange={(syncCommanderDamage) => setTracker({ ...tracker, syncCommanderDamage })}>
       When commander damage goes up, life goes down by the same amount. On by default.
     </SwitchCard>
+    <SwitchCard
+      label="Track turns"
+      value={tracker.turnTracking}
+      onChange={(turnTracking) => setTracker({ ...tracker, turnTracking })}>
+      Shows whose turn it is, the round and the turn button. New games start this way, and a game can turn it off in the
+      tracker&apos;s Settings. On by default.
+    </SwitchCard>
+    <SwitchCard
+      label="Show turn time"
+      value={tracker.showTurnTimer}
+      onChange={(showTurnTimer) => setTracker({ ...tracker, showTurnTimer })}>
+      Shows how long the current turn has lasted, beside the center button of the tracker. Needs turn tracking. Off by default.
+    </SwitchCard>
+    </>
   );
 }
 
