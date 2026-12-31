@@ -1,8 +1,13 @@
 import { loadAsync } from 'expo-font';
 import { useSyncExternalStore } from 'react';
-import type { TextStyle } from 'react-native';
+import { Platform, type TextStyle } from 'react-native';
 
-const style: TextStyle = { fontFamily: 'BebasNeue', fontWeight: 'normal' };
+// On web an unknown family with no fallback renders in the browser's default serif, so name sans-serif fallbacks
+// in case the font file is blocked or dropped after it was marked loaded.
+const style: TextStyle = {
+  fontFamily: Platform.OS === 'web' ? 'BebasNeue, system-ui, -apple-system, "Segoe UI", sans-serif' : 'BebasNeue',
+  fontWeight: 'normal',
+};
 const listeners = new Set<() => void>();
 let loaded = false;
 let started = false;
