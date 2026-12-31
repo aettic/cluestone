@@ -351,14 +351,14 @@ export function FilterDialog({
   );
 }
 
-/** The kebab menu: Deck settings, Log game, Import and Export (and the view, on a phone). */
+/** The kebab menu: Deck settings, Log game, Import, Export and Share link (and the view, on a phone). */
 export function MoreMenu({
   views,
   onChoose,
   onClose,
 }: {
   views?: { label: string; selected: boolean; onPress: () => void }[];
-  onChoose: (action: 'settings' | 'log' | 'analysis' | 'import' | 'export' | 'delete') => void;
+  onChoose: (action: 'settings' | 'log' | 'analysis' | 'import' | 'export' | 'share' | 'delete') => void;
   onClose: () => void;
 }) {
   return (
@@ -380,6 +380,9 @@ export function MoreMenu({
       <DialogActions>
         <DialogButton label="Import" onPress={() => onChoose('import')} />
         <DialogButton label="Export" onPress={() => onChoose('export')} />
+      </DialogActions>
+      <DialogActions>
+        <DialogButton label="Share link" onPress={() => onChoose('share')} />
       </DialogActions>
       <DialogActions>
         <DialogButton label="Delete deck" kind="warning" onPress={() => onChoose('delete')} />
