@@ -1,4 +1,4 @@
-import { type SeatColor, defaultSeatColors } from '@cluestone/domain';
+import { type SeatColor, type SeatColorName, defaultSeatColors } from '@cluestone/domain';
 
 /**
  * Cluestone's colors. The look follows images/home-mockup.png: stone greys
@@ -40,7 +40,7 @@ export const palette: Record<'dark' | 'light', Palette> = {
 };
 
 /** The fixed seat palette from the tracker rules. */
-export const seatColorValues: Record<SeatColor, string> = {
+export const seatColorValues: Record<SeatColorName, string> = {
   red: '#b3362f',
   orange: '#c46a1f',
   yellow: '#b8962a',
@@ -49,9 +49,14 @@ export const seatColorValues: Record<SeatColor, string> = {
   purple: '#7146a6',
 };
 
+/** A seat's color as a #rrggbb value: the named colors have their own shades, a custom color is used as picked. */
+export function seatColorValue(color: SeatColor): string {
+  return color.startsWith('#') ? color : seatColorValues[color as SeatColorName];
+}
+
 /** The color a seat gets in a new game, as a value. */
 export function defaultSeatColorValue(seat: number): string {
-  return seatColorValues[defaultSeatColors[seat] ?? 'red'];
+  return seatColorValue(defaultSeatColors[seat] ?? 'red');
 }
 
 /** A #rrggbb color with transparency, for see-through surfaces. */

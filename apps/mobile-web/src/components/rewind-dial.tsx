@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 
 import { useLifeFont } from '@/components/life-font';
 import type { Point } from '@/components/turn-button';
-import { seatColorValues } from '@/theme/colors';
+import { seatColorValue } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** Smallest signed difference between two angles, in degrees. */
@@ -276,7 +276,7 @@ export function RewindPreview({ game, back }: { game: TrackerGame; back: number 
       <View style={styles.seats}>
         {turnOrder(game.seatCount).map((seat) => (
           <View key={seat} style={styles.seat}>
-            <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />
+            <View style={[styles.dot, { backgroundColor: seatColorValue(game.colors[seat]!) }]} />
             <Text style={[styles.life, { color: colors.text }, snapshot.activeSeat === seat && styles.active]}>{snapshot.life[seat]}</Text>
           </View>
         ))}

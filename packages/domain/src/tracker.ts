@@ -18,7 +18,13 @@ export type SeatCount = (typeof seatCounts)[number];
 
 /** The fixed seat palette. */
 export const seatColors = ['red', 'orange', 'yellow', 'green', 'blue', 'purple'] as const;
-export type SeatColor = (typeof seatColors)[number];
+export type SeatColorName = (typeof seatColors)[number];
+/** A seat's color: one of the named palette, or a custom #rrggbb picked on the color wheel. */
+export type SeatColor = SeatColorName | `#${string}`;
+/** True for a named seat color or a #rrggbb value. */
+export function isSeatColor(value: unknown): value is SeatColor {
+  return typeof value === 'string' && ((seatColors as readonly string[]).includes(value) || /^#[0-9a-f]{6}$/.test(value));
+}
 /** Seat 1, the device owner's, is blue: more ally than enemy. */
 export const defaultSeatColors: readonly SeatColor[] = ['blue', 'red', 'green', 'yellow', 'purple', 'orange'];
 
@@ -271,14 +277,17 @@ export function setSyncCommanderDamage(game: TrackerGame, sync: boolean): Tracke
   return game.syncCommanderDamage === sync ? game : { ...game, syncCommanderDamage: sync };
 }
 
-/** Gives a seat a new color; the seat that had that color takes the old one, so colors stay unique. */
+/** Gives a seat a new color; a seat that already had that color moves to a default color nobody is using, so colors stay unique. */
 export function changeSeatColor(game: TrackerGame, seat: number, color: SeatColor): TrackerGame {
   const previous = game.colors[seat];
   if (!previous || previous === color) return game;
   const colors = [...game.colors];
-  const other = colors.indexOf(color);
-  if (other >= 0) colors[other] = previous;
   colors[seat] = color;
+  const other = colors.findIndex((existing, index) => index !== seat && existing === color);
+  if (other >= 0) {
+    // Prefer a free default; the color the seat just gave up is free too, and wins when nothing else is.
+    colors[other] = defaultSeatColors.find((candidate) => !colors.includes(candidate)) ?? previous;
+  }
   return { ...game, colors };
 }
 

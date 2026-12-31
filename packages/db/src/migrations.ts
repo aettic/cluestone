@@ -560,6 +560,42 @@ ALTER TABLE card_printing ADD COLUMN prices TEXT;
 ALTER TABLE card_printing ADD COLUMN prices_at TEXT;
 `,
   },
+  {
+    version: 16,
+    name: 'Seats can have a custom color',
+    withoutForeignKeys: true,
+    // A seat's color is one of the six named colors or a #rrggbb picked on the color wheel.
+    sql: `
+${rebuild(
+  'game_seat',
+  ['id', 'game_id', 'seat', 'profile_id', 'deck_revision_id', 'opponent_deck_id', 'color', 'partner', 'journal'],
+  `id TEXT PRIMARY KEY NOT NULL,
+  game_id TEXT NOT NULL REFERENCES game (id) ON DELETE CASCADE ${deferred},
+  seat INTEGER NOT NULL CHECK (seat BETWEEN 0 AND 5),
+  profile_id TEXT NOT NULL REFERENCES profile (id) ${deferred},
+  deck_revision_id TEXT,
+  opponent_deck_id TEXT REFERENCES opponent_deck (id) ${deferred},
+  color TEXT NOT NULL CHECK (color IN ('red', 'orange', 'yellow', 'green', 'blue', 'purple') OR color GLOB '#[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+  partner INTEGER NOT NULL DEFAULT 0,
+  journal TEXT,
+  CHECK (deck_revision_id IS NULL OR opponent_deck_id IS NULL)`,
+  [
+    'CREATE INDEX game_seat_game ON game_seat (game_id, seat);',
+    'CREATE INDEX game_seat_profile ON game_seat (profile_id);',
+    'CREATE INDEX game_seat_revision ON game_seat (deck_revision_id);',
+  ],
+)}
+`,
+  },
+  {
+    version: 17,
+    name: 'Profile artwork and color',
+    // A player's picture (a card printing's art, shown as a circle) and their color (a seat color: named or #rrggbb).
+    sql: `
+ALTER TABLE profile ADD COLUMN art TEXT;
+ALTER TABLE profile ADD COLUMN color TEXT;
+`,
+  },
 ];
 
 /** The schema version this code expects. */

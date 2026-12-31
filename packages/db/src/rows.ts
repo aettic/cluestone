@@ -13,6 +13,10 @@ export interface ProfileRow {
   kind: 'self' | 'guest';
   display_name: string;
   profile_icon: string | null;
+  /** The printing whose art is the player's picture (a back-face artwork has its own id); null for none. */
+  art: string | null;
+  /** The player's color, a seat color (named or #rrggbb); null for none. */
+  color: string | null;
   /** When a friend who played in saved games was removed; they're hidden but keep their name on those games. */
   removed_at: string | null;
   /** The account whose profile this is, once signed in; null for rows made on this device. Set by the account, never by the app. */

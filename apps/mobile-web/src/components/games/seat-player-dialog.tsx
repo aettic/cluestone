@@ -1,3 +1,4 @@
+import { type SeatColor, seatColors } from '@cluestone/domain';
 import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { ArtImage } from '@/components/art-image';
@@ -6,12 +7,14 @@ import { ChevronLeft, Layers, Plus, UserPlus } from 'lucide-react-native';
 import { type ReactNode, createContext, useContext, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { ProfileAvatar } from '@/components/profile-avatar';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { Drawer } from '@/components/drawer';
 import { TextField } from '@/components/text-field';
 import { loadTableOptions } from '@/data/games';
 import { useQuery } from '@/data/use-query';
-import { radius, spacing } from '@/theme/colors';
+import { ColorWheel, WheelDisc } from '@/components/color-wheel';
+import { radius, seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { describeError } from '@/components/error-details';
 
@@ -32,16 +35,21 @@ export function SeatPlayerDialog({
   drawer,
   onMakeActive,
   activeSeat,
+  seatColor,
+  onColor,
 }: {
   title: string;
   current?: SeatPlayer | null;
-  /** Null clears the seat. */
-  onChoose: (player: SeatPlayer | null) => void;
+  /** Null clears the seat. color: the chosen player's own color when no deck was picked, for a seat to start in. */
+  onChoose: (player: SeatPlayer | null, color?: string | null) => void;
   onClose: () => void;
   /** The live tracker: a Make active button replaces Nobody, which makes this seat's player the one whose turn it is. */
   onMakeActive?: () => void;
   /** This seat is already the active player. */
   activeSeat?: boolean;
+  /** The seat's color, with the color button in front of the player circles; onColor picks a new one (a seat that had it moves to a free default). */
+  seatColor?: SeatColor;
+  onColor?: (color: SeatColor) => void;
   /** A drawer instead of a centered dialog: from which edge it slides in, and whether it fills only its parent (a seat). */
   drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string; open?: boolean; onClosed?: () => void };
 }) {
@@ -53,6 +61,9 @@ export function SeatPlayerDialog({
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [problem, setProblem] = useState<string>();
+  /** Choosing a color: the named choices, or the wheel. */
+  const [coloring, setColoring] = useState<'choices' | 'wheel'>();
+  const [wheelColor, setWheelColor] = useState<string>(seatColor ? seatColorValue(seatColor) : '#2f6fb3');
 
   const people = data ? [data.self, ...data.friends] : [];
   const chosen = people.find((profile) => profile.id === player);
@@ -98,14 +109,58 @@ export function SeatPlayerDialog({
   const body = (
     <>
       {error && <DialogText muted>Couldn’t load the players: {error}</DialogText>}
-      {data && !player && (
+      {coloring === 'choices' && onColor && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setColoring(undefined)} style={styles.back} hitSlop={8}>
+            <ChevronLeft size={18} color={colors.tint} />
+            <Text style={[styles.backText, { color: colors.tint }]}>Back</Text>
+          </Pressable>
+          <DialogText muted>Seat color</DialogText>
+          <Choices line={!!drawer}>
+            {seatColors.map((name) => (
+              <Tile key={name} label={name[0]!.toUpperCase() + name.slice(1)} selected={seatColor === name} onPress={() => { onColor(name); setColoring(undefined); }} style={styles.playerTile}>
+                <View style={[styles.avatar, { backgroundColor: seatColorValue(name) }]} />
+                <Text style={[styles.playerName, { color: colors.text }]}>{name[0]!.toUpperCase() + name.slice(1)}</Text>
+              </Tile>
+            ))}
+            <Tile label="Custom color" selected={!!seatColor && !(seatColors as readonly string[]).includes(seatColor)} onPress={() => setColoring('wheel')} style={styles.playerTile}>
+              <View style={styles.avatar}>
+                <WheelDisc size={56} />
+              </View>
+              <Text style={[styles.playerName, { color: colors.text }]}>Custom</Text>
+            </Tile>
+          </Choices>
+        </>
+      )}
+      {coloring === 'wheel' && onColor && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to colors" onPress={() => setColoring('choices')} style={styles.back} hitSlop={8}>
+            <ChevronLeft size={18} color={colors.tint} />
+            <Text style={[styles.backText, { color: colors.tint }]}>Colors</Text>
+          </Pressable>
+          <ColorWheel value={wheelColor} onChange={setWheelColor} size={drawer ? 150 : 220} />
+          <View style={styles.row}>
+            <View style={[styles.avatar, { backgroundColor: wheelColor }]} />
+            <DialogButton label="Use this color" onPress={() => { onColor(wheelColor as SeatColor); setColoring(undefined); }} />
+          </View>
+        </>
+      )}
+      {data && !player && !coloring && (
         <>
           <DialogText muted>Who’s sitting here?</DialogText>
           <Choices line={!!drawer}>
+            {onColor && seatColor && (
+              <Tile label="Seat color" onPress={() => setColoring('choices')} style={styles.playerTile}>
+                <View style={[styles.avatar, { backgroundColor: seatColorValue(seatColor) }]} />
+                <Text style={[styles.playerName, { color: colors.textMuted }]}>Color</Text>
+              </Tile>
+            )}
             {people.map((profile) => (
               <PlayerTile
                 key={profile.id}
                 name={profile.display_name}
+                art={data.profileArt.get(profile.id)}
+                color={profile.color}
                 selected={current?.profileId === profile.id}
                 onPress={() => setPlayer(profile.id)}
               />
@@ -119,7 +174,7 @@ export function SeatPlayerDialog({
           </Choices>
         </>
       )}
-      {data && player && (
+      {data && player && !coloring && (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel="Back to players" onPress={showPlayers} style={styles.back} hitSlop={8}>
             <ChevronLeft size={18} color={colors.tint} />
@@ -138,7 +193,7 @@ export function SeatPlayerDialog({
                 onPress={() => onChoose(own ? { profileId: player, deckId: deck.id } : { profileId: player, opponentDeckId: deck.id })}
               />
             ))}
-            <IconDeckTile label="No deck" onPress={() => onChoose({ profileId: player })}>
+            <IconDeckTile label="No deck" onPress={() => onChoose({ profileId: player }, chosen?.color)}>
               <Layers size={26} color={colors.textMuted} />
             </IconDeckTile>
             {!own && (
@@ -211,13 +266,23 @@ function Tile({
   );
 }
 
-function PlayerTile({ name, selected, onPress }: { name: string; selected: boolean; onPress: () => void }) {
+function PlayerTile({
+  name,
+  art,
+  color,
+  selected,
+  onPress,
+}: {
+  name: string;
+  art?: string;
+  color: string | null;
+  selected: boolean;
+  onPress: () => void;
+}) {
   const colors = usePalette();
   return (
     <Tile label={name} selected={selected} onPress={onPress} style={styles.playerTile}>
-      <View style={[styles.avatar, { backgroundColor: selected ? colors.accent : colors.surfaceRaised }]}>
-        <Text style={[styles.initial, { color: selected ? colors.background : colors.text }]}>{name.trim().charAt(0).toUpperCase()}</Text>
-      </View>
+      <ProfileAvatar art={art} color={color} />
       <Text numberOfLines={1} style={[styles.playerName, { color: colors.text }]}>
         {name}
       </Text>
@@ -317,7 +382,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   playerTile: { width: 92, alignItems: 'center' },
   avatar: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontSize: 24, fontWeight: '700' },
   playerName: { fontSize: 14, fontWeight: '600', textAlign: 'center', maxWidth: '100%' },
   deckTile: { width: 168 },
   art: { width: '100%', aspectRatio: 1.45, borderRadius: radius.sm },

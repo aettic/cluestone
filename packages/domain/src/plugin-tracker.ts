@@ -13,6 +13,7 @@
 import {
   type CommanderDamage,
   type SeatColor,
+  type SeatColorName,
   type SeatCount,
   type TrackerGame,
   type TurnSnapshot,
@@ -81,7 +82,7 @@ export function readPluginLifeGame(value: unknown): PluginLifeGame | undefined {
   const used = new Set<SeatColor>();
   const uniqueColors = Array.from({ length: count }, (_, seat) => {
     const color = savedColors[seat];
-    if (!seatColors.includes(color as SeatColor) || used.has(color as SeatColor)) return undefined;
+    if (!seatColors.includes(color as SeatColorName) || used.has(color as SeatColor)) return undefined;
     used.add(color as SeatColor);
     return color as SeatColor;
   });

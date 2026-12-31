@@ -5,7 +5,7 @@ export const settingsCategories = [
   { key: 'general', title: 'General', summary: 'Appearance, card prices, tips', Icon: SlidersHorizontal },
   { key: 'play', title: 'Play', summary: 'Life and commander damage in the tracker', Icon: CirclePlay },
   { key: 'decks', title: 'Decks and cards', summary: 'Archived decks, printings, card statuses and roles', Icon: Layers },
-  { key: 'account', title: 'Account and data', summary: 'Your name, sync, Obsidian import', Icon: UserRound },
+  { key: 'account', title: 'Account and data', summary: 'Your profile, sync, Obsidian import', Icon: UserRound },
   { key: 'about', title: 'About', summary: 'Version, privacy, legal notices', Icon: Info },
 ] as const;
 

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { lossColor, seatName, winColor } from '@/data/games';
-import { radius, seatColorValues, spacing } from '@/theme/colors';
+import { radius, seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** A darker green than winColor, so white text on it stays readable. */
@@ -143,7 +143,7 @@ function SeatTile({
   onPress: () => void;
 }) {
   const colors = usePalette();
-  const color = seatColorValues[game.colors[seat] ?? 'red'];
+  const color = seatColorValue(game.colors[seat] ?? 'red');
   const name = detail ? (detail.player_kind === 'self' ? 'You' : detail.player_name) : `Seat ${seat + 1}`;
   const life = snapshot?.life[seat];
   const damage = (snapshot?.commanderDamage[seat] ?? []).flatMap((slots, source) =>

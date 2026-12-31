@@ -19,7 +19,7 @@ export interface SyncTable {
 export const syncTables: readonly SyncTable[] = [
   {
     name: 'profile',
-    columns: ['id', 'owner_id', 'account_id', 'linked_account_id', 'kind', 'display_name', 'profile_icon', 'removed_at', 'created_at', 'updated_at'],
+    columns: ['id', 'owner_id', 'account_id', 'linked_account_id', 'kind', 'display_name', 'profile_icon', 'art', 'color', 'removed_at', 'created_at', 'updated_at'],
   },
   { name: 'custom_card_status', columns: ['id', 'profile_id', 'label', 'icon', 'color'] },
   { name: 'custom_card_role', columns: ['id', 'profile_id', 'label'] },
