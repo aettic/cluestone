@@ -1,14 +1,16 @@
-import type { PrintedCard } from '@cluestone/domain';
+import { type PrintedCard, type RoleSettings, cardRoles, roleDefinitions, rolesForCard, rolesUsedIn } from '@cluestone/domain';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useEffect, useMemo, useState } from 'react';
 
 import { ArtImage } from '@/components/art-image';
 import { useCardPreview } from '@/components/deck/card-preview';
-import { CardImage, DeckCards, groupEntries, tokenGroups } from '@/components/deck/deck-cards';
+import { CardImage, DeckCards, groupEntries, toDeckCard, tokenGroups } from '@/components/deck/deck-cards';
 import { describeError } from '@/components/error-details';
+import { FoldSection } from '@/components/fold-section';
 import { Body, Card } from '@/components/screen';
 import { SegmentedSwitch } from '@/components/segmented-switch';
 import type { ListEntry } from '@/data/deck-list';
+import { useCardRoleIndex } from '@/data/card-roles';
 import { scryfall } from '@/data/scryfall';
 import { type SharedDeck, fetchSharedDeck } from '@/sync/deck-share';
 import { getSupabase } from '@/sync/supabase';
@@ -63,11 +65,30 @@ export function SharedDeckView({ token }: { token: string }) {
       })) as ListEntry[];
   }, [state]);
 
+  const deck = state.kind === 'ready' ? state.deck : undefined;
+  const ownerRoles = useMemo(() => ownerRoleSettings(deck?.roleSettings ?? {}), [deck]);
+  const roleIndex = useCardRoleIndex(ownerRoles.settings);
+  const roleCards = useMemo(() => {
+    const byOracle = new Map((deck?.annotations ?? []).map((note) => [note.oracleId, note]));
+    return entries
+      .filter((entry) => entry.section === 'main')
+      .map((entry) => ({ entry, deckCard: toDeckCard({ ...entry, annotation: entry.card && byOracle.get(entry.card.oracleId) ? { statuses: [], ...byOracle.get(entry.card.oracleId)! } : undefined } as ListEntry) }));
+  }, [deck, entries]);
+  const roleRows = useMemo(() => {
+    const cards = roleCards.map((card) => card.deckCard);
+    const labels = roleDefinitions(cards, ownerRoles.settings);
+    const shown = new Set([...ownerRoles.universal, ...ownerRoles.deckRoles, ...rolesUsedIn(cards)]);
+    return [...labels]
+      .filter(([id]) => shown.has(id))
+      .map(([id, label]) => ({ id, label, names: roleCards.filter((card) => rolesForCard(card.deckCard, roleIndex).has(id)).map((card) => `${card.entry.quantity > 1 ? `${card.entry.quantity} ` : ''}${card.entry.card?.name ?? 'Unknown card'}`).sort((a, b) => a.localeCompare(b)) }))
+      .filter((row) => row.names.length > 0)
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [roleCards, ownerRoles, roleIndex]);
+
   if (state.kind === 'loading') return <ActivityIndicator />;
   if (state.kind === 'missing') return <Body muted>This link isn’t valid any more. Ask whoever sent it for a new one.</Body>;
   if (state.kind === 'error') return <Body muted>{state.message}</Body>;
-
-  const { deck } = state;
+  if (!deck) return null;
   const commanders = entries.filter((entry) => entry.commander === 1 && entry.section === 'main');
   const groups = [...groupEntries(entries), ...tokenGroups(entries)];
   const count = entries.filter((entry) => entry.section === 'main').reduce((total, entry) => total + entry.quantity, 0);
@@ -91,6 +112,27 @@ export function SharedDeckView({ token }: { token: string }) {
             <CardImage key={entry.id} entry={entry} width={220} />
           ))}
         </View>
+      )}
+      {!!deck.primer && (
+        <FoldSection title="Primer">
+          <Text selectable style={{ color: colors.text, lineHeight: 22 }}>
+            {deck.primer}
+          </Text>
+        </FoldSection>
+      )}
+      {roleRows.length > 0 && (
+        <FoldSection title="Roles" startOpen={false}>
+          <View style={styles.roles}>
+            {roleRows.map((row) => (
+              <View key={row.id} style={styles.role}>
+                <Text style={{ color: colors.text, fontWeight: '600' }}>
+                  {row.label} · {row.names.length}
+                </Text>
+                <Text style={{ color: colors.textMuted }}>{row.names.join(', ')}</Text>
+              </View>
+            ))}
+          </View>
+        </FoldSection>
       )}
       <SegmentedSwitch
         value={view}
@@ -116,7 +158,25 @@ export function SharedDeckView({ token }: { token: string }) {
   );
 }
 
+/** The owner's role settings from the server's setting rows, in the shapes the deck page uses. */
+function ownerRoleSettings(raw: Record<string, unknown>) {
+  const changes: Record<string, { label?: string; deleted?: boolean }> = {};
+  const strings = (value: unknown) => (Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []);
+  let deckRoles: string[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (key.startsWith('builtin-role:') && value && typeof value === 'object') changes[key.slice('builtin-role:'.length)] = value as { label?: string; deleted?: boolean };
+    else if (key.startsWith('deck-roles:')) deckRoles = strings(value);
+  }
+  const tags = (Array.isArray(raw['otag-roles']) ? raw['otag-roles'] : []) as { id: string; label: string; slug: string }[];
+  const settings: Required<RoleSettings> = { changes, tags, custom: [] };
+  // Until the owner changes it, the six default roles are the ones shown in every deck.
+  const universal = 'universal-roles' in raw ? strings(raw['universal-roles']) : cardRoles.map((role) => role.id as string);
+  return { settings, universal, deckRoles };
+}
+
 const styles = StyleSheet.create({
+  roles: { gap: spacing.sm },
+  role: { gap: 2 },
   page: { gap: spacing.lg },
   art: { width: '100%', height: 160, borderRadius: radius.md },
   name: { fontSize: 26, fontWeight: '700' },

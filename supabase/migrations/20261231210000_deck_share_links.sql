@@ -2,8 +2,10 @@
 -- current card list on the web app (cluestone.app/deck/<secret>). The page follows the deck: edits show
 -- up the next time it is opened. Stopping sharing deletes the link, which stops working at once.
 --
--- What the page gets: the deck's name, art, bracket, colors, overview and tags, the owner's display name,
--- and the current revision's cards. It never gets notes, statuses, roles, primer or game history.
+-- What the page gets: the deck's name, art, bracket, colors, overview, primer and tags, the owner's display
+-- name, the current revision's cards, and the card roles (each card's added and removed roles, and the
+-- owner's role settings so labels and which roles show match their deck page). It never gets card notes,
+-- card statuses or game history.
 
 create table public.deck_share (
   id uuid primary key default gen_random_uuid(),
@@ -76,6 +78,18 @@ as $$
     'bracket', d.bracket_level,
     'colorIdentity', d.color_identity::jsonb,
     'overview', d.overview,
+    'primer', d.primer,
+    'annotations', coalesce((
+      select jsonb_agg(jsonb_build_object('oracleId', a.oracle_id, 'addedRoles', a.added_roles::jsonb, 'removedRoles', a.removed_roles::jsonb))
+      from public.deck_card_annotation a
+      where a.deck_id = d.id and (a.added_roles::jsonb <> '[]'::jsonb or a.removed_roles::jsonb <> '[]'::jsonb)
+    ), '[]'::jsonb),
+    'roleSettings', coalesce((
+      select jsonb_object_agg(k.key, k.value::jsonb)
+      from public.app_setting k
+      where k.owner_id = d.owner_id
+        and (k.key like 'builtin-role:%' or k.key in ('otag-roles', 'universal-roles') or k.key = 'deck-roles:' || d.id::text)
+    ), '{}'::jsonb),
     'tags', d.tags::jsonb,
     'updatedAt', d.updated_at,
     'entries', coalesce((

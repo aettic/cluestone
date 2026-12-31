@@ -1,6 +1,6 @@
 import { loadRoleLists, saveRoleLists } from '@cluestone/db';
 import type { SqlDatabase } from '@cluestone/db';
-import { CardRoleIndex, type CardRoleLists, cardRoles } from '@cluestone/domain';
+import { CardRoleIndex, type CardRoleLists, type RoleSettings, cardRoles } from '@cluestone/domain';
 import { useEffect, useMemo, useState } from 'react';
 
 import { useCardRoles } from '@/components/card-roles';
@@ -39,9 +39,11 @@ async function download(db: SqlDatabase, missing: readonly TagList[]): Promise<v
  * lists show right away; when they're missing or a month old, new ones download in the background
  * (about ten seconds per role) and replace them.
  */
-export function useCardRoleIndex(): CardRoleIndex | undefined {
+export function useCardRoleIndex(roleSettings?: Required<RoleSettings>): CardRoleIndex | undefined {
   const db = useDatabase();
-  const { settings } = useCardRoles();
+  const own = useCardRoles().settings;
+  // A shared deck's page uses its owner's roles (renamed, deleted and added ones), not the visitor's.
+  const settings = roleSettings ?? own;
   const wanted = useMemo<TagList[]>(
     () => [
       ...cardRoles.filter(({ id }) => !settings.changes[id]?.deleted).map(({ id }) => ({ id: id as string, slug: id as string })),

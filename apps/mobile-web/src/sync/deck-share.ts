@@ -33,6 +33,11 @@ export interface SharedDeck {
   bracket: number | null;
   colorIdentity: string[] | null;
   overview: string | null;
+  primer: string | null;
+  /** The card roles added or removed by hand, by Oracle card. */
+  annotations: { oracleId: string; addedRoles: string[]; removedRoles: string[] }[];
+  /** The owner's role settings that matter here, by setting name (`builtin-role:<id>`, `otag-roles`, `universal-roles`, `deck-roles:<deck>`). */
+  roleSettings: Record<string, unknown>;
   tags: string[];
   updatedAt: string;
   entries: SharedEntry[];
