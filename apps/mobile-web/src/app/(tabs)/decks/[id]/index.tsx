@@ -69,6 +69,7 @@ import {
   noFilter,
 } from '@/components/deck/deck-dialogs';
 import { ExportDialog, ImportDialog } from '@/components/deck/deck-text-dialogs';
+import { ShareDialog } from '@/components/deck/share-dialog';
 import { CategoryDialog, type DropTarget, MaybeboardSection, TokensSection, type Moving, MoveToCategoryDialog, maybeboardGroups } from '@/components/deck/maybeboard';
 import { CommanderPane, DeckStats } from '@/components/deck/info-pane';
 import { FoldSection } from '@/components/fold-section';
@@ -93,7 +94,7 @@ import { useQuery } from '@/data/use-query';
 import { spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
-type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'statuses' | 'roles' | 'sort';
+type Editing = 'more' | 'settings' | 'filter' | 'delete' | 'import' | 'export' | 'share' | 'statuses' | 'roles' | 'sort';
 
 const viewIcons = { grid: LayoutGrid, list: List };
 const viewSymbols = { grid: 'square.grid.2x2', list: 'list.bullet' } as const;
@@ -521,6 +522,7 @@ export default function DeckScreen() {
       { label: 'Analysis', sfSymbol: 'chart.xyaxis.line', onPress: () => router.push(`/games?deck=${id}`) },
       { label: 'Import', sfSymbol: 'square.and.arrow.down', onPress: () => setEditing('import') },
       { label: 'Export', sfSymbol: 'square.and.arrow.up', onPress: () => setEditing('export') },
+      { label: 'Share link', sfSymbol: 'link', onPress: () => setEditing('share') },
       { label: 'Delete deck', sfSymbol: 'trash', destructive: true, onPress: () => setEditing('delete') },
     ],
   };
@@ -986,6 +988,7 @@ export default function DeckScreen() {
         />
       )}
       {deck && editing === 'export' && <ExportDialog deckName={deck.name} entries={entries} onClose={close} />}
+      {deck && editing === 'share' && <ShareDialog deckId={id} deckName={deck.name} onClose={close} />}
       {deck && editing === 'delete' && (
         <ConfirmDialog
           title={`Delete ${deck.name}?`}

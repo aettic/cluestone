@@ -63,7 +63,7 @@ describe.skipIf(!url)('synced columns match the server', () => {
   });
 
   it('covers every table that syncs', () => {
-    const tables = Object.keys(server).filter((name) => !['invite'].includes(name));
+    const tables = Object.keys(server).filter((name) => !['invite', 'deck_share'].includes(name));
     expect(syncTables.map((table) => table.name).sort()).toEqual(tables.sort());
   });
 });
