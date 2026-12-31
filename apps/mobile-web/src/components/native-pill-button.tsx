@@ -10,3 +10,7 @@ export function NativePillButton(_props: { label: string; systemImage: string; s
 export function NativeViewSwitch(_props: { options: readonly { key: string; label: string }[]; value: string; onChange: (key: string) => void }) {
   return null;
 }
+
+export function NativeIconButton(_props: { label: string; systemImage: string; disabled?: boolean; onPress: () => void }) {
+  return null;
+}
