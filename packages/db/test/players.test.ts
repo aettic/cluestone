@@ -11,6 +11,7 @@ import {
   listOpponentDecks,
   migrate,
   renameProfile,
+  setProfileLook,
   updateOpponentDeck,
 } from '../src';
 import { openTestDatabase } from './node-database';
@@ -27,6 +28,16 @@ beforeEach(async () => {
 afterEach(() => db.close());
 
 describe('players', () => {
+  it('sets a friend’s picture and color, and clears them', async () => {
+    const friend = await createFriend(db, 'Sam', ids);
+    expect(friend.art).toBeNull();
+    await setProfileLook(db, friend.id, { art: 'printing-1', color: '#336699' }, ids.now);
+    expect(await listFriends(db)).toMatchObject([{ art: 'printing-1', color: '#336699' }]);
+    await setProfileLook(db, friend.id, { art: null, color: 'red' }, ids.now);
+    expect(await listFriends(db)).toMatchObject([{ art: null, color: 'red' }]);
+    await expect(setProfileLook(db, friend.id, { art: null, color: 'pink' }, ids.now)).rejects.toThrow('color');
+  });
+
   it('renames your profile', async () => {
     const self = await ensureSelfProfile(db, ids.newId);
     await renameProfile(db, self.id, '  Taylor  ');

@@ -19,6 +19,8 @@ export async function ensureSelfProfile(
     kind: 'self',
     display_name: 'You',
     profile_icon: null,
+    art: null,
+    color: null,
     removed_at: null,
     owner_id: null,
     linked_account_id: null,
