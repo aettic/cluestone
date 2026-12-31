@@ -187,7 +187,12 @@ export default function DeckScreen() {
   // The banner's art: the deck's chosen artwork, else its first commander's.
   const coverId = data?.deck?.artwork ?? undefined;
   const { data: coverArt } = useQuery(async () => (coverId ? (await getCards(db, [coverId])).get(coverId)?.artCrop : undefined), coverId ?? '');
-  const bannerArt = deckBanner === 'off' || (deckBanner === 'custom' && !coverId) ? undefined : deckBanner === 'custom' ? coverArt : (coverArt ?? commanders[0]?.card?.artCrop);
+  // Custom art: chosen artwork that isn't just a commander's own (Use Commander artwork with two commanders keeps that
+  // commander's printing). A different printing of the same commander counts as custom.
+  const customArt =
+    !!coverId && !!coverArt && !commanders.some((entry) => entry.printing_id === coverId || entry.card?.artCrop === coverArt);
+  const bannerArt =
+    deckBanner === 'off' || (deckBanner === 'custom' && !customArt) ? undefined : (coverArt ?? commanders[0]?.card?.artCrop);
   // Shorter where height is tight (a phone held sideways).
   // Otherwise it scales with the page's width (the art takes about 70% of it), up to 1000, and not under 220.
   const paneWidth = width - (wide ? sidebarWidth : 0);
