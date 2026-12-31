@@ -19,10 +19,10 @@ export function formatElapsed(totalSeconds: number): string {
 export function TurnTimer({ turnKey, running }: { turnKey: string; running: boolean }) {
   const lifeFont = useLifeFont();
   const [elapsed, setElapsed] = useState(0);
-  const state = useRef({ key: turnKey, before: 0, since: Date.now() as number | undefined });
+  const state = useRef<{ key: string; before: number; since: number | undefined }>({ key: turnKey, before: 0, since: undefined });
   useEffect(() => {
     const current = state.current;
-    if (current.key !== turnKey) {
+    if (current.key !== turnKey || (current.since === undefined && current.before === 0 && running)) {
       current.key = turnKey;
       current.before = 0;
       current.since = running ? Date.now() : undefined;

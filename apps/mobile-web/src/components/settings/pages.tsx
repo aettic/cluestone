@@ -169,7 +169,7 @@ function PlayCards() {
       value={tracker.turnTracking}
       onChange={(turnTracking) => setTracker({ ...tracker, turnTracking })}>
       Shows whose turn it is, the round and the turn button. New games start this way, and a game can turn it off in the
-      tracker's Settings. On by default.
+      tracker&apos;s Settings. On by default.
     </SwitchCard>
     <SwitchCard
       label="Show turn time"
