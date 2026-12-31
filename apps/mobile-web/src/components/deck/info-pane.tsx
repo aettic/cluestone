@@ -165,6 +165,7 @@ export function DeckStats({
   onFilter,
   games,
   compact,
+  hideStatus,
 }: {
   cards: readonly DeckCard[];
   /** The deck's color identity: "any color" mana counts only for these. */
@@ -183,6 +184,8 @@ export function DeckStats({
    * bars, and Cost beside Production and Status beside Card roles, so more fits on one screen.
    */
   compact?: boolean;
+  /** Left out on a shared deck, where card statuses stay private. */
+  hideStatus?: boolean;
 }) {
   const colors = usePalette();
   const stats = manaStats(cards);
@@ -288,7 +291,7 @@ export function DeckStats({
       {games}
 
       {/* On a small phone the curve takes half the width, with Status beside it. */}
-      {compact ? (
+      {compact && !hideStatus ? (
         <View style={styles.pair}>
           <View style={styles.half}>{curveSection}</View>
           <View style={styles.half}>{statusSection}</View>
@@ -324,7 +327,7 @@ export function DeckStats({
           </FoldSection>
         </View>
       </View>
-      {!compact && statusSection}
+      {!compact && !hideStatus && statusSection}
 
       {/* Folded away at first, unless the cards are being filtered by a role. */}
       <FoldSection title="Card roles" startOpen={filter.roles.length > 0} compact={compact}>
