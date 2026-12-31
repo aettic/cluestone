@@ -4,7 +4,8 @@ import {
   type SeatCount,
   type TrackerGame,
   type TurnSnapshot,
-  seatColors,
+  defaultSeatColors,
+  isSeatColor,
   seatCounts,
 } from '@cluestone/domain';
 
@@ -65,7 +66,7 @@ function isLiveState(value: unknown): value is LiveState {
     (state.turnTracking === undefined || typeof state.turnTracking === 'boolean') &&
     Array.isArray(state.partner) &&
     Array.isArray(state.colors) &&
-    state.colors.every((color) => seatColors.includes(color)) &&
+    state.colors.every(isSeatColor) &&
     Number.isSafeInteger(state.turn) &&
     Number.isSafeInteger(state.round) &&
     Number.isSafeInteger(state.activeSeat)
@@ -129,9 +130,14 @@ export async function writeTrackerGame(
   );
   await db.runAsync('DELETE FROM game_snapshot WHERE game_id = ? AND turn > ?', [id, game.turn]);
   if (ended) await writeEndSnapshot(db, id, game, newId);
-  // Players and decks are chosen separately (game-history.ts); the Partner toggle follows the tracker.
+  // Players and decks are chosen separately (game-history.ts); the Partner toggle and the seat colors follow the tracker.
   for (let seat = 0; seat < game.seatCount; seat++) {
-    await db.runAsync('UPDATE game_seat SET partner = ? WHERE game_id = ? AND seat = ?', [game.partner[seat] ? 1 : 0, id, seat]);
+    await db.runAsync('UPDATE game_seat SET partner = ?, color = ? WHERE game_id = ? AND seat = ?', [
+      game.partner[seat] ? 1 : 0,
+      game.colors[seat] ?? defaultSeatColors[seat] ?? 'red',
+      id,
+      seat,
+    ]);
   }
   await db.runAsync('DELETE FROM game_seat WHERE game_id = ? AND seat >= ?', [id, game.seatCount]);
   for (const snapshot of Object.values(game.history)) {

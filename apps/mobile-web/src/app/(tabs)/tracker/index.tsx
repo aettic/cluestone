@@ -2,6 +2,7 @@ import {
   type SeatCount,
   type TrackerGame,
   advanceTurn,
+  changeSeatColor,
   changeCommanderDamage,
   setCommanderDamage,
   setLife,
@@ -65,7 +66,7 @@ import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-sta
 import { useToolbarActions } from '@/components/toolbar-actions';
 import { TurnTimer } from '@/components/turn-timer';
 import { type Point, TurnButton } from '@/components/turn-button';
-import { radius, seatColorValues, seatDrawerColor, spacing } from '@/theme/colors';
+import { radius, seatColorValue, seatDrawerColor, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 function describeEnding(game: TrackerGame, names: readonly string[]): string {
@@ -392,6 +393,8 @@ function Tracker({
             setPanel(undefined);
           } : undefined}
           activeSeat={game.turnTracking && game.activeSeat === p.seat}
+          seatColor={game.colors[p.seat]}
+          onColor={(color) => setGame((current) => changeSeatColor(current, p.seat, color))}
           onClose={() => {
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
           }}
@@ -493,7 +496,7 @@ function Tracker({
                   testID={`seat-${seat + 1}`}
                   style={[
                     styles.seat,
-                    { backgroundColor: seatColorValues[game.colors[seat]!] },
+                    { backgroundColor: seatColorValue(game.colors[seat]!) },
                     corners,
                     displayCorners,
                     isSeatOut(game, seat) && styles.out,
@@ -501,12 +504,12 @@ function Tracker({
                     swipes && index === 0 && styles.upsideDown,
                     styles.plainSeat,
                   ]}>
-                  {swipes && <CommanderDamageReceived metrics={metrics} active={damageSeat === seat} color={seatDrawerColor(seatColorValues[game.colors[seat]!])} onClose={() => setDamageFor(undefined)} />}
+                  {swipes && <CommanderDamageReceived metrics={metrics} active={damageSeat === seat} color={seatDrawerColor(seatColorValue(game.colors[seat]!))} onClose={() => setDamageFor(undefined)} />}
                   {/* The player drawer waits under the face too, above the damage view, and is uncovered as the face slides up or down. */}
-                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, open: panel.open, onClosed: () => setPanel(undefined), topInset: centerSize / 2, color: seatDrawerColor(seatColorValues[game.colors[seat]!]) })}
+                  {panel?.kind === 'seat' && panel.inline && panel.seat === seat && picker(panel, { from: panel.inline, inline: true, open: panel.open, onClosed: () => setPanel(undefined), topInset: centerSize / 2, color: seatDrawerColor(seatColorValue(game.colors[seat]!)) })}
                   {swipes ? (
                     // The seat's face slides off sideways to reveal the damage view that was waiting underneath.
-                    <SlideAway away={damageSeat === seat} color={seatColorValues[game.colors[seat]!]} corners={{ borderRadius: radius.lg - 3, ...displayCorners }}>
+                    <SlideAway away={damageSeat === seat} color={seatColorValue(game.colors[seat]!)} corners={{ borderRadius: radius.lg - 3, ...displayCorners }}>
                       {seatArt.get(seat) && (
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
                         <SeatArt art={seatArt.get(seat)!} />
@@ -695,7 +698,7 @@ function Tracker({
             round={{
               number: game.round,
               segments: ringSegments(game.seatCount, boardSize.width, boardSize.height),
-              colors: game.colors.map((color) => seatColorValues[color!]),
+              colors: game.colors.map((color) => seatColorValue(color!)),
               opacities: Array.from({ length: game.seatCount }, (_, seat) =>
                 isSeatOut(game, seat) ? 0.1 : hasPlayedThisRound(game, seat) ? 1 : 0.25,
               ),

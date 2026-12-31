@@ -13,7 +13,7 @@ import { useDatabase } from '@/data/database';
 import { loadSeatArt } from '@/data/games';
 import { useQuery } from '@/data/use-query';
 import { describeError } from '@/components/error-details';
-import { seatColorValues, spacing } from '@/theme/colors';
+import { seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /**
@@ -63,7 +63,7 @@ export default function ChangeResultScreen() {
       player: detail?.player_name ?? `Seat ${seat + 1}`,
       deck: detail?.deck_name ?? undefined,
       art: detail?.cover_printing_id ? data?.art.get(detail.cover_printing_id) : undefined,
-      color: seatColorValues[game?.colors[seat] ?? 'red'],
+      color: seatColorValue(game?.colors[seat] ?? 'red'),
     };
   });
 

@@ -4,7 +4,7 @@ import { Flag, Handshake, type LucideIcon, Swords, Trophy } from 'lucide-react-n
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { lossColor, winColor } from '@/data/games';
-import { radius, seatColorValues, spacing } from '@/theme/colors';
+import { radius, seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** A darker green than winColor, so white text on it stays readable. */
@@ -91,7 +91,7 @@ export function ResultBar({
         );
         const tileStyle = [
           styles.tile,
-          { backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderLeftColor: seatColorValues[seatColors[seat] ?? 'red'] },
+          { backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderLeftColor: seatColorValue(seatColors[seat] ?? 'red') },
         ];
         const summary = `${name}${detail?.deck_name ? `, ${detail.deck_name}` : ''}${won ? ', won' : lost ? ', lost' : ''}${endingLife !== undefined ? `, ${endingLife} life` : ''}`;
         return onPickSeat ? (

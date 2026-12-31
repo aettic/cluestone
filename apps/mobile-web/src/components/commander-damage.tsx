@@ -9,7 +9,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useLifeFont } from '@/components/life-font';
 import { LifeTapZones } from '@/components/life-tap-zones';
 import type { SeatMetrics } from '@/components/seat-metrics';
-import { radius, seatColorValues } from '@/theme/colors';
+import { radius, seatColorValue } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 /** One opponent commander whose damage to a seat is being edited. */
@@ -117,7 +117,7 @@ export function CommanderDamageRow({
               styles.indicator,
               { minWidth: circleSize, height: circleSize, borderRadius: circleSize / 2 },
               partner && styles.pill,
-              { backgroundColor: seatColorValues[game.colors[source]!] },
+              { backgroundColor: seatColorValue(game.colors[source]!) },
               values.some((value) => value >= commanderDamageLimit) && styles.lethal,
               pressed && styles.pressed,
             ]}>
@@ -187,7 +187,7 @@ export function CommanderDamageEditor({
     </View>
   );
   return (
-    <View style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValues[game.colors[damage.source]!] }]}>
+    <View style={[StyleSheet.absoluteFill, styles.editor, { backgroundColor: seatColorValue(game.colors[damage.source]!) }]}>
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
       <LifeTapZones label={`Seat ${seat + 1} damage from ${name}:`} noun="damage" iconSize={metrics.iconSize} onChange={onChange} entry={{ value, size: metrics.lifeSize, title: `Commander damage from ${name}`, who: `commander damage from ${name}`, min: 0, onSet }} />
       <View style={[StyleSheet.absoluteFill, styles.center]}>

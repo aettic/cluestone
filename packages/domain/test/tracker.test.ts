@@ -278,10 +278,13 @@ describe('ending, pausing and colors', () => {
     expect(endGame(paused, { kind: 'win', seat: 0 }).status).toBe('completed');
   });
 
-  it('swaps colors so every seat keeps a unique color', () => {
-    const changed = changeSeatColor(game(), 0, 'red');
-    expect(changed.colors).toEqual(['red', 'blue', 'green', 'yellow']);
+  it('moves a seat that had the chosen color to a free default, so colors stay unique', () => {
+    // The bumped seat takes the first default nobody uses (blue, now that seat 0 left it).
+    expect(changeSeatColor(game(), 0, 'red').colors).toEqual(['red', 'blue', 'green', 'yellow']);
     expect(changeSeatColor(game(), 0, 'orange').colors).toEqual(['orange', 'red', 'green', 'yellow']);
+    expect(changeSeatColor(game(), 0, 'green').colors).toEqual(['green', 'red', 'blue', 'yellow']);
+    expect(changeSeatColor(game(), 3, 'blue').colors).toEqual(['yellow', 'red', 'green', 'blue']);
+    expect(changeSeatColor(game(), 0, '#123456').colors).toEqual(['#123456', 'red', 'green', 'yellow']);
   });
 });
 

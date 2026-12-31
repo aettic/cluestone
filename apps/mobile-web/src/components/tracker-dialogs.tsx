@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { Alert, Platform, StyleSheet, Switch, View } from 'react-native';
 
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
-import { seatColorValues, spacing } from '@/theme/colors';
+import { seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 
 export interface TrackerSettings {
@@ -27,7 +27,7 @@ export interface TrackerSettings {
 export const startingLifeChoices = [20, 40, 60] as const;
 
 function SeatDot({ game, seat }: { game: TrackerGame; seat: number }) {
-  return <View style={[styles.dot, { backgroundColor: seatColorValues[game.colors[seat]!] }]} />;
+  return <View style={[styles.dot, { backgroundColor: seatColorValue(game.colors[seat]!) }]} />;
 }
 
 // ---------------------------------------------------------------------------

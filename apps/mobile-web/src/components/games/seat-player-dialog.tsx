@@ -1,3 +1,4 @@
+import { type SeatColor, seatColors } from '@cluestone/domain';
 import { type SeatPlayer, createFriend, createOpponentDeck } from '@cluestone/db';
 import { randomUUID } from 'expo-crypto';
 import { ArtImage } from '@/components/art-image';
@@ -11,7 +12,8 @@ import { Drawer } from '@/components/drawer';
 import { TextField } from '@/components/text-field';
 import { loadTableOptions } from '@/data/games';
 import { useQuery } from '@/data/use-query';
-import { radius, spacing } from '@/theme/colors';
+import { ColorWheel, WheelDisc } from '@/components/color-wheel';
+import { radius, seatColorValue, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
 import { describeError } from '@/components/error-details';
 
@@ -32,6 +34,8 @@ export function SeatPlayerDialog({
   drawer,
   onMakeActive,
   activeSeat,
+  seatColor,
+  onColor,
 }: {
   title: string;
   current?: SeatPlayer | null;
@@ -42,6 +46,9 @@ export function SeatPlayerDialog({
   onMakeActive?: () => void;
   /** This seat is already the active player. */
   activeSeat?: boolean;
+  /** The seat's color, with the color button in front of the player circles; onColor picks a new one (a seat that had it moves to a free default). */
+  seatColor?: SeatColor;
+  onColor?: (color: SeatColor) => void;
   /** A drawer instead of a centered dialog: from which edge it slides in, and whether it fills only its parent (a seat). */
   drawer?: { from: 'top' | 'bottom'; inline?: boolean; topInset?: number; color?: string; open?: boolean; onClosed?: () => void };
 }) {
@@ -53,6 +60,9 @@ export function SeatPlayerDialog({
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [problem, setProblem] = useState<string>();
+  /** Choosing a color: the named choices, or the wheel. */
+  const [coloring, setColoring] = useState<'choices' | 'wheel'>();
+  const [wheelColor, setWheelColor] = useState<string>(seatColor ? seatColorValue(seatColor) : '#2f6fb3');
 
   const people = data ? [data.self, ...data.friends] : [];
   const chosen = people.find((profile) => profile.id === player);
@@ -98,10 +108,52 @@ export function SeatPlayerDialog({
   const body = (
     <>
       {error && <DialogText muted>Couldn’t load the players: {error}</DialogText>}
-      {data && !player && (
+      {coloring === 'choices' && onColor && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => setColoring(undefined)} style={styles.back} hitSlop={8}>
+            <ChevronLeft size={18} color={colors.tint} />
+            <Text style={[styles.backText, { color: colors.tint }]}>Back</Text>
+          </Pressable>
+          <DialogText muted>Seat color</DialogText>
+          <Choices line={!!drawer}>
+            {seatColors.map((name) => (
+              <Tile key={name} label={name[0]!.toUpperCase() + name.slice(1)} selected={seatColor === name} onPress={() => { onColor(name); setColoring(undefined); }} style={styles.playerTile}>
+                <View style={[styles.avatar, { backgroundColor: seatColorValue(name) }]} />
+                <Text style={[styles.playerName, { color: colors.text }]}>{name[0]!.toUpperCase() + name.slice(1)}</Text>
+              </Tile>
+            ))}
+            <Tile label="Custom color" selected={!!seatColor && !(seatColors as readonly string[]).includes(seatColor)} onPress={() => setColoring('wheel')} style={styles.playerTile}>
+              <View style={styles.avatar}>
+                <WheelDisc size={56} />
+              </View>
+              <Text style={[styles.playerName, { color: colors.text }]}>Custom</Text>
+            </Tile>
+          </Choices>
+        </>
+      )}
+      {coloring === 'wheel' && onColor && (
+        <>
+          <Pressable accessibilityRole="button" accessibilityLabel="Back to colors" onPress={() => setColoring('choices')} style={styles.back} hitSlop={8}>
+            <ChevronLeft size={18} color={colors.tint} />
+            <Text style={[styles.backText, { color: colors.tint }]}>Colors</Text>
+          </Pressable>
+          <ColorWheel value={wheelColor} onChange={setWheelColor} size={drawer ? 150 : 220} />
+          <View style={styles.row}>
+            <View style={[styles.avatar, { backgroundColor: wheelColor }]} />
+            <DialogButton label="Use this color" onPress={() => { onColor(wheelColor as SeatColor); setColoring(undefined); }} />
+          </View>
+        </>
+      )}
+      {data && !player && !coloring && (
         <>
           <DialogText muted>Who’s sitting here?</DialogText>
           <Choices line={!!drawer}>
+            {onColor && seatColor && (
+              <Tile label="Seat color" onPress={() => setColoring('choices')} style={styles.playerTile}>
+                <View style={[styles.avatar, { backgroundColor: seatColorValue(seatColor) }]} />
+                <Text style={[styles.playerName, { color: colors.textMuted }]}>Color</Text>
+              </Tile>
+            )}
             {people.map((profile) => (
               <PlayerTile
                 key={profile.id}
@@ -119,7 +171,7 @@ export function SeatPlayerDialog({
           </Choices>
         </>
       )}
-      {data && player && (
+      {data && player && !coloring && (
         <>
           <Pressable accessibilityRole="button" accessibilityLabel="Back to players" onPress={showPlayers} style={styles.back} hitSlop={8}>
             <ChevronLeft size={18} color={colors.tint} />
