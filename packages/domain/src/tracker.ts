@@ -47,6 +47,8 @@ export interface TrackerGame extends TurnSnapshot {
   seatCount: SeatCount;
   startingLife: number;
   syncCommanderDamage: boolean;
+  /** Whether turns and rounds are followed (the turn button, round ring and active seat). On by default. */
+  turnTracking: boolean;
   startingSeat: number;
   /** Seats whose Partner toggle is on: their two commanders are tracked separately. */
   partner: boolean[];
@@ -63,6 +65,7 @@ export interface NewGameOptions {
   seatCount?: SeatCount;
   startingLife?: number;
   syncCommanderDamage?: boolean;
+  turnTracking?: boolean;
   /** Leave out to pick a random starting player. */
   startingSeat?: number;
   partner?: boolean[];
@@ -138,6 +141,7 @@ export function newGame(options: NewGameOptions = {}): TrackerGame {
     seatCount,
     startingLife,
     syncCommanderDamage: options.syncCommanderDamage ?? true,
+    turnTracking: options.turnTracking ?? true,
     startingSeat,
     activeSeat: startingSeat,
     turn: 1,
@@ -280,6 +284,10 @@ export function changeSeatColor(game: TrackerGame, seat: number, color: SeatColo
 
 // ---------------------------------------------------------------------------
 // Turns
+
+export function setTurnTracking(game: TrackerGame, on: boolean): TrackerGame {
+  return game.turnTracking === on ? game : { ...game, turnTracking: on };
+}
 
 /** The seat that plays after `seat`, skipping seats that are out (unless everyone is out). */
 export function nextSeat(game: TrackerGame, seat = game.activeSeat): number {

@@ -26,6 +26,7 @@ import {
   setPartner,
   setStartingSeat,
   setSyncCommanderDamage,
+  setTurnTracking,
   snapshotAt,
   seatRows,
   turnOrder,
@@ -330,5 +331,14 @@ describe('manual entry', () => {
     expect(current.commanderDamage[0]![1]![0]).toBe(9);
     expect(current.life[0]).toBe(start.life[0]);
     expect(setCommanderDamage(current, 0, 1, 0, -1)).toBe(current);
+  });
+});
+
+describe('turn tracking', () => {
+  it('is on for new games and can be turned off', () => {
+    const created = newGame({ seatCount: 4, startingSeat: 0 });
+    expect(created.turnTracking).toBe(true);
+    expect(newGame({ turnTracking: false }).turnTracking).toBe(false);
+    expect(setTurnTracking(created, false).turnTracking).toBe(false);
   });
 });

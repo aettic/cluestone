@@ -13,6 +13,7 @@ import {
   pauseGame,
   resumeGame,
   rewindTo,
+  setTurnTracking,
   hasPlayedThisRound,
   seatRows,
   setActiveSeat,
@@ -62,6 +63,7 @@ import { LifeDemo, SwipeDemo, TurnDemo } from '@/components/tip-demos';
 import { useTrackerSettings } from '@/components/tracker-settings';
 import { useTrackerFullScreen, useTrackerStatus } from '@/components/tracker-status';
 import { useToolbarActions } from '@/components/toolbar-actions';
+import { TurnTimer } from '@/components/turn-timer';
 import { type Point, TurnButton } from '@/components/turn-button';
 import { radius, seatColorValues, seatDrawerColor, spacing } from '@/theme/colors';
 import { usePalette } from '@/theme/use-palette';
@@ -102,7 +104,12 @@ export default function TrackerScreen() {
 function TrackerLoader() {
   const [settings] = useTrackerSettings();
   const saved = useSavedGame(() =>
-    newGame({ seatCount: settings.seatCount ?? 4, startingLife: settings.startingLife, syncCommanderDamage: settings.syncCommanderDamage }),
+    newGame({
+      seatCount: settings.seatCount ?? 4,
+      startingLife: settings.startingLife,
+      syncCommanderDamage: settings.syncCommanderDamage,
+      turnTracking: settings.turnTracking,
+    }),
   );
   const colors = usePalette();
   if (!saved.game) {
@@ -291,7 +298,7 @@ function Tracker({
       setPartnerArt(new Map());
       setCommanderArt(new Map());
     }
-    startOver(newGame({ seatCount, startingLife: using.startingLife, syncCommanderDamage: using.syncCommanderDamage, partner }), {
+    startOver(newGame({ seatCount, startingLife: using.startingLife, syncCommanderDamage: using.syncCommanderDamage, turnTracking: using.turnTracking, partner }), {
       keepSeats: seatCount === game.seatCount,
     });
     if (deckId) {
@@ -357,7 +364,7 @@ function Tracker({
     else setDialog(action);
   };
 
-  const status = playing ? `Round ${game.round}, Turn ${game.turn} · ${names[game.activeSeat]}` : describeEnding(game, names);
+  const status = playing ? (game.turnTracking ? `Round ${game.round}, Turn ${game.turn} · ${names[game.activeSeat]}` : 'Game in progress') : describeEnding(game, names);
   useEffect(() => setStatus(status), [status, setStatus]);
 
   // The player and deck picker for a seat: a dialog, or (iPhone and iPad) a drawer.
@@ -384,7 +391,7 @@ function Tracker({
             setGame((current) => setActiveSeat(current, p.seat));
             setPanel(undefined);
           } : undefined}
-          activeSeat={game.activeSeat === p.seat}
+          activeSeat={game.turnTracking && game.activeSeat === p.seat}
           onClose={() => {
             setPanel(p.back === 'record' ? { kind: 'record' } : undefined);
           }}
@@ -504,7 +511,7 @@ function Tracker({
                         // The deck's art fills the seat as it is; only the dimming of inactive seats touches it.
                         <SeatArt art={seatArt.get(seat)!} />
                       )}
-                      <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
+                      <SeatShade active={game.turnTracking && game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -561,7 +568,7 @@ function Tracker({
                   {seatArt.get(seat) && (
                     <SeatArt art={seatArt.get(seat)!} />
                   )}
-                  <SeatShade active={game.activeSeat === seat} playing={playing} corners={displayCorners} />
+                  <SeatShade active={game.turnTracking && game.activeSeat === seat} playing={playing} corners={displayCorners} />
                   {damageSeat !== undefined && seat !== damageSeat ? null : !swipes && open ? (
                     <CommanderDamageEditor
                       game={game}
@@ -678,9 +685,11 @@ function Tracker({
         ))}
         </LayoutAnimationConfig>
         <View style={styles.center}>
+          <View style={{ width: centerSize, height: centerSize }}>
           <TurnButton
             size={centerSize}
             disabled={!playing || drawerOpen}
+            tracking={game.turnTracking}
             onAdvance={() => setGame((current) => advanceTurn(current))}
             onOpenMenu={setMenuAt}
             round={{
@@ -692,6 +701,12 @@ function Tracker({
               ),
             }}
           />
+          {game.turnTracking && settings.showTurnTimer && playing && (
+            <View style={[styles.timer, { left: centerSize + spacing.md }]}>
+              <TurnTimer turnKey={`${game.turn}:${game.activeSeat}`} running={!paused} />
+            </View>
+          )}
+          </View>
         </View>
       </View>
 
@@ -699,7 +714,7 @@ function Tracker({
         <GameMenu
           center={menuAt}
           centerSize={centerSize}
-          disabled={{ extra: !playing, rewind: !playing || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
+          disabled={{ extra: !playing || !game.turnTracking, rewind: !playing || !game.turnTracking || game.turn <= 1, end: !playing && !paused, pause: !playing && !paused }}
           paused={paused}
           fullScreen={fullScreen}
           game={game}
@@ -720,7 +735,11 @@ function Tracker({
           onApply={(next, startNew) => {
             setSettings(next);
             if (startNew) startNewGame(undefined, next);
-            else close();
+            else {
+              // Turn tracking is the one setting a game in progress can change right away.
+              setGame((current) => setTurnTracking(current, next.turnTracking));
+              close();
+            }
           }}
           onClose={close}
         />
@@ -770,6 +789,7 @@ const styles = StyleSheet.create({
   statusLine: { textAlign: 'center', fontSize: 15, fontWeight: '600', fontVariant: ['tabular-nums'], paddingTop: spacing.xs, marginBottom: -2 },
   board: { flex: 1, position: 'relative', gap: spacing.sm },
   row: { flex: 1, flexDirection: 'row', gap: spacing.sm },
+  timer: { position: 'absolute', top: 0, bottom: 0, justifyContent: 'center', pointerEvents: 'none' },
   center: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', pointerEvents: 'box-none' },
   seat: {
     flex: 1,

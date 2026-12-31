@@ -27,6 +27,7 @@ interface LiveState extends TurnSnapshot {
   seatCount: SeatCount;
   colors: SeatColor[];
   partner: boolean[];
+  turnTracking?: boolean;
 }
 
 const unfinished: readonly GameStatus[] = ['in_progress', 'paused'];
@@ -42,6 +43,7 @@ function liveState(game: TrackerGame): LiveState {
     seatCount: game.seatCount,
     colors: game.colors,
     partner: game.partner,
+    turnTracking: game.turnTracking,
     turn: game.turn,
     round: game.round,
     activeSeat: game.activeSeat,
@@ -60,6 +62,7 @@ function isLiveState(value: unknown): value is LiveState {
     state.life.length === count &&
     Array.isArray(state.commanderDamage) &&
     state.commanderDamage.length === count &&
+    (state.turnTracking === undefined || typeof state.turnTracking === 'boolean') &&
     Array.isArray(state.partner) &&
     Array.isArray(state.colors) &&
     state.colors.every((color) => seatColors.includes(color)) &&
@@ -188,6 +191,7 @@ export async function loadUnfinishedGame(db: SqlDatabase): Promise<{ id: string;
     id: row.id,
     game: {
       ...state,
+      turnTracking: state.turnTracking !== false,
       startingLife: row.starting_life,
       syncCommanderDamage: row.sync_commander_damage === 1,
       startingSeat: row.starting_seat,

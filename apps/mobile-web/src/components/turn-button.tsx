@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight, Ellipsis } from 'lucide-react-native';
 import { type ComponentRef, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -29,6 +29,7 @@ export function TurnButton({
   onAdvance,
   onOpenMenu,
   round,
+  tracking = true,
 }: {
   size: number;
   disabled?: boolean;
@@ -36,6 +37,8 @@ export function TurnButton({
   /** Gets the button's center, so the menu can open around it. */
   onOpenMenu: (center: Point) => void;
   /** Shows the round ring and "Round N" when given. */
+  /** False when the game doesn't track turns: a tap then opens the game menu, with no ring or round. */
+  tracking?: boolean;
   round?: { number: number; segments: RingSegment[]; colors: string[]; opacities: number[] };
 }) {
   const colors = usePalette();
@@ -51,8 +54,8 @@ export function TurnButton({
       ref={button}
       testID="turn-button"
       accessibilityRole="button"
-      accessibilityLabel="Next turn"
-      accessibilityHint="Press and hold for game options"
+      accessibilityLabel={tracking ? 'Next turn' : 'Game options'}
+      accessibilityHint={tracking ? 'Press and hold for game options' : undefined}
       accessibilityState={{ disabled }}
       accessibilityActions={[{ name: 'longpress', label: 'Game options' }]}
       onAccessibilityAction={(event) => {
@@ -60,7 +63,7 @@ export function TurnButton({
       }}
       onPressIn={() => fade(1, glowInMs)}
       onPressOut={() => fade(0, glowOutMs)}
-      onPress={disabled ? undefined : onAdvance}
+      onPress={tracking ? (disabled ? undefined : onAdvance) : openMenu}
       onLongPress={openMenu}
       delayLongPress={holdForMenuMs}
       style={[
@@ -81,14 +84,18 @@ export function TurnButton({
           { borderRadius: size / 2 - border, opacity: glowOpacity },
         ]}
       />
-      {round && <RoundRing size={size - border * 2} segments={round.segments} colors={round.colors} opacities={round.opacities} />}
-      <ArrowRight
-        size={size * (round ? 0.3 : 0.42)}
-        strokeWidth={2.25}
-        color={disabled ? colors.textMuted : colors.text}
-        style={round ? { marginTop: -size * 0.06 } : undefined}
-      />
-      {round && (
+      {tracking && round && <RoundRing size={size - border * 2} segments={round.segments} colors={round.colors} opacities={round.opacities} />}
+      {tracking ? (
+        <ArrowRight
+          size={size * (round ? 0.3 : 0.42)}
+          strokeWidth={2.25}
+          color={disabled ? colors.textMuted : colors.text}
+          style={round ? { marginTop: -size * 0.06 } : undefined}
+        />
+      ) : (
+        <Ellipsis size={size * 0.42} strokeWidth={2.25} color={colors.text} />
+      )}
+      {tracking && round && (
         <Text
           allowFontScaling={false}
           numberOfLines={1}

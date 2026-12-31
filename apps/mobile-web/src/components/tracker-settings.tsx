@@ -7,8 +7,8 @@ import { onDataChanged } from '@/data/data-changes';
 
 type SettingsState = [TrackerSettings, (settings: TrackerSettings) => void];
 
-/** Commander damage syncs with life by default. */
-export const defaultTrackerSettings: TrackerSettings = { startingLife: 40, syncCommanderDamage: true };
+/** Commander damage syncs with life and turns are tracked by default; the turn timer is off. */
+export const defaultTrackerSettings: TrackerSettings = { startingLife: 40, syncCommanderDamage: true, turnTracking: true, showTurnTimer: false };
 
 const TrackerSettingsContext = createContext<SettingsState>([defaultTrackerSettings, () => {}]);
 
