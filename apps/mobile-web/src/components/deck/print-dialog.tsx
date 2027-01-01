@@ -3,6 +3,7 @@ import { Printer } from 'lucide-react-native';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Switch, View } from 'react-native';
 
+import { StatusFilter, entryHasStatuses } from '@/components/deck/deck-text-dialogs';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { describeError } from '@/components/error-details';
 import type { ListEntry } from '@/data/deck-list';
@@ -36,12 +37,13 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
   const [excludeBasics, setExcludeBasics] = useState(true);
   const [blackCorners, setBlackCorners] = useState(true);
   const [paper, setPaper] = useState<PrintPaperSize>('letter');
+  const [onlyStatuses, setOnlyStatuses] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const images = printImages(
     entries.flatMap((entry) =>
-      entry.card && entry.section === 'main'
+      entry.card && entry.section === 'main' && entryHasStatuses(entry, onlyStatuses)
         ? [{ name: entry.card.name, typeLine: entry.card.typeLine, quantity: entry.quantity, images: entry.card.images.flatMap((face) => (face.normal ? [face.normal] : [])) }]
         : [],
     ),
@@ -94,6 +96,7 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
           thumbColor="#fff"
         />
       </View>
+      <StatusFilter entries={entries} chosen={onlyStatuses} onChange={setOnlyStatuses} hint="Only cards with a colored status are printed. None colored: every card." />
       <DialogText muted>Paper size</DialogText>
       <DialogActions>
         {printPaperSizes.map((size) => (
