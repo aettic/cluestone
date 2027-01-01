@@ -8,11 +8,11 @@ const tinyJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 1, 0, 1, 3
 describe('deck print', () => {
   it('skips basic lands and repeats copies', () => {
     const cards = [
-      { name: 'Forest', typeLine: 'Basic Land — Forest', quantity: 10, image: 'f' },
-      { name: 'Sol Ring', typeLine: 'Artifact', quantity: 2, image: 's' },
+      { name: 'Forest', typeLine: 'Basic Land — Forest', quantity: 10, images: ['f'] },
+      { name: 'Sol Ring', typeLine: 'Artifact', quantity: 2, images: ['s', 's-back'] },
     ];
-    expect(printImages(cards, { excludeBasicLands: true })).toEqual(['s', 's']);
-    expect(printImages(cards, { excludeBasicLands: false })).toHaveLength(12);
+    expect(printImages(cards, { excludeBasicLands: true })).toEqual(['s', 's-back', 's', 's-back']);
+    expect(printImages(cards, { excludeBasicLands: false })).toHaveLength(14);
     expect(isBasicLand({ name: 'Snow-Covered Island' })).toBe(true);
   });
 

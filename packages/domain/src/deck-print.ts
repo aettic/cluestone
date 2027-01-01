@@ -24,8 +24,8 @@ export interface PrintCardRef {
   name: string;
   typeLine?: string;
   quantity: number;
-  /** Address of the card face image. */
-  image?: string;
+  /** Addresses of the card's face images, front first. A double-faced card has one per face. */
+  images?: readonly string[];
 }
 
 export function isBasicLand(card: { name: string; typeLine?: string }): boolean {
@@ -33,12 +33,12 @@ export function isBasicLand(card: { name: string; typeLine?: string }): boolean 
   return /^(?:snow-covered )?(?:plains|island|swamp|mountain|forest)$|^wastes$/i.test(card.name);
 }
 
-/** The images to print, one per copy: a card with quantity 3 prints three times. */
+/** The images to print, one per copy: a card with quantity 3 prints three times. Each copy's back face follows its front. */
 export function printImages(cards: readonly PrintCardRef[], options: { excludeBasicLands: boolean }): string[] {
   const images: string[] = [];
   for (const card of cards) {
-    if (!card.image || (options.excludeBasicLands && isBasicLand(card))) continue;
-    for (let copy = 0; copy < card.quantity; copy++) images.push(card.image);
+    if (!card.images?.length || (options.excludeBasicLands && isBasicLand(card))) continue;
+    for (let copy = 0; copy < card.quantity; copy++) images.push(...card.images);
   }
   return images;
 }

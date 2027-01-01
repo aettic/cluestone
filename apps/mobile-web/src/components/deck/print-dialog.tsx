@@ -42,7 +42,7 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
   const images = printImages(
     entries.flatMap((entry) =>
       entry.card && entry.section === 'main'
-        ? [{ name: entry.card.name, typeLine: entry.card.typeLine, quantity: entry.quantity, image: entry.card.images[0]?.normal }]
+        ? [{ name: entry.card.name, typeLine: entry.card.typeLine, quantity: entry.quantity, images: entry.card.images.flatMap((face) => (face.normal ? [face.normal] : [])) }]
         : [],
     ),
     { excludeBasicLands: excludeBasics },
@@ -69,7 +69,7 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
 
   return (
     <Dialog title="Print deck" onClose={onClose}>
-      <DialogText muted>Makes a PDF with the cards at full size, 8 to a page, to cut out.</DialogText>
+      <DialogText muted>Makes a PDF with the cards at full size, 8 to a page, to cut out. Double-faced cards print the back right after the front.</DialogText>
       <View style={styles.switchRow}>
         <View style={styles.switchText}>
           <DialogText>Exclude basic lands</DialogText>
