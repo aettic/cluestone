@@ -1,5 +1,5 @@
 /**
- * Printing a deck as a PDF of proxy sheets: the cards at their real size (2.5 x 3.5 in) in a grid
+ * Printing a deck as a PDF of proxy sheets: the cards at their real size (63 x 88 mm) in a grid
  * that fills left to right, then top to bottom, on landscape pages. A black rectangle sits behind
  * each card so the rounded corners cut out dark, not white. Many card images have white corners of
  * their own, so the black is laid over the card, outside its rounded outline.
@@ -11,9 +11,9 @@ export const printPaperSizes = [
 ] as const;
 export type PrintPaperSize = (typeof printPaperSizes)[number]['key'];
 
-/** Card size in points (72 per inch): 2.5 x 3.5 in. */
-export const printCardWidth = 180;
-export const printCardHeight = 252;
+/** Card size in points (72 per inch): 63 x 88 mm, a real Magic card (slightly smaller than 2.5 x 3.5 in). */
+export const printCardWidth = 178.58;
+export const printCardHeight = 249.45;
 /** The card's corner radius in points (about 3.5 mm). */
 export const printCornerRadius = 9;
 export const printColumns = 4;
