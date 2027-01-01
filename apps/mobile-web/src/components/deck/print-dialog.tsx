@@ -34,6 +34,7 @@ async function savePdf(name: string, bytes: Uint8Array): Promise<void> {
 export function PrintDialog({ deckName, entries, onClose }: { deckName: string; entries: readonly ListEntry[]; onClose: () => void }) {
   const colors = usePalette();
   const [excludeBasics, setExcludeBasics] = useState(true);
+  const [blackCorners, setBlackCorners] = useState(true);
   const [paper, setPaper] = useState<PrintPaperSize>('letter');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -57,7 +58,7 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
         if (!response.ok) throw new Error(`A card image could not be loaded (${response.status}).`);
         cache.set(address, new Uint8Array(await response.arrayBuffer()));
       }
-      await savePdf(deckName, buildPrintPdf(images.map((address) => cache.get(address) as Uint8Array), paper));
+      await savePdf(deckName, buildPrintPdf(images.map((address) => cache.get(address) as Uint8Array), paper, { blackCorners }));
       onClose();
     } catch (caught) {
       setError(describeError(caught));
@@ -77,6 +78,18 @@ export function PrintDialog({ deckName, entries, onClose }: { deckName: string; 
           accessibilityLabel="Exclude basic lands"
           value={excludeBasics}
           onValueChange={setExcludeBasics}
+          trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
+          thumbColor="#fff"
+        />
+      </View>
+      <View style={styles.switchRow}>
+        <View style={styles.switchText}>
+          <DialogText>Black corners</DialogText>
+        </View>
+        <Switch
+          accessibilityLabel="Black corners"
+          value={blackCorners}
+          onValueChange={setBlackCorners}
           trackColor={{ true: colors.tint, false: colors.surfaceRaised }}
           thumbColor="#fff"
         />

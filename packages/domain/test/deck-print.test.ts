@@ -24,13 +24,14 @@ describe('deck print', () => {
     expect(slots[4]!.y).toBeLessThan(slots[0]!.y);
   });
 
-  it('reads JPEG sizes and writes a PDF with black backing rectangles', () => {
+  it('reads JPEG sizes and writes a PDF with black corner masks over the cards', () => {
     expect(jpegInfo(tinyJpeg)).toEqual({ width: 1, height: 1, components: 3 });
     const pdf = Array.from(buildPrintPdf([tinyJpeg, tinyJpeg, tinyJpeg], 'a4'), (byte) => String.fromCharCode(byte)).join('');
     expect(pdf.startsWith('%PDF-1.4')).toBe(true);
     expect(pdf).toContain('/Count 1');
     expect(pdf).toContain('0 0 0 rg');
-    expect(pdf.match(/ re f/g)).toHaveLength(3);
+    expect(pdf.match(/ f\*/g)).toHaveLength(3);
+    expect(Array.from(buildPrintPdf([tinyJpeg], 'a4', { blackCorners: false }), (byte) => String.fromCharCode(byte)).join('')).not.toContain('f*');
     expect(pdf.match(/\/Subtype \/Image/g)).toHaveLength(1);
   });
 });

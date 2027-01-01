@@ -1,7 +1,8 @@
 /**
  * Printing a deck as a PDF of proxy sheets: the cards at their real size (2.5 x 3.5 in) in a grid
  * that fills left to right, then top to bottom, on landscape pages. A black rectangle sits behind
- * each card so the rounded corners cut out dark, not white.
+ * each card so the rounded corners cut out dark, not white. Many card images have white corners of
+ * their own, so the black is laid over the card, outside its rounded outline.
  */
 
 export const printPaperSizes = [
@@ -13,6 +14,8 @@ export type PrintPaperSize = (typeof printPaperSizes)[number]['key'];
 /** Card size in points (72 per inch): 2.5 x 3.5 in. */
 export const printCardWidth = 180;
 export const printCardHeight = 252;
+/** The card's corner radius in points (about 3.5 mm). */
+export const printCornerRadius = 9;
 export const printColumns = 4;
 export const printRows = 2;
 export const printCardsPerPage = printColumns * printRows;
@@ -88,13 +91,28 @@ function latin1(text: string): Uint8Array {
   for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
   return bytes;
 }
+/** Fills the card's rectangle except its rounded outline (even-odd), leaving black only in the four corners. */
+function cornerMask(x: number, y: number): string {
+  const r = printCornerRadius;
+  const k = r * 0.5523;
+  const [w, h] = [printCardWidth, printCardHeight];
+  const n = number;
+  return (
+    `${n(x)} ${n(y)} ${w} ${h} re\n` +
+    `${n(x + r)} ${n(y)} m ${n(x + w - r)} ${n(y)} l ${n(x + w - r + k)} ${n(y)} ${n(x + w)} ${n(y + r - k)} ${n(x + w)} ${n(y + r)} c\n` +
+    `${n(x + w)} ${n(y + h - r)} l ${n(x + w)} ${n(y + h - r + k)} ${n(x + w - r + k)} ${n(y + h)} ${n(x + w - r)} ${n(y + h)} c\n` +
+    `${n(x + r)} ${n(y + h)} l ${n(x + r - k)} ${n(y + h)} ${n(x)} ${n(y + h - r + k)} ${n(x)} ${n(y + h - r)} c\n` +
+    `${n(x)} ${n(y + r)} l ${n(x)} ${n(y + r - k)} ${n(x + r - k)} ${n(y)} ${n(x + r)} ${n(y)} c h f*\n`
+  );
+}
 const number = (value: number) => (Math.round(value * 100) / 100).toString();
 
 /**
  * Builds the PDF. `images` has one JPEG per card to print, in order; the same bytes may appear
  * more than once (copies) and are stored once. Pages are landscape, 4 x 2 cards.
  */
-export function buildPrintPdf(images: readonly Uint8Array[], paper: PrintPaperSize): Uint8Array {
+export function buildPrintPdf(images: readonly Uint8Array[], paper: PrintPaperSize, options: { blackCorners?: boolean } = {}): Uint8Array {
+  const blackCorners = options.blackCorners ?? true;
   const size = printPaperSizes.find((option) => option.key === paper) ?? printPaperSizes[0];
   const slots = printSlots(paper);
   const chunks: Uint8Array[] = [];
@@ -135,15 +153,18 @@ export function buildPrintPdf(images: readonly Uint8Array[], paper: PrintPaperSi
   for (let page = 0; page < pageCount; page++) {
     const pageImages = images.slice(page * printCardsPerPage, (page + 1) * printCardsPerPage);
     const used = [...new Set(pageImages.map((image) => indexOf.get(image) as number))];
-    let content = '0 0 0 rg\n';
-    pageImages.forEach((_, index) => {
-      const slot = slots[index] ?? { x: 0, y: 0 };
-      content += `${number(slot.x)} ${number(slot.y)} ${printCardWidth} ${printCardHeight} re f\n`;
-    });
+    let content = '';
     pageImages.forEach((image, index) => {
       const slot = slots[index] ?? { x: 0, y: 0 };
       content += `q ${printCardWidth} 0 0 ${printCardHeight} ${number(slot.x)} ${number(slot.y)} cm /Im${indexOf.get(image)} Do Q\n`;
     });
+    if (blackCorners) {
+      content += '0 0 0 rg\n';
+      pageImages.forEach((_, index) => {
+        const slot = slots[index] ?? { x: 0, y: 0 };
+        content += cornerMask(slot.x, slot.y);
+      });
+    }
     startObject(pageId(page));
     write(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${number(size.width)} ${number(size.height)}] /Contents ${contentId(page)} 0 R /Resources << /XObject << ${used.map((index) => `/Im${index} ${imageId(index)} 0 R`).join(' ')} >> >> >>\nendobj\n`,
