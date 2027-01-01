@@ -18,15 +18,15 @@ describe('deck print', () => {
 
   it('fills the grid left to right, then top down', () => {
     const slots = printSlots('letter');
-    expect(slots[1].x).toBeGreaterThan(slots[0].x);
-    expect(slots[1].y).toBe(slots[0].y);
-    expect(slots[4].x).toBe(slots[0].x);
-    expect(slots[4].y).toBeLessThan(slots[0].y);
+    expect(slots[1]!.x).toBeGreaterThan(slots[0]!.x);
+    expect(slots[1]!.y).toBe(slots[0]!.y);
+    expect(slots[4]!.x).toBe(slots[0]!.x);
+    expect(slots[4]!.y).toBeLessThan(slots[0]!.y);
   });
 
   it('reads JPEG sizes and writes a PDF with black backing rectangles', () => {
     expect(jpegInfo(tinyJpeg)).toEqual({ width: 1, height: 1, components: 3 });
-    const pdf = new TextDecoder('latin1').decode(buildPrintPdf([tinyJpeg, tinyJpeg, tinyJpeg], 'a4'));
+    const pdf = Array.from(buildPrintPdf([tinyJpeg, tinyJpeg, tinyJpeg], 'a4'), (byte) => String.fromCharCode(byte)).join('');
     expect(pdf.startsWith('%PDF-1.4')).toBe(true);
     expect(pdf).toContain('/Count 1');
     expect(pdf).toContain('0 0 0 rg');

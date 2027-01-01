@@ -56,14 +56,15 @@ export function printSlots(paper: PrintPaperSize): { x: number; y: number }[] {
 
 /** Width and height of a baseline or progressive JPEG and its color components, read from its header. */
 export function jpegInfo(bytes: Uint8Array): { width: number; height: number; components: number } {
-  if (bytes[0] !== 0xff || bytes[1] !== 0xd8) throw new Error('Not a JPEG image.');
+  const at = (index: number) => bytes[index] ?? 0;
+  if (at(0) !== 0xff || at(1) !== 0xd8) throw new Error('Not a JPEG image.');
   let offset = 2;
   while (offset + 9 < bytes.length) {
-    if (bytes[offset] !== 0xff) {
+    if (at(offset) !== 0xff) {
       offset++;
       continue;
     }
-    const marker = bytes[offset + 1];
+    const marker = at(offset + 1);
     if (marker === 0xff) {
       offset++;
       continue;
@@ -72,16 +73,21 @@ export function jpegInfo(bytes: Uint8Array): { width: number; height: number; co
       offset += 2;
       continue;
     }
-    const length = (bytes[offset + 2] << 8) | bytes[offset + 3];
+    const length = (at(offset + 2) << 8) | at(offset + 3);
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { height: (bytes[offset + 5] << 8) | bytes[offset + 6], width: (bytes[offset + 7] << 8) | bytes[offset + 8], components: bytes[offset + 9] };
+      return { height: (at(offset + 5) << 8) | at(offset + 6), width: (at(offset + 7) << 8) | at(offset + 8), components: at(offset + 9) };
     }
     offset += 2 + length;
   }
   throw new Error('Could not read the JPEG size.');
 }
 
-const encoder = new TextEncoder();
+/** The PDF's own text is Latin-1, so one byte per character. */
+function latin1(text: string): Uint8Array {
+  const bytes = new Uint8Array(text.length);
+  for (let index = 0; index < text.length; index++) bytes[index] = text.charCodeAt(index) & 0xff;
+  return bytes;
+}
 const number = (value: number) => (Math.round(value * 100) / 100).toString();
 
 /**
@@ -95,7 +101,7 @@ export function buildPrintPdf(images: readonly Uint8Array[], paper: PrintPaperSi
   const offsets: number[] = [];
   let length = 0;
   const write = (data: Uint8Array | string) => {
-    const bytes = typeof data === 'string' ? encoder.encode(data) : data;
+    const bytes = typeof data === 'string' ? latin1(data) : data;
     chunks.push(bytes);
     length += bytes.length;
   };
@@ -130,11 +136,13 @@ export function buildPrintPdf(images: readonly Uint8Array[], paper: PrintPaperSi
     const pageImages = images.slice(page * printCardsPerPage, (page + 1) * printCardsPerPage);
     const used = [...new Set(pageImages.map((image) => indexOf.get(image) as number))];
     let content = '0 0 0 rg\n';
-    pageImages.forEach((_, slot) => {
-      content += `${number(slots[slot].x)} ${number(slots[slot].y)} ${printCardWidth} ${printCardHeight} re f\n`;
+    pageImages.forEach((_, index) => {
+      const slot = slots[index] ?? { x: 0, y: 0 };
+      content += `${number(slot.x)} ${number(slot.y)} ${printCardWidth} ${printCardHeight} re f\n`;
     });
-    pageImages.forEach((image, slot) => {
-      content += `q ${printCardWidth} 0 0 ${printCardHeight} ${number(slots[slot].x)} ${number(slots[slot].y)} cm /Im${indexOf.get(image)} Do Q\n`;
+    pageImages.forEach((image, index) => {
+      const slot = slots[index] ?? { x: 0, y: 0 };
+      content += `q ${printCardWidth} 0 0 ${printCardHeight} ${number(slot.x)} ${number(slot.y)} cm /Im${indexOf.get(image)} Do Q\n`;
     });
     startObject(pageId(page));
     write(
