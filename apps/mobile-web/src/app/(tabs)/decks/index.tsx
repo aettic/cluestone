@@ -122,7 +122,9 @@ export default function DecksScreen() {
   const [searching, setSearchingCards] = useState(false);
   const searchAction: ToolbarAction = { key: 'find-card', label: 'Find a card', Icon: Search, sfSymbol: 'magnifyingglass', onPress: () => setSearchingCards(true) };
   const [friendsView, setFriendsView] = useSavedChoice('friendsView', defaultFriendsView, readFriendsView);
-  const options =
+  // Nine round buttons don't fit a phone-width bar, so there Find a card moves into the Sort and filter dialog.
+  const roomForSearch = screenWidth >= 520 || isNativeChrome;
+  const baseOptions =
     view === 'mine'
       ? myDecksOptions({
           colors: selectedColors,
@@ -137,6 +139,7 @@ export default function DecksScreen() {
           onOrder: setGalleryOrder,
         })
       : friendsOptions(friendsView, setFriendsView);
+  const options = roomForSearch ? baseOptions : { ...baseOptions, onFindCard: () => setSearchingCards(true) };
   const optionsAction: ToolbarAction[] = [
     {
       key: 'sort-filter',
@@ -172,8 +175,8 @@ export default function DecksScreen() {
   };
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
-    isIPhoneDuo ? [newDeckAction, duoMenuAction] : isNativeChrome ? [newDeckAction, ...views, searchAction, ...optionsAction] : [...views, searchAction, ...optionsAction, newDeckAction],
-    `${view} ${galleryOrder.sort}${galleryOrder.descending} ${selectedColors.join('')} ${selectedBrackets.join('')} ${JSON.stringify(friendsView)}`,
+    isIPhoneDuo ? [newDeckAction, duoMenuAction] : isNativeChrome ? [newDeckAction, ...views, searchAction, ...optionsAction] : [...views, ...(roomForSearch ? [searchAction] : []), ...optionsAction, newDeckAction],
+    `${view} ${roomForSearch} ${galleryOrder.sort}${galleryOrder.descending} ${selectedColors.join('')} ${selectedBrackets.join('')} ${JSON.stringify(friendsView)}`,
   );
 
   const matching = sortDecks(decks ?? [], galleryOrder).filter(

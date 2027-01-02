@@ -62,6 +62,8 @@ export interface SortFilterOptions {
   filters: readonly FilterSection[];
   onClear: () => void;
   changed: boolean;
+  /** On a narrow toolbar with no room for its own button, Find a card is offered here instead. */
+  onFindCard?: () => void;
 }
 
 export const bracketLabel = (level: number) => (level === noBracket ? 'Unclassified' : `Bracket ${level}`);
@@ -215,9 +217,21 @@ export function optionsMenu(options: SortFilterOptions): ToolbarMenuItem[] {
 
 /** The same choices as one dialog, for the web and Android toolbars. */
 export function OptionsDialog({ options, onClose }: { options: SortFilterOptions; onClose: () => void }) {
+  const { onFindCard } = options;
   const filtering = options.filters.some((section) => section.options.some((option) => option.on));
   return (
     <Dialog title="Sort and filter" onClose={onClose}>
+      {onFindCard && (
+        <DialogActions>
+          <DialogButton
+            label="Find a card in your decks"
+            onPress={() => {
+              onClose();
+              onFindCard();
+            }}
+          />
+        </DialogActions>
+      )}
       {options.sorts.map((section) => (
         <SortChoices key={section.title} group={section} />
       ))}
