@@ -202,19 +202,9 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
   /** Only cards with any of these statuses; none chosen means every card. */
   const [onlyStatuses, setOnlyStatuses] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
-  const choices = useStatusChoices();
-  const statusOptions = [
-    ...choices([...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))]).filter((status) => status.id !== 'game-changer'),
-    uncategorizedStatus,
-  ];
-  const chosen = (entry: ListEntry) => {
-    if (onlyStatuses.length === 0) return true;
-    const statuses = entry.annotation?.statuses ?? [];
-    return statuses.length === 0 ? onlyStatuses.includes(uncategorizedId) : statuses.some((status) => onlyStatuses.includes(status));
-  };
   const text = exportDeckText(
     entries.flatMap((entry) =>
-      entry.card && (maybeboard || entry.section !== 'maybeboard') && chosen(entry)
+      entry.card && (maybeboard || entry.section !== 'maybeboard') && entryHasStatuses(entry, onlyStatuses)
         ? [
             {
               name: entry.card.name,
@@ -239,8 +229,6 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
       else next.add(field);
       return next;
     });
-  const toggleStatus = (id: string) =>
-    setOnlyStatuses((current) => (current.includes(id) ? current.filter((status) => status !== id) : [...current, id]));
   const switchProps = {
     trackColor: { true: colors.tint, false: colors.surfaceRaised },
     thumbColor: '#fff',
@@ -283,32 +271,7 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
         </View>
         <Switch accessibilityLabel="Include the maybeboard" value={maybeboard} onValueChange={setMaybeboard} {...switchProps} />
       </View>
-      <Drop label="Card statuses" value={onlyStatuses.length === 0 ? 'All cards' : `${onlyStatuses.length} chosen`}>
-        {() => (
-          <>
-            <DialogText muted>Only cards with a colored status are exported. None colored: every card.</DialogText>
-            {statusOptions.map((status) => {
-              const on = onlyStatuses.includes(status.id);
-              return (
-                <Pressable
-                  key={status.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  accessibilityLabel={status.label}
-                  onPress={() => toggleStatus(status.id)}
-                  style={[styles.banner, { backgroundColor: on ? withAlpha(status.color, 0.4) : colors.surfaceRaised }]}>
-                  <View style={[styles.statusSwatch, { backgroundColor: on ? status.color : colors.border }]}>
-                    <StatusIcon icon={status.icon} size={18} color={on ? status.ink : colors.textMuted} />
-                  </View>
-                  <Text numberOfLines={1} style={[styles.bannerLabel, { color: on ? colors.text : colors.textMuted }]}>
-                    {status.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </>
-        )}
-      </Drop>
+      <StatusFilter entries={entries} chosen={onlyStatuses} onChange={setOnlyStatuses} hint="Only cards with a colored status are exported. None colored: every card." />
       <TextInput
         accessibilityLabel="Exported deck list"
         value={text}
@@ -336,6 +299,62 @@ export function ExportDialog({ deckName, entries, onClose }: { deckName: string;
         />
       </DialogActions>
     </Dialog>
+  );
+}
+
+/** Whether a card passes a status filter: none chosen means every card; "Uncategorized" matches cards with no status. */
+export function entryHasStatuses(entry: ListEntry, onlyStatuses: readonly string[]): boolean {
+  if (onlyStatuses.length === 0) return true;
+  const statuses = entry.annotation?.statuses ?? [];
+  return statuses.length === 0 ? onlyStatuses.includes(uncategorizedId) : statuses.some((status) => onlyStatuses.includes(status));
+}
+
+/** The "Card statuses" drop-down shared by Export and Print: pick statuses to keep only cards that have them. */
+export function StatusFilter({
+  entries,
+  chosen,
+  onChange,
+  hint,
+}: {
+  entries: readonly ListEntry[];
+  chosen: readonly string[];
+  onChange: (next: string[]) => void;
+  hint: string;
+}) {
+  const colors = usePalette();
+  const choices = useStatusChoices();
+  const statusOptions = [
+    ...choices([...new Set(entries.flatMap((entry) => entry.annotation?.statuses ?? []))]).filter((status) => status.id !== 'game-changer'),
+    uncategorizedStatus,
+  ];
+  const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter((status) => status !== id) : [...chosen, id]);
+  return (
+    <Drop label="Card statuses" value={chosen.length === 0 ? 'All cards' : `${chosen.length} chosen`}>
+      {() => (
+        <>
+          <DialogText muted>{hint}</DialogText>
+          {statusOptions.map((status) => {
+            const on = chosen.includes(status.id);
+            return (
+              <Pressable
+                key={status.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={status.label}
+                onPress={() => toggle(status.id)}
+                style={[styles.banner, { backgroundColor: on ? withAlpha(status.color, 0.4) : colors.surfaceRaised }]}>
+                <View style={[styles.statusSwatch, { backgroundColor: on ? status.color : colors.border }]}>
+                  <StatusIcon icon={status.icon} size={18} color={on ? status.ink : colors.textMuted} />
+                </View>
+                <Text numberOfLines={1} style={[styles.bannerLabel, { color: on ? colors.text : colors.textMuted }]}>
+                  {status.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </>
+      )}
+    </Drop>
   );
 }
 

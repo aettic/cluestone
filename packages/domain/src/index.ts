@@ -16,3 +16,4 @@ export * from './card-mentions';
 export * from './revision-diff';
 export * from './card-swaps';
 export * from './partners';
+export * from './deck-print';
