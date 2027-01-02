@@ -860,6 +860,7 @@ export default function DeckScreen() {
           // Keyed by card rather than entry, so the dialog stays open when a save moves the card to a new list version.
           key={`${opened.section}:${opened.card?.oracleId ?? opened.id}`}
           entry={opened}
+          deckId={id}
           onStep={cardOrder.length > 1 ? stepCard : undefined}
           warning={warnings.get(opened.id)}
           labels={

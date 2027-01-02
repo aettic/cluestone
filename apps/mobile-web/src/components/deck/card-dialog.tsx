@@ -29,6 +29,7 @@ import { useToolbarInset } from '@/components/toolbar-inset';
 import { isNativeChrome, pageEdges } from '@/components/use-small-screen';
 import { hoveredRect, useCardPreview } from '@/components/deck/card-preview';
 import { FlipButton, useCardFlip } from '@/components/deck/card-flip';
+import { OtherDecks } from '@/components/deck/other-decks';
 import { FoilShine } from '@/components/deck/foil-shine';
 import type { ListEntry } from '@/data/deck-list';
 import { UniversesBeyondMark, UniversesBeyondToggle, useHideUniversesBeyond } from '@/components/universes-beyond';
@@ -59,8 +60,11 @@ export function CardDialog({
   onStep,
   readOnly,
   badge,
+  deckId,
 }: {
   entry: ListEntry;
+  /** The deck this card is in; with it the dialog lists your other decks that have the card. */
+  deckId?: string;
   warning?: string;
   /** For one of a deck's two commanders: whether it's the primary one, shown in front. */
   primary?: PrimaryCommander;
@@ -289,6 +293,10 @@ export function CardDialog({
         )}
 
         {labels && <Section title="Card roles">{labels('roles')}</Section>}
+
+        {deckId && card && !readOnly && (
+          <OtherDecks deckId={deckId} oracleId={card.oracleId} onLeave={onClose} section={(list) => <Section title="In your other decks">{list}</Section>} />
+        )}
       </View>
     </View>
     </>
