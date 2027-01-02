@@ -48,16 +48,16 @@ const styles = StyleSheet.create({
     borderBottomLeftRadius: 0,
     boxShadow: '2px 3px 6px rgba(0, 0, 0, 0.4)',
   },
-  // Below the row's edge, a dark corner sloping from the edge down to the tab's side, as if the ribbon
-  // passes behind the row and wraps round it.
+  // Below the row's edge, a dark corner as wide and tall as the tab sticks out, sloping from the edge down
+  // to the tab's bottom left corner, as if the ribbon passes behind the row and wraps round it.
   fold: {
     position: 'absolute',
-    left: -5,
+    left: -hang,
     top: tabHeight - hang,
     width: 0,
     height: 0,
-    borderRightWidth: 5,
-    borderBottomWidth: 6,
+    borderRightWidth: hang,
+    borderBottomWidth: hang,
     borderBottomColor: 'transparent',
   },
 });
