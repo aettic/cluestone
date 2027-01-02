@@ -143,9 +143,10 @@ export default function DecksScreen() {
   const optionsAction: ToolbarAction[] = [
     {
       key: 'sort-filter',
-      label: 'Sort and filter',
-      Icon: ListFilter,
-      sfSymbol: 'line.3.horizontal.decrease',
+      label: roomForSearch ? 'Sort and filter' : 'Search, sort and filter',
+      // On a narrow bar it's the overflow button, holding Find a card too.
+      Icon: roomForSearch ? ListFilter : EllipsisVertical,
+      sfSymbol: roomForSearch ? 'line.3.horizontal.decrease' : 'ellipsis',
       selected: options.changed,
       menu: isNativeChrome ? optionsMenu(options) : undefined,
       onPress: () => setShowOptions(true),

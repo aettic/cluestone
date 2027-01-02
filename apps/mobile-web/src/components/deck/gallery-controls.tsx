@@ -220,7 +220,7 @@ export function OptionsDialog({ options, onClose }: { options: SortFilterOptions
   const { onFindCard } = options;
   const filtering = options.filters.some((section) => section.options.some((option) => option.on));
   return (
-    <Dialog title="Sort and filter" onClose={onClose}>
+    <Dialog title={onFindCard ? "Search, sort and filter" : "Sort and filter"} onClose={onClose}>
       {onFindCard && (
         <DialogActions>
           <DialogButton
