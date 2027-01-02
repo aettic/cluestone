@@ -587,6 +587,8 @@ export interface CardInDeck {
   entryId: string;
   finish: DeckEntryRow['finish'];
   commander: boolean;
+  /** The card's status ids in this deck (Owned, Proxy …). */
+  statuses: string[];
   printing?: PrintedCard;
 }
 
@@ -609,6 +611,7 @@ interface FoundRow {
   printing_id: string;
   finish: DeckEntryRow['finish'];
   commander: number;
+  statuses: string | null;
 }
 
 /**
@@ -632,13 +635,14 @@ export async function findOtherDecksWithCard(db: SqlDatabase, profileId: string,
 async function searchDeckCards(db: SqlDatabase, profileId: string, condition: string, params: string[]): Promise<CardFound[]> {
   const rows = await db.getAllAsync<FoundRow>(
     `SELECT deck.id AS deck_id, deck.name AS deck_name, deck.status, oracle.id AS oracle_id, oracle.name AS card_name,
-       entry.id AS entry_id, entry.printing_id, entry.finish, entry.commander
+       entry.id AS entry_id, entry.printing_id, entry.finish, entry.commander, note.statuses
      FROM deck
      JOIN deck_revision revision ON revision.deck_id = deck.id
        AND revision.number = (SELECT MAX(number) FROM deck_revision WHERE deck_id = deck.id)
      JOIN deck_entry entry ON entry.revision_id = revision.id AND entry.section = 'main'
      JOIN card_printing printing ON printing.id = entry.printing_id
      JOIN oracle_card oracle ON oracle.id = printing.oracle_id
+     LEFT JOIN deck_card_annotation note ON note.deck_id = deck.id AND note.oracle_id = oracle.id
      WHERE deck.profile_id = ? AND ${condition}
      ORDER BY oracle.name COLLATE NOCASE, deck.name COLLATE NOCASE, entry.id`,
     [profileId, ...params],
@@ -667,8 +671,18 @@ async function searchDeckCards(db: SqlDatabase, profileId: string, condition: st
       entryId: row.entry_id,
       finish: row.finish,
       commander: row.commander === 1,
+      statuses: readStatuses(row.statuses),
       printing: printings.get(row.printing_id),
     });
   }
   return [...found.values()];
+}
+
+function readStatuses(json: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(json ?? '[]');
+    return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : [];
+  } catch {
+    return [];
+  }
 }

@@ -382,6 +382,8 @@ describe('decks', () => {
     expect(found).toHaveLength(1);
     expect(found[0]!.decks.map((entry) => [entry.deckName, entry.finish])).toEqual([['Alpha', 'nonfoil'], ['Beta', 'foil']]);
     expect(found[0]!.decks[1]!.printing?.id).toBe('sol-b');
+    await db.runAsync("INSERT INTO deck_card_annotation (id, deck_id, oracle_id, statuses) VALUES ('ann', ?, 'sol', '[\"owned\",\"proxy\"]')", [two.id]);
+    expect((await findCardInDecks(db, profileId, 'sol'))[0]!.decks.map((entry) => entry.statuses)).toEqual([[], ['owned', 'proxy']]);
     expect((await findOtherDecksWithCard(db, profileId, 'sol', one.id)).map((entry) => entry.deckName)).toEqual(['Beta']);
     expect(await findOtherDecksWithCard(db, profileId, 'clue', three.id)).toEqual([]);
     expect(await findCardInDecks(db, profileId, '%')).toEqual([]);

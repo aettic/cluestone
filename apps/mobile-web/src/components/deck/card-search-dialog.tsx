@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtImage } from '@/components/art-image';
+import { StatusIcons } from '@/components/deck/status-icons';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { SearchField } from '@/components/search-field';
 import { type CardFound, findCardInDecks } from '@/data/card-search';
@@ -77,6 +78,7 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
                   {entry.printing ? `${entry.printing.setName ?? entry.printing.set.toUpperCase()} · #${entry.printing.collectorNumber}${finishWords[entry.finish]}` : 'Printing not loaded yet'}
                   {entry.printing?.artist ? ` · Art by ${entry.printing.artist}` : ''}
                 </Text>
+                <StatusIcons statuses={entry.statuses} />
               </View>
             </Pressable>
           ))}
