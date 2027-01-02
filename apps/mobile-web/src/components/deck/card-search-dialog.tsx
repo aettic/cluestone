@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtImage } from '@/components/art-image';
-import { StatusIcons } from '@/components/deck/status-icons';
+import { TabbedRow } from '@/components/deck/status-icons';
 import { Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { SearchField } from '@/components/search-field';
 import { type CardFound, findCardInDecks } from '@/data/card-search';
@@ -58,8 +58,8 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
             <Text style={{ color: colors.textMuted }}>{`  ${card.decks.length} ${card.decks.length === 1 ? 'deck' : 'decks'}`}</Text>
           </Text>
           {card.decks.map((entry) => (
+            <TabbedRow key={entry.deckId} statuses={entry.statuses}>
             <Pressable
-              key={entry.deckId}
               accessibilityRole="button"
               accessibilityLabel={`${card.name} in ${entry.deckName}`}
               onPress={() => {
@@ -78,9 +78,9 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
                   {entry.printing ? `${entry.printing.setName ?? entry.printing.set.toUpperCase()} · #${entry.printing.collectorNumber}${finishWords[entry.finish]}` : 'Printing not loaded yet'}
                   {entry.printing?.artist ? ` · Art by ${entry.printing.artist}` : ''}
                 </Text>
-                <StatusIcons statuses={entry.statuses} />
               </View>
             </Pressable>
+            </TabbedRow>
           ))}
         </View>
       ))}

@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ArtImage } from '@/components/art-image';
-import { StatusIcons } from '@/components/deck/status-icons';
+import { TabbedRow } from '@/components/deck/status-icons';
 import { findOtherDecksWithCard } from '@/data/card-search';
 import { useDatabase } from '@/data/database';
 import { useSelfProfileId } from '@/data/profile';
@@ -24,8 +24,8 @@ export function OtherDecks({ deckId, oracleId, onLeave, section }: { deckId: str
   return section(
     <View style={styles.list}>
       {data.map((entry) => (
+        <TabbedRow key={entry.deckId} statuses={entry.statuses}>
         <Pressable
-          key={entry.deckId}
           accessibilityRole="button"
           accessibilityLabel={`Open in ${entry.deckName}`}
           onPress={() => {
@@ -41,9 +41,9 @@ export function OtherDecks({ deckId, oracleId, onLeave, section }: { deckId: str
             <Text numberOfLines={2} style={[styles.printing, { color: colors.textMuted }]}>
               {entry.printing ? `${entry.printing.setName ?? entry.printing.set.toUpperCase()} · #${entry.printing.collectorNumber}${finishWords[entry.finish]}` : 'Printing not loaded yet'}
             </Text>
-            <StatusIcons statuses={entry.statuses} />
           </View>
         </Pressable>
+        </TabbedRow>
       ))}
     </View>,
   );
