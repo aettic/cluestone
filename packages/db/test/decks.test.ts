@@ -6,6 +6,7 @@ import {
   deleteDeck,
   deleteRevision,
   editDeckList,
+  findCardInDecks,
   ensureSelfProfile,
   getDeck,
   listDecks,
@@ -363,5 +364,24 @@ describe('decks', () => {
     expect(await getDeck(db, deck.id)).toBeNull();
     expect(await db.getAllAsync('SELECT * FROM deck_entry', [])).toEqual([]);
     expect(await db.getAllAsync('SELECT deck_revision_id FROM game_seat', [])).toEqual([{ deck_revision_id: null }]);
+  });
+
+  it('finds a card by part of its name in every deck that has it, once per deck', async () => {
+    const card = (id: string, oracleId: string, name: string) => ({
+      id, oracleId, name, colors: [], colorIdentity: [], gameChanger: false, set: 'cmm', collectorNumber: '1', language: 'en', finishes: ['nonfoil'], promoTypes: [], images: [],
+    });
+    await saveCards(db, [card('sol-a', 'sol', 'Sol Ring'), card('sol-b', 'sol', 'Sol Ring'), card('clue', 'clue', 'Clue Stone')] as unknown as Parameters<typeof saveCards>[1]);
+    const one = await createDeck(db, profileId, 'Alpha', ids);
+    const two = await createDeck(db, profileId, 'Beta', ids);
+    const three = await createDeck(db, profileId, 'Gamma', ids);
+    await editDeckList(db, one.id, [{ kind: 'add', printingId: 'sol-a' }, { kind: 'add', printingId: 'sol-b' }], ids);
+    await editDeckList(db, two.id, [{ kind: 'add', printingId: 'sol-b', finish: 'foil' }], ids);
+    await editDeckList(db, three.id, [{ kind: 'add', printingId: 'clue' }, { kind: 'add', printingId: 'sol-a', section: 'maybeboard' }], ids);
+    const found = await findCardInDecks(db, profileId, 'sol r');
+    expect(found).toHaveLength(1);
+    expect(found[0]!.decks.map((entry) => [entry.deckName, entry.finish])).toEqual([['Alpha', 'nonfoil'], ['Beta', 'foil']]);
+    expect(found[0]!.decks[1]!.printing?.id).toBe('sol-b');
+    expect(await findCardInDecks(db, profileId, '%')).toEqual([]);
+    expect(await findCardInDecks(db, profileId, '  ')).toEqual([]);
   });
 });

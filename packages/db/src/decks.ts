@@ -1,4 +1,4 @@
-import { isSpotlightCard } from '@cluestone/domain';
+import { type PrintedCard, isSpotlightCard } from '@cluestone/domain';
 
 import { getCards } from './cards';
 import type { SqlDatabase, SqlValue } from './migrate';
@@ -575,4 +575,90 @@ export async function fillColorIdentities(db: SqlDatabase): Promise<number> {
     filled += 1;
   }
   return filled;
+}
+
+
+/** One deck that has a card, with the printing that deck uses. */
+export interface CardInDeck {
+  deckId: string;
+  deckName: string;
+  status: string;
+  /** The deck's row for the card, so the deck page can open it. */
+  entryId: string;
+  finish: DeckEntryRow['finish'];
+  commander: boolean;
+  printing?: PrintedCard;
+}
+
+/** A card and every deck it's in. */
+export interface CardFound {
+  oracleId: string;
+  name: string;
+  decks: CardInDeck[];
+}
+
+const maxFoundCards = 30;
+
+interface FoundRow {
+  deck_id: string;
+  deck_name: string;
+  status: string;
+  oracle_id: string;
+  card_name: string;
+  entry_id: string;
+  printing_id: string;
+  finish: DeckEntryRow['finish'];
+  commander: number;
+}
+
+/**
+ * Cards whose name contains the text, with each of your decks that has one in its current list.
+ * A deck with several copies shows once. Only the main list counts, not the maybeboard or tokens.
+ * Searches the cards cached on this device, which every card in a deck you've opened is.
+ */
+export async function findCardInDecks(db: SqlDatabase, profileId: string, text: string): Promise<CardFound[]> {
+  const query = text.trim();
+  if (!query) return [];
+  const pattern = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  const rows = await db.getAllAsync<FoundRow>(
+    `SELECT deck.id AS deck_id, deck.name AS deck_name, deck.status, oracle.id AS oracle_id, oracle.name AS card_name,
+       entry.id AS entry_id, entry.printing_id, entry.finish, entry.commander
+     FROM deck
+     JOIN deck_revision revision ON revision.deck_id = deck.id
+       AND revision.number = (SELECT MAX(number) FROM deck_revision WHERE deck_id = deck.id)
+     JOIN deck_entry entry ON entry.revision_id = revision.id AND entry.section = 'main'
+     JOIN card_printing printing ON printing.id = entry.printing_id
+     JOIN oracle_card oracle ON oracle.id = printing.oracle_id
+     WHERE deck.profile_id = ? AND oracle.name LIKE ? ESCAPE '\\'
+     ORDER BY oracle.name COLLATE NOCASE, deck.name COLLATE NOCASE, entry.id`,
+    [profileId, pattern],
+  );
+  const printings = await getCards(
+    db,
+    rows.map((row) => row.printing_id),
+  );
+  const found = new Map<string, CardFound>();
+  const seen = new Set<string>();
+  for (const row of rows) {
+    // A deck with more than one row for the same card shows once.
+    const key = `${row.oracle_id}:${row.deck_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let card = found.get(row.oracle_id);
+    if (!card) {
+      if (found.size >= maxFoundCards) continue;
+      card = { oracleId: row.oracle_id, name: row.card_name, decks: [] };
+      found.set(row.oracle_id, card);
+    }
+    card.decks.push({
+      deckId: row.deck_id,
+      deckName: row.deck_name,
+      status: row.status,
+      entryId: row.entry_id,
+      finish: row.finish,
+      commander: row.commander === 1,
+      printing: printings.get(row.printing_id),
+    });
+  }
+  return [...found.values()];
 }

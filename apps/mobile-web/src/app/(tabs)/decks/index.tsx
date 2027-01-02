@@ -19,7 +19,7 @@ import { NewTile } from '@/components/new-tile';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useDatabase } from '@/data/database';
 import Svg, { Circle, Defs, G, Line, Mask, Rect } from 'react-native-svg';
-import { Archive, EllipsisVertical, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, ListFilter, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
+import { Archive, EllipsisVertical, Search, ChevronDown, ChevronRight, CircleCheck, Image as ImageIcon, Layers, ListFilter, Pin, PinOff, PlayingCards, Plus, Swords, Trash2, Trophy, Users, Wrench, X } from 'lucide-react-native';
 import { type ComponentProps, type ComponentRef, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
@@ -32,6 +32,7 @@ import { BracketPicker, DeckStatusMenu, readTagList } from '@/components/deck/de
 import { SmoothItem, SmoothItems, SmoothScale, SmoothSize } from '@/components/smooth';
 import { ConfirmDialog, Dialog, DialogActions, DialogButton, DialogText } from '@/components/dialog';
 import { GameTile } from '@/components/games/game-tile';
+import { CardSearchDialog } from '@/components/deck/card-search-dialog';
 import { OptionsDialog, defaultFriendsView, friendsOptions, myDecksOptions, noBracket, optionsMenu, readFriendsView, readGalleryOrder, defaultGalleryOrder, sortDecks } from '@/components/deck/gallery-controls';
 import { useSavedChoice } from '@/components/use-saved-choice';
 import { Friends } from '@/components/players/friends';
@@ -118,6 +119,8 @@ export default function DecksScreen() {
   ];
   // Sort and filter are one toolbar button: the system's menu on iPhone and iPad, a dialog elsewhere.
   const [showOptions, setShowOptions] = useState(false);
+  const [searching, setSearchingCards] = useState(false);
+  const searchAction: ToolbarAction = { key: 'find-card', label: 'Find a card', Icon: Search, sfSymbol: 'magnifyingglass', onPress: () => setSearchingCards(true) };
   const [friendsView, setFriendsView] = useSavedChoice('friendsView', defaultFriendsView, readFriendsView);
   const options =
     view === 'mine'
@@ -154,6 +157,7 @@ export default function DecksScreen() {
     sfSymbol: 'ellipsis',
     selected: options.changed,
     menu: [
+      { label: 'Find a card', sfSymbol: 'magnifyingglass', onPress: () => setSearchingCards(true) },
       {
         label: 'View',
         inline: true,
@@ -168,7 +172,7 @@ export default function DecksScreen() {
   };
   useToolbarActions(
     // Elsewhere New deck is a teal button at the right end of the toolbar.
-    isIPhoneDuo ? [newDeckAction, duoMenuAction] : isNativeChrome ? [newDeckAction, ...views, ...optionsAction] : [...views, ...optionsAction, newDeckAction],
+    isIPhoneDuo ? [newDeckAction, duoMenuAction] : isNativeChrome ? [newDeckAction, ...views, searchAction, ...optionsAction] : [...views, searchAction, ...optionsAction, newDeckAction],
     `${view} ${galleryOrder.sort}${galleryOrder.descending} ${selectedColors.join('')} ${selectedBrackets.join('')} ${JSON.stringify(friendsView)}`,
   );
 
@@ -285,6 +289,7 @@ export default function DecksScreen() {
         </View>
       )}
       {menuElement}
+      {searching && profileId && <CardSearchDialog profileId={profileId} onClose={() => setSearchingCards(false)} />}
       {showOptions && <OptionsDialog options={options} onClose={() => setShowOptions(false)} />}
       {deleting && (
         <ConfirmDialog
