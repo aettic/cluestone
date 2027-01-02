@@ -25,6 +25,7 @@ import { SyncProvider, useSync } from '@/sync/sync-provider';
 import { useSession } from '@/sync/use-session';
 import { palette } from '@/theme/colors';
 import { useScheme } from '@/theme/color-scheme';
+import { setWebPageColors } from '@/theme/web-page-colors';
 
 // On the web, the text inside buttons, switches, tabs and links can't be
 // selected, so a click or drag on one doesn't highlight its label. Text fields
@@ -51,6 +52,7 @@ if (Platform.OS === 'web' && typeof document !== 'undefined') {
 export default function RootLayout() {
   const scheme = useScheme() === 'light' ? 'light' : 'dark';
   const colors = palette[scheme];
+  useEffect(() => setWebPageColors(scheme, colors.background), [scheme, colors.background]);
   const base = scheme === 'light' ? DefaultTheme : DarkTheme;
   const theme = {
     ...base,
