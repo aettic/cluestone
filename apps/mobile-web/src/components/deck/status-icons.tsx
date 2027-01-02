@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { mixColors } from '@/theme/colors';
 import { StatusIcon, useStatusChoices } from '@/components/deck/filter-choices';
@@ -11,14 +11,15 @@ const tabHeight = 26;
 /**
  * A row with its card's status tags as ribbon tabs, in the deck view's style (same colors and icons;
  * custom statuses too): each sits on top of the row's bottom edge and sticks out below it, with a
- * dark folded corner where the ribbon wraps round from behind.
+ * dark folded corner where the ribbon wraps round from behind. The row makes room for them, so they
+ * never cover its picture or text.
  */
-export function TabbedRow({ statuses, children }: { statuses: readonly string[]; children: ReactNode }) {
+export function TabbedRow({ statuses, children }: { statuses: readonly string[]; /** Draws the row; put `rowStyle` on it, which leaves an empty strip along its bottom for the tabs to lie on, clear of its picture and text. */ children: (rowStyle: ViewStyle | undefined) => ReactNode }) {
   const choices = useStatusChoices();
   const tabs = choices(statuses).filter((status) => statuses.includes(status.id));
   return (
     <View style={tabs.length > 0 ? { marginBottom: hang } : undefined}>
-      {children}
+      {children(tabs.length > 0 ? { paddingBottom: tabHeight - hang + 4 + 8 } : undefined)}
       {tabs.length > 0 && (
         <View style={[styles.tabs, { bottom: -hang }]} pointerEvents="none">
           {tabs.map((status) => (

@@ -59,6 +59,7 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
           </Text>
           {card.decks.map((entry) => (
             <TabbedRow key={entry.deckId} statuses={entry.statuses}>
+{(rowStyle) => (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`${card.name} in ${entry.deckName}`}
@@ -66,7 +67,7 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
                 onClose();
                 router.push(`/decks/${entry.deckId}?card=${entry.entryId}&open=1`);
               }}
-              style={({ pressed }) => [styles.row, { backgroundColor: colors.surfaceRaised, opacity: pressed ? 0.7 : 1 }]}>
+              style={({ pressed }) => [styles.row, { backgroundColor: colors.surfaceRaised, opacity: pressed ? 0.7 : 1 }, rowStyle]}>
               {entry.printing?.artCrop ? <ArtImage source={entry.printing.artCrop} style={styles.art} contentFit="cover" /> : <View style={[styles.art, { backgroundColor: colors.border }]} />}
               <View style={styles.rowText}>
                 <Text numberOfLines={1} style={[styles.deckName, { color: colors.text }]}>
@@ -80,6 +81,7 @@ export function CardSearchDialog({ profileId, onClose }: { profileId: string; on
                 </Text>
               </View>
             </Pressable>
+)}
             </TabbedRow>
           ))}
         </View>
