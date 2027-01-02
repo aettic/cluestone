@@ -1,11 +1,13 @@
 import { type Href, usePathname, useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
-import { ChartLine, CirclePlay, House, Layers, type LucideIcon, Settings } from 'lucide-react-native';
+import { ChartLine, CirclePlay, EllipsisVertical, House, Layers, type LucideIcon, Settings } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import type { SFSymbol } from 'sf-symbols-typescript';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
+import { Dialog, DialogActions, DialogButton } from '@/components/dialog';
 import { type ToolbarAction, useToolbarActionList } from '@/components/toolbar-actions';
 import { useSetToolbarInset } from '@/components/toolbar-inset';
 import { useTrackerStatus } from '@/components/tracker-status';
@@ -45,7 +47,8 @@ function buttonSizeFor(width: number, height: number): number {
 export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   const colors = usePalette();
   const [status] = useTrackerStatus();
-  const actions = useToolbarActionList();
+  const allActions = useToolbarActionList();
+  const [overflowOpen, setOverflowOpen] = useState(false);
   const focused = state.routes[state.index]?.name;
   const router = useRouter();
   const pathname = usePathname();
@@ -70,6 +73,23 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
   // closed display, its camera in the corner). The bar goes right to the top and the cutout sits inside
   // it. Turned sideways, the cutout is at the left or right end of the bar instead, so the buttons
   // there move in by that much to keep clear of it.
+  // A phone-width bar can't hold every button a page has. The buttons that don't fit move into one
+  // overflow button (which opens a list), and a page's main button, like New deck, always stays.
+  const tabsWidth = tabButtons.length * buttonSize + (tabButtons.length - 1) * spacing.sm;
+  const room = window.width - 2 * edge - 2 * spacing.sm - tabsWidth - spacing.md;
+  const slots = Math.max(1, Math.floor((room + spacing.sm) / (buttonSize + spacing.sm)));
+  const overflowing = allActions.length > slots;
+  const shown = overflowing ? allActions.filter((action) => action.primary).slice(0, Math.max(0, slots - 1)) : allActions;
+  const hidden = overflowing ? allActions.filter((action) => !shown.includes(action)) : [];
+  const overflowAction: ToolbarAction = {
+    key: 'overflow',
+    label: 'More actions',
+    Icon: EllipsisVertical,
+    sfSymbol: 'ellipsis',
+    selected: hidden.some((action) => action.selected && !action.toggle),
+    onPress: () => setOverflowOpen(true),
+  };
+  const actions = overflowing ? [overflowAction, ...shown] : allActions;
   const barPadding = {
     paddingLeft: spacing.sm + Math.max(0, insets.left - edge),
     paddingRight: spacing.sm + Math.max(0, insets.right - edge),
@@ -145,6 +165,25 @@ export function Toolbar({ state, navigateToTab }: BottomTabBarProps) {
           </Text>
         )}
       </BlurView>
+      {overflowOpen && (
+        <Dialog title="More actions" onClose={() => setOverflowOpen(false)}>
+          {hidden.map((action) => (
+            <DialogActions key={action.key}>
+              <DialogButton
+                label={action.label}
+                icon={action.Icon}
+                selected={action.selected}
+                disabled={action.disabled}
+                kind={action.destructive ? 'warning' : 'normal'}
+                onPress={() => {
+                  setOverflowOpen(false);
+                  action.onPress();
+                }}
+              />
+            </DialogActions>
+          ))}
+        </Dialog>
+      )}
     </View>
   );
 }
