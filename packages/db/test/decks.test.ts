@@ -7,6 +7,7 @@ import {
   deleteRevision,
   editDeckList,
   findCardInDecks,
+  findOtherDecksWithCard,
   ensureSelfProfile,
   getDeck,
   listDecks,
@@ -381,6 +382,8 @@ describe('decks', () => {
     expect(found).toHaveLength(1);
     expect(found[0]!.decks.map((entry) => [entry.deckName, entry.finish])).toEqual([['Alpha', 'nonfoil'], ['Beta', 'foil']]);
     expect(found[0]!.decks[1]!.printing?.id).toBe('sol-b');
+    expect((await findOtherDecksWithCard(db, profileId, 'sol', one.id)).map((entry) => entry.deckName)).toEqual(['Beta']);
+    expect(await findOtherDecksWithCard(db, profileId, 'clue', three.id)).toEqual([]);
     expect(await findCardInDecks(db, profileId, '%')).toEqual([]);
     expect(await findCardInDecks(db, profileId, '  ')).toEqual([]);
   });

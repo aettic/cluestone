@@ -620,6 +620,16 @@ export async function findCardInDecks(db: SqlDatabase, profileId: string, text: 
   const query = text.trim();
   if (!query) return [];
   const pattern = `%${query.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
+  return searchDeckCards(db, profileId, "oracle.name LIKE ? ESCAPE '\\'", [pattern]);
+}
+
+/** The decks other than `exceptDeckId` that have this Oracle card, with the printing each uses. */
+export async function findOtherDecksWithCard(db: SqlDatabase, profileId: string, oracleId: string, exceptDeckId: string): Promise<CardInDeck[]> {
+  const found = await searchDeckCards(db, profileId, 'oracle.id = ? AND deck.id <> ?', [oracleId, exceptDeckId]);
+  return found[0]?.decks ?? [];
+}
+
+async function searchDeckCards(db: SqlDatabase, profileId: string, condition: string, params: string[]): Promise<CardFound[]> {
   const rows = await db.getAllAsync<FoundRow>(
     `SELECT deck.id AS deck_id, deck.name AS deck_name, deck.status, oracle.id AS oracle_id, oracle.name AS card_name,
        entry.id AS entry_id, entry.printing_id, entry.finish, entry.commander
@@ -629,9 +639,9 @@ export async function findCardInDecks(db: SqlDatabase, profileId: string, text: 
      JOIN deck_entry entry ON entry.revision_id = revision.id AND entry.section = 'main'
      JOIN card_printing printing ON printing.id = entry.printing_id
      JOIN oracle_card oracle ON oracle.id = printing.oracle_id
-     WHERE deck.profile_id = ? AND oracle.name LIKE ? ESCAPE '\\'
+     WHERE deck.profile_id = ? AND ${condition}
      ORDER BY oracle.name COLLATE NOCASE, deck.name COLLATE NOCASE, entry.id`,
-    [profileId, pattern],
+    [profileId, ...params],
   );
   const printings = await getCards(
     db,

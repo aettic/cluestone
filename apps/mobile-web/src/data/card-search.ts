@@ -1,1 +1,1 @@
-export { type CardFound, type CardInDeck, findCardInDecks } from '@cluestone/db';
+export { type CardFound, type CardInDeck, findCardInDecks, findOtherDecksWithCard } from '@cluestone/db';
